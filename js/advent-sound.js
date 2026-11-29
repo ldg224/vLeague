@@ -4,7 +4,7 @@
 //   soundOn() / setSound(on)
 const KEY = 'vl-advent-sound';
 export const soundOn = () => { try { return localStorage.getItem(KEY) !== 'off'; } catch { return true; } };
-export const setSound = on => { try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* this visit only */ } };
+export const setSound = on => { try { localStorage.setItem(KEY, on ? 'on' : 'off'); } catch { /* this visit only */ } if (on) unlock(); };
 
 let ac = null, master = null, noiseBuf = null;
 const ctx = () => {
@@ -19,6 +19,20 @@ const ctx = () => {
   if (ac.state === 'suspended') ac.resume();
   return ac;
 };
+// Phones (iPhone above all) only start sound inside a tap, and every sound here comes a beat after one (the camera glides first). So the first
+// tap anywhere on the page starts the sound engine and plays a silent blip, which unlocks it for the rest of the visit.
+// iPhones also mute Web Audio when the ring/silent switch is on: asking for a "playback" audio session (Safari 16.4+) lets it play, like a video.
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older browsers */ }
+let unlocked = false;
+function unlock() {
+  if (unlocked || !soundOn()) return;
+  const c = ctx(); if (!c) return;
+  const b = c.createBufferSource(); b.buffer = c.createBuffer(1, 1, 22050); b.connect(c.destination); b.start(0);
+  c.resume?.().then(() => { if (c.state === 'running') { unlocked = true; for (const e of UNLOCK_ON) removeEventListener(e, unlock, true); } }).catch(() => {});
+}
+const UNLOCK_ON = ['pointerdown', 'touchend', 'click', 'keydown'];
+for (const e of UNLOCK_ON) addEventListener(e, unlock, true);
+export { unlock };
 const env = (g, t, a, peak, dec) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); };
 function tone(type, f0, f1, dur, peak, at = 0) {
   const c = ctx(), t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
