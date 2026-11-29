@@ -54,24 +54,37 @@ export const itemSvg = (item, cls = 'ad-pic') => svg(item, cls);
 // What the prize comes in (the user's design, 29 Nov 2026): a cardboard box for Coins, a chest for match items and looks, a glowing package for the big ones.
 export const tier = item => item === 'coins' ? 'box' : ['boost_plus', 'kit_slot', 'golden_captain'].includes(item) ? 'pkg' : 'chest';
 export const tierColour = t => ({ box: '#9fd3ff', chest: '#ffc65a', pkg: '#c38bff' }[t] || '#ffffff');
-// Every item is an official vLeague badge (the user, 29 Nov 2026: "recognised as official items, not random cut-outs"): a shield like the
-// league crest, coloured by rarity (Coins silver, match items and looks vLeague blue, rare purple, the Golden Captain gold), the item's
-// symbol in white, and the league crest's three stars at the tip. One drawing for the calendar, the locker, the prize card and the club page.
-const RARITY = { common: ['#eef3f8', '#9fb0c2', '#3c4b5c'], item: ['#7cb6ff', '#1e63d6', '#0a2a66'], rare: ['#dcb8ff', '#8445e0', '#2e0f63'], gold: ['#fff4c2', '#e9b23a', '#6e4206'] };
+// Every item has its own logo (the user, 29 Nov 2026: "like the Boosted Captain has its own logo"), in the family of the Boosted Captain's C
+// disc and the Stakes coin: a round disc in the item's own colours with a bold white mark. The two captain items use the Boosted Captain's
+// own ring-and-core disc (blue to purple, and gold for the Golden Captain); Coins are the Stakes coin. One drawing for the lockers, the
+// prize card, the calendar and the club page. ($ in a mark is the disc's dark colour, for detail cut into the white.)
+const DISP = 'font-family="Archivo, \'Arial Black\', Arial, sans-serif" font-weight="900" font-stretch="125%"';
+const LOGO = {
+  coins: { c: ['#90caf9', '#1565c0'], ring: 'dash', mark: `<text x="24" y="33.5" text-anchor="middle" ${DISP} font-size="27" fill="#fff">S</text>` },
+  sports_drink: { c: ['#5eead4', '#0e7490'], mark: '<path d="M28 3 11 27h11l-4 18 19-26H26z" fill="#fff"/>' },
+  keeper_gloves: { c: ['#f0abfc', '#a21caf'], mark: '<rect x="15" y="20" width="24" height="17" rx="6" fill="#fff"/><rect x="16" y="8" width="6" height="18" rx="3" fill="#fff"/><rect x="23" y="5" width="6.5" height="20" rx="3.2" fill="#fff"/><rect x="30.5" y="7" width="6" height="18" rx="3" fill="#fff"/><rect x="37" y="12" width="5" height="15" rx="2.5" fill="#fff"/><rect x="6" y="19" width="6" height="15" rx="3" transform="rotate(-38 9 26.5)" fill="#fff"/><rect x="16" y="35" width="22" height="9" rx="2" fill="#fff"/><path d="M16 38.5h22" stroke="$" stroke-width="2"/>' },
+  santa_hats: { c: ['#fca5a5', '#991b1b'], mark: '<path d="M8 33C10 20 17 10 28 8c7-1 11 3 11.5 10L35 21c-1.5-3.5-3.5-5.5-5.5-5.5 3 5 5 11 6 17.5z" fill="#fff"/><circle cx="39.5" cy="21" r="5" fill="#fff"/><rect x="4" y="32" width="40" height="10" rx="5" fill="#fff"/><path d="M8 32.5h32" stroke="$" stroke-width="2"/>' },
+  oranges: { c: ['#fdba74', '#ea580c'], mark: '<circle cx="24" cy="25" r="17" fill="#fff"/><circle cx="24" cy="25" r="12.5" fill="none" stroke="$" stroke-width="2"/><path d="M24 12.5v25M11.5 25h25M15.2 16.2l17.6 17.6M32.8 16.2 15.2 33.8" stroke="$" stroke-width="2"/><path d="M24 8c0-3 2-5.5 6-6.5" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none"/>' },
+  golden_boots: { c: ['#fde68a', '#c2790a'], mark: '<path d="M7 9h16v12l13 4c5 1.4 9 4.4 9 9v4H7z" fill="#fff"/><path d="M12 38v5M20 38v5M28 38v5M36 38v5" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><path d="M23 15h-7M23 20h-7" stroke="$" stroke-width="2.2" stroke-linecap="round"/>' },
+  deadball_socks: { c: ['#f9a8d4', '#be185d'], mark: '<path d="M15 3h17v22l8 7.5a7 7 0 0 1-9.9 9.9L17 31.5a7 7 0 0 1-2-5z" fill="#fff"/><path d="M15 9h17M15 15h17" stroke="$" stroke-width="2.4"/>' },
+  team_talk: { c: ['#cbd5e1', '#334155'], mark: '<path d="M8 6h32a4 4 0 0 1 4 4v20a4 4 0 0 1-4 4H23l-10 9v-9H8a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4z" fill="#fff"/><path d="m11 12 6 6m0-6-6 6" stroke="$" stroke-width="2.6" stroke-linecap="round"/><circle cx="34" cy="25" r="3.6" fill="none" stroke="$" stroke-width="2.4"/><path d="M18 24c4 4.5 8.5 5.2 12 3.6" stroke="$" stroke-width="2.4" fill="none" stroke-linecap="round"/>' },
+  boost_plus: { c: ['#4080ff', '#a04dff'], ring: 'core', pip: '+1', mark: `<text x="24" y="35.5" text-anchor="middle" ${DISP} font-size="31" fill="#fff">C</text>` },
+  goal_graphic: { c: ['#86efac', '#15803d'], mark: `<text x="24" y="29" text-anchor="middle" ${DISP} font-size="12.5" fill="#fff" letter-spacing="-.3">GOAL</text><path d="M24 7v9M20 9l8 5M28 9l-8 5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M10 36h28" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>` },
+  kit_slot: { c: ['#c4b5fd', '#6d28d9'], mark: `<path d="M17 4h14l11 6-4.5 10-5.5-2.2V44H16V17.8L10.5 20 6 10z" fill="#fff"/><text x="24" y="34" text-anchor="middle" ${DISP} font-size="13" fill="$">+1</text>` },
+  golden_captain: { c: ['#ffe58a', '#c98a12'], ring: 'core', mark: `<path d="m15 13-1.5-9 6 4.5L24 2l4.5 6.5 6-4.5-1.5 9z" fill="url(#$g)"/><text x="24" y="40" text-anchor="middle" ${DISP} font-size="27" fill="url(#$g)">C</text>` },
+};
 export const rarity = item => item === 'golden_captain' ? 'gold' : item === 'coins' ? 'common' : tier(item) === 'pkg' ? 'rare' : 'item';
-const PIP = { boost_plus: '+1', kit_slot: '+1' };
-const SHIELD = 'M32 3.5C40 6.8 48 8 56.5 8v22c0 15.5-10.5 25.5-24.5 31.5C18 55.5 7.5 45.5 7.5 30V8C16 8 24 6.8 32 3.5z';
-const RIM = 'M32 7.8c7.4 2.9 14.6 4 21 4.2V30c0 13.4-9 22.2-21 27.6C20 52.2 11 43.4 11 30V12c6.4-.2 13.6-1.3 21-4.2z';
 let badgeN = 0;
 function badgeBody(item, id) {
-  const [hi, mid, lo] = RARITY[rarity(item)], glyph = (S[item] || S.coins).replace(/class="f"/g, 'fill="#fff" fill-opacity=".2"'), pip = PIP[item];
-  return `<defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hi}"/><stop offset=".42" stop-color="${mid}"/><stop offset="1" stop-color="${lo}"/></linearGradient>`
-    + `<linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".48" stop-color="#fff" stop-opacity=".06"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>`
-    + `<path d="${SHIELD}" fill="url(#${id}g)" stroke="${lo}" stroke-width="1.6"/><path d="${SHIELD}" fill="url(#${id}s)"/>`
-    + `<path d="${RIM}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.3"/>`
-    + `<g transform="translate(16.8 12.6) scale(.63)" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${glyph}</g>`
-    + `<path d="M26 47.2l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3zM32 47.2l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3zM38 47.2l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z" fill="#fff" fill-opacity=".85"/>`   // the three stars of the league crest
-    + (pip ? `<circle cx="50" cy="49" r="9" fill="#fff" stroke="${lo}" stroke-width="1.6"/><text x="50" y="52.4" text-anchor="middle" font-family="Archivo, Arial Black, Arial, sans-serif" font-weight="900" font-size="10" fill="${lo}">${pip}</text>` : '');
+  const L = LOGO[item] || LOGO.coins, [a, b] = L.c, core = L.ring === 'core', dark = core ? '#0a0d1c' : b;
+  const mark = L.mark.replace(/url\(#\$g\)/g, `url(#${id}g)`).replace(/"\$"/g, `"${dark}"`);
+  return `<defs><linearGradient id="${id}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>`
+    + `<circle cx="32" cy="32" r="30" fill="url(#${id}g)"/>`
+    + (core ? `<circle cx="32" cy="32" r="25.5" fill="#0a0d1c"/>` : '')
+    + (L.ring === 'dash' ? '<circle cx="32" cy="32" r="24.5" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2" stroke-dasharray="3 3"/>' : core ? '' : '<circle cx="32" cy="32" r="26.5" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.4"/>')
+    + (core ? '' : '<path d="M14 50 50 14" stroke="#fff" stroke-opacity=".12" stroke-width="9"/>')   // the glint, as on the Stakes coin
+    + `<g transform="translate(15 15) scale(.7083)">${mark}</g>`
+    + (L.pip ? `<circle cx="51" cy="51" r="10" fill="#fff" stroke="#0a0d1c" stroke-width="1.5"/><text x="51" y="55" text-anchor="middle" ${DISP} font-size="11" fill="#6a3cf0">${L.pip}</text>` : '');
 }
 export const svgUrl = item => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${badgeBody(item, 'b')}</svg>`)}`;
 const svg = (item, cls = 'ad-pic') => `<svg class="${cls} ad-badge" viewBox="0 0 64 64" aria-hidden="true">${badgeBody(item, `adb${++badgeN}`)}</svg>`;
