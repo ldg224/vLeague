@@ -459,3 +459,41 @@
 .lite .lg-card::after, .reduce-motion .lg-card::after { animation: none !important; translate: calc((var(--gx0, 20%) - 50%) / 3) calc((var(--gy0, 20%) - 50%) / 3); }
 :root.lite .lg-card::before, :root.lite .lg-tabs::before, :root.lite .lg-backbar::before, .lite .lu-silk,
 :root.reduce-motion .lg-card::before, :root.reduce-motion .lg-tabs::before, :root.reduce-motion .lg-backbar::before, .reduce-motion .lu-silk { animation: none !important; }
+
+/* The Advent tab (S-53, the user, 29 Nov 2026): a festive pill that stands out in December. Christmas red with a gold edge, a gold
+   snowflake and a light dusting of snow; on hover a glint runs across it. The phone bar's icon sits in the same red pill. */
+.lg-xmas {
+  position: relative; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 14px 0 12px; overflow: hidden; font-weight: 700;
+  border-radius: 999px; color: #fff; letter-spacing: .05em; text-shadow: 0 1px 1px rgba(80, 0, 10, .45);
+  background:
+    radial-gradient(circle at 22% 24%, rgba(255, 255, 255, .7) 0 .8px, transparent 1.4px),
+    radial-gradient(circle at 47% 78%, rgba(255, 255, 255, .55) 0 .8px, transparent 1.4px),
+    radial-gradient(circle at 71% 30%, rgba(255, 255, 255, .6) 0 1px, transparent 1.6px),
+    radial-gradient(circle at 90% 70%, rgba(255, 255, 255, .5) 0 .8px, transparent 1.4px),
+    radial-gradient(circle at 36% 52%, rgba(255, 255, 255, .35) 0 .7px, transparent 1.2px),
+    linear-gradient(135deg, #e0313f 0%, #b3172a 55%, #861022 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 210, 110, .7), inset 0 1px 0 rgba(255, 255, 255, .25);
+}
+.lg-xmas .ic { width: 16px; height: 16px; flex: none; color: #ffd76e; stroke-width: 2.25; filter: drop-shadow(0 0 3px rgba(255, 215, 110, .55)); }
+.lg-xmas::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: -40%; width: 30%; transform: translateX(0) skewX(-20deg); opacity: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .45), transparent); pointer-events: none;
+}
+.lg-tabs a.lg-tab-xmas, .lg-tabs a.lg-tab-xmas[aria-current="page"] { padding: 0 6px; color: #fff; font-weight: 700; }
+.lg-tabs a.lg-tab-xmas[aria-current="page"] .lg-xmas { box-shadow: inset 0 0 0 1px rgba(255, 210, 110, .7), 0 0 0 2px var(--surface), 0 0 0 4px #ffd76e; }
+@media (hover: hover) and (pointer: fine) {
+  .lg-tabs a.lg-tab-xmas:hover .lg-xmas::after { opacity: 1; transform: translateX(560%) skewX(-20deg); transition: transform .7s ease, opacity .1s; }
+}
+@media (prefers-reduced-motion: reduce) { .lg-tabs a.lg-tab-xmas:hover .lg-xmas::after { transition: none; opacity: 0; } }
+.reduce-motion .lg-xmas::after { display: none; }
+@media (max-width: 767px) {
+  .lg-bottom a[data-tab="advent"] .lg-bi, .lg-bottom a[data-tab="advent"][aria-current="page"] .lg-bi {
+    background: radial-gradient(circle at 24% 30%, rgba(255, 255, 255, .65) 0 .8px, transparent 1.4px), radial-gradient(circle at 76% 70%, rgba(255, 255, 255, .55) 0 .8px, transparent 1.4px),
+      linear-gradient(135deg, #e0313f, #9e1527);
+    box-shadow: inset 0 0 0 1px rgba(255, 210, 110, .7);
+  }
+  .lg-bottom a[data-tab="advent"] .lg-bi .ic { color: #ffd76e; }
+  .lg-bottom a[data-tab="advent"][aria-current="page"] .lg-bi { box-shadow: inset 0 0 0 1px rgba(255, 210, 110, .7), 0 0 0 2px var(--surface), 0 0 0 3.5px #ffd76e; }
+  .lg-bottom a[data-tab="advent"] .lg-bl { color: #e0313f; }
+  :root:not([data-theme="light"]) .lg-bottom a[data-tab="advent"] .lg-bl { color: #ff6b76; }
+}

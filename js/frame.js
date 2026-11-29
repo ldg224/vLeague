@@ -42,7 +42,8 @@ const status = s => s.live ? '<span class="lg-season-live">In progress</span>' :
 
 export function mountFrame(el, { office = false, draft = false, draftLive = false, stakes = false, vote = false, voteDue = false, advent = false, crest = '', onTab } = {}) {
   let on = { draft, vote, stakes, advent }, tabs = TABS.filter(t => !t.when || t.when(on)), live = draftLive, due = voteDue, door = false;   // due: this manager has a ballot to fill in; door: today's Advent door is shut
-  const topLink = t => `<a href="#${t.id}" data-tab="${t.id}">${esc(t.label)}${t.id === 'draft' && live ? ' <i class="lg-live">Live</i>' : ''}${t.id === 'vote' && due ? NEED : ''}${t.id === 'advent' && door ? DOOR : ''}</a>`;
+  // S-53: the Advent tab is a festive pill (red and gold, a snowflake and a dusting of snow), so it stands out through December.
+  const topLink = t => `<a href="#${t.id}" data-tab="${t.id}"${t.id === 'advent' ? ' class="lg-tab-xmas"' : ''}>${t.id === 'advent' ? `<span class="lg-xmas">${icon('snowflake')}<span>${esc(t.label)}</span></span>` : esc(t.label)}${t.id === 'draft' && live ? ' <i class="lg-live">Live</i>' : ''}${t.id === 'vote' && due ? NEED : ''}${t.id === 'advent' && door ? DOOR : ''}</a>`;
   const bottomLink = t => `<a href="#${t.id}" data-tab="${t.id}"><span class="lg-bi">${icon(t.icon)}${t.id === 'draft' && live ? '<i class="lg-live-dot" title="Live"></i>' : ''}${t.id === 'vote' && due ? NEED : ''}${t.id === 'advent' && door ? DOOR : ''}</span><span class="lg-bl">${esc(t.label)}</span></a>`;
   el.innerHTML = `<div class="lg-head">
       <div class="lg-id">
