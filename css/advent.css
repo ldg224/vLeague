@@ -284,3 +284,34 @@
 @media (prefers-reduced-motion: reduce) { .ad-gfx { display: none; } .ad-shake, .ad-shake-hard { animation: none; } }
 .ad-gfx-rim { position: absolute; inset: 0; box-shadow: inset 0 0 0 6px rgba(255, 213, 107, .9), inset 0 0 90px 20px rgba(255, 180, 50, .55); animation: ad-gfx-rim .45s ease-in-out infinite alternate; }
 @keyframes ad-gfx-rim { from { opacity: .35; } to { opacity: 1; } }
+
+/* The teaser popup (29 and 30 November, the user): a festive card on each visit, pointing to the Advent tab. Red and gold as the tab's pill. */
+.ad-tz { width: min(400px, calc(100vw - 32px)); padding: 0; border: 1px solid rgba(255, 210, 110, .55); border-radius: var(--r-lg, 16px); overflow: hidden;
+  background: var(--surface); color: var(--text); box-shadow: 0 24px 80px rgba(0, 0, 0, .55); }
+.ad-tz::backdrop { background: rgba(8, 10, 14, .6); }
+.ad-tz:focus { outline: none; }
+.ad-tz-top { position: relative; display: grid; place-items: center; height: 120px; overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 0%, #e0313f 0%, #a81427 55%, #6f0c1b 100%); box-shadow: inset 0 -1px 0 rgba(255, 210, 110, .6); }
+.ad-tz-snow { position: absolute; inset: 0; opacity: .9;
+  background:
+    radial-gradient(circle at 8% 22%, #fff 0 1.2px, transparent 2px), radial-gradient(circle at 19% 70%, #fff 0 1px, transparent 1.8px),
+    radial-gradient(circle at 31% 38%, #fff 0 1.4px, transparent 2.2px), radial-gradient(circle at 44% 84%, #fff 0 1px, transparent 1.8px),
+    radial-gradient(circle at 58% 18%, #fff 0 1.2px, transparent 2px), radial-gradient(circle at 69% 62%, #fff 0 1.4px, transparent 2.2px),
+    radial-gradient(circle at 81% 30%, #fff 0 1px, transparent 1.8px), radial-gradient(circle at 92% 76%, #fff 0 1.2px, transparent 2px),
+    radial-gradient(circle at 26% 12%, rgba(255, 255, 255, .6) 0 .8px, transparent 1.4px), radial-gradient(circle at 74% 90%, rgba(255, 255, 255, .6) 0 .8px, transparent 1.4px);
+  background-size: 100% 100%; animation: ad-tz-fall 9s linear infinite; }
+@keyframes ad-tz-fall { from { background-position: 0 -120px; } to { background-position: 0 0; } }
+.ad-tz-top .ic { position: relative; width: 56px; height: 56px; color: #ffd76e; stroke-width: 1.75; filter: drop-shadow(0 0 10px rgba(255, 215, 110, .7)); }
+.ad-tz-body { padding: 20px 20px 16px; text-align: center; }
+.ad-tz-when { margin: 0 0 6px; color: #e0313f; font: 700 var(--fs-xs) var(--font); letter-spacing: .08em; text-transform: uppercase; }
+:root:not([data-theme="light"]) .ad-tz-when { color: #ff6b76; }
+.ad-tz h2 { margin: 0 0 8px; color: var(--text-strong, var(--text)); font: 900 var(--fs-l) var(--font); font-stretch: 125%; text-transform: uppercase; }
+.ad-tz-text { margin: 0 0 16px; color: var(--muted); font: 400 var(--fs-m)/1.45 var(--font); }
+.ad-tz-acts { display: grid; gap: 4px; }
+.ad-tz-go { display: grid; place-items: center; min-height: 44px; border-radius: 999px; color: #fff; text-decoration: none; font: 700 var(--fs-m) var(--font);
+  background: linear-gradient(135deg, #e0313f, #9e1527); box-shadow: inset 0 0 0 1px rgba(255, 210, 110, .7); }
+.ad-tz-go:focus-visible { outline: 2px solid #ffd76e; outline-offset: 2px; }
+.ad-tz-later { min-height: 44px; border: 0; background: none; color: var(--muted); font: 600 var(--fs-m) var(--font); cursor: pointer; }
+@media (hover: hover) { .ad-tz-go:hover { filter: brightness(1.08); } .ad-tz-later:hover { color: var(--text); } }
+@media (prefers-reduced-motion: reduce) { .ad-tz-snow { animation: none; } }
+.reduce-motion .ad-tz-snow { animation: none; }

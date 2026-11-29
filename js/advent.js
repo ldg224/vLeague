@@ -27,7 +27,9 @@ export function adventDay(date = new Date()) {
   if (key > 20261225) return 26;
   return m.day;
 }
-export const adventShows = (date = new Date(), office = false) => { const t = adventDay(date); return t >= 1 && t <= 25 || (office && t === 0); };
+// The teaser (the user, 29 Nov 2026): on 29 and 30 November, Melbourne time, everyone sees the tab counting down, and a popup on each visit points to it.
+export function teaserDay(date = new Date()) { const m = melb(date); return m.year === 2026 && m.month === 11 && (m.day === 29 || m.day === 30) ? m.day : 0; }
+export const adventShows = (date = new Date(), office = false) => { const t = adventDay(date); return t >= 1 && t <= 25 || ((office || teaserDay(date) > 0) && t === 0); };
 export function untilMidnight(date = new Date()) {
   const m = melb(date);
   return ((24 - m.hour) * 3600 - m.minute * 60 - m.second) * 1000;
@@ -308,4 +310,32 @@ export function mountAdvent(root, { preview = null, onDue } = {}) {
   })().catch(e => { console.error('advent 3d failed', e); st.three = false; draw(); });
   const loaded = load();
   return { unmount() { gone = true; clearInterval(timer); root.removeEventListener('click', onClick); three.then(() => room?.destroy()); } };
+}
+
+// ---- the teaser popup (29 and 30 November) ----
+// Once per visit (a browser session), on the league page: "Opens Tuesday" on Sunday, "Opens tomorrow" on Monday, with a button to the tab.
+const TEASER_KEY = 'vl-advent-teaser';
+export function teaserHtml(day) {
+  const when = day === 30 ? 'Opens tomorrow' : 'Opens Tuesday';
+  return `<dialog class="ad-tz" aria-labelledby="ad-tz-t">
+    <div class="ad-tz-top" aria-hidden="true"><span class="ad-tz-snow"></span>${icon('snowflake')}</div>
+    <div class="ad-tz-body">
+      <p class="ad-tz-when">${when} · 1 December</p>
+      <h2 id="ad-tz-t">Advent calendar</h2>
+      <p class="ad-tz-text">24 lockers, one for each day to Christmas Eve. Open today’s door for match items, Coins and, on the 24th, the grand prize. Miss a day and that door is gone.</p>
+      <div class="ad-tz-acts"><a class="ad-tz-go" href="#advent" data-tz-go>See the calendar</a><button type="button" class="ad-tz-later" data-tz-close>Later</button></div>
+    </div>
+  </dialog>`;
+}
+export function showTeaser({ day = teaserDay(), force = false } = {}) {
+  if (!day) return;
+  if (!force) try { if (sessionStorage.getItem(TEASER_KEY)) return; sessionStorage.setItem(TEASER_KEY, '1'); } catch { /* private mode: show it */ }
+  const wrap = document.createElement('div');
+  wrap.innerHTML = teaserHtml(day);
+  const dlg = wrap.firstElementChild;
+  document.body.append(dlg);
+  dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-tz-close], [data-tz-go]')) dlg.close(); });
+  dlg.addEventListener('close', () => dlg.remove());
+  dlg.showModal();
+  dlg.querySelector('[data-tz-go]')?.focus({ preventScroll: true });
 }

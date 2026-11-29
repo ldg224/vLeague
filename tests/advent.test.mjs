@@ -13,9 +13,9 @@ test('the calendar day is Melbourne time', () => {
   assert.equal(adventDay(new Date('2026-12-25T13:00:00Z')), 26);  // Boxing Day: gone
 });
 
-test('the tab shows 1 to 25 December, and early for the office', () => {
-  assert.equal(adventShows(new Date('2026-11-29T00:00:00Z'), false), false);
-  assert.equal(adventShows(new Date('2026-11-29T00:00:00Z'), true), true);
+test('the tab shows 1 to 25 December, and early for the office (and for everyone on 29 and 30 November)', () => {
+  assert.equal(adventShows(new Date('2026-11-27T00:00:00Z'), false), false);
+  assert.equal(adventShows(new Date('2026-11-27T00:00:00Z'), true), true);
   assert.equal(adventShows(new Date('2026-12-10T00:00:00Z'), false), true);
   assert.equal(adventShows(new Date('2026-12-26T00:00:00Z'), true), false);
 });
@@ -63,4 +63,14 @@ test('the head pill', () => {
   assert.equal(countdown({ today: 25, doors: [] }).text, 'Merry Christmas');
   assert.equal(countdown({ today: 5, doors: [{ day: 5 }] }).text, 'Door 5 is ready');
   assert.match(countdown({ today: 5, doors: [{ day: 5, opened_at: 'x' }] }, new Date('2026-12-05T12:00:00Z')).text, /^Next door in 1 h 0 m$/);
+});
+
+test('the teaser runs on 29 and 30 November, Melbourne time, and the tab shows for everyone then', async () => {
+  const { teaserDay, adventShows: shows } = await import('../js/advent.js');
+  assert.equal(teaserDay(new Date('2026-11-28T12:59:00Z')), 0);   // 11:59 pm Sat 28 Nov in Melbourne
+  assert.equal(teaserDay(new Date('2026-11-28T13:00:00Z')), 29);  // midnight Sun 29 Nov
+  assert.equal(teaserDay(new Date('2026-11-30T12:59:00Z')), 30);  // 11:59 pm Mon 30 Nov
+  assert.equal(teaserDay(new Date('2026-11-30T13:00:00Z')), 0);   // Tue 1 Dec: the calendar itself
+  assert.equal(shows(new Date('2026-11-29T09:00:00Z'), false), true);
+  assert.equal(shows(new Date('2026-11-27T09:00:00Z'), false), false);
 });

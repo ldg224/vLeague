@@ -33,7 +33,7 @@ import { loadReactions, setReaction } from './news-reactions.js';
 import { loadHistory, trophyUrl } from './history-data.js';
 import { mountDraft } from './draft.js';
 import { mountStakes } from './stakes.js';
-import { mountAdvent, adventShows } from './advent.js';
+import { mountAdvent, adventShows, showTeaser } from './advent.js';
 import { accentFor, isHex } from './club-colour.js';
 import { openDraft, phase as draftPhase } from './draft-data.js';
 import { db } from './auth.js';
@@ -499,5 +499,8 @@ if (ctx) {
   if (!preview && ctx.me?.user) db().then(c => c.from('stakes_settings').select('visible').eq('id', 1).maybeSingle()).then(r => { if (office || r.data?.visible) frameApi.setStakes(true); }).catch(() => {});
   // The Advent tab's dot (S-53): today's door still shut.
   if (!preview && ctx.club?.code && adventShows(new Date(), office)) db().then(c => c.rpc('advent_state')).then(r => { const t = r.data?.[0]?.today; if (t >= 1 && t <= 24 && current?.[0] !== 'advent') frameApi.setAdvent({ visible: true, due: !r.data.find(d => d.day === t)?.opened_at }); }).catch(() => {});
+  // The Advent teaser (29 and 30 November): a popup on each visit pointing to the tab. ?preview&teaser=30 (localhost) shows Monday's.
+  if (preview && params.has('teaser')) showTeaser({ day: Number(params.get('teaser')) || 29, force: true });
+  else if (!preview && (ctx.club?.code || office)) showTeaser();
   if (!preview) watchLineupDue(ctx.club?.code);
 }
