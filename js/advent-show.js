@@ -45,6 +45,18 @@ export function playReveal(lib, o) {
     <div class="adx-card" hidden><div class="adx-rays" aria-hidden="true"></div><div class="adx-icon">${o.iconSvg}</div>
       <p class="adx-k">Locker ${o.day} · ${o.tier === 'pkg' ? 'Big prize' : o.tier === 'chest' ? 'Item' : 'Coins'}</p><h2 class="adx-name">${esc(o.name)}</h2><p class="adx-does">${esc(o.does)}</p>
       <button type="button" class="adx-ok">OK</button></div>`;
+  // Door 24, the grand prize (the user, 29 Nov 2026: "massive... spotlights flashing, fireworks, crazy beautiful"): stadium spotlights sweep
+  // and flash over the scene, gold confetti rains, a GRAND PRIZE banner lands, and the fireworks are bigger. A first pass, easy to change.
+  const grand = o.day === 24 && !calm;
+  if (grand) {
+    ov.classList.add('is-grand');
+    const fin = document.createElement('div'); fin.className = 'adx-finale'; fin.setAttribute('aria-hidden', 'true');
+    fin.innerHTML = Array.from({ length: 6 }, (_, i) => `<i class="adx-beam" style="--i:${i}"></i>`).join('')
+      + '<i class="adx-strobe"></i>'
+      + Array.from({ length: lite ? 40 : 90 }, (_, i) => `<i class="adx-conf" style="--x:${(Math.random() * 100).toFixed(1)};--d:${(Math.random() * 2.4).toFixed(2)}s;--s:${(2.2 + Math.random() * 2).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;--c:${['#ffd56b', '#fff1b8', '#e9b23a', '#ffffff', '#ffb347'][i % 5]}"></i>`).join('')
+      + '<p class="adx-grand">Grand prize</p>';
+    ov.prepend(fin);
+  }
   document.body.append(ov);
   const card = ov.querySelector('.adx-card'), flash = ov.querySelector('.adx-flash'), ok = ov.querySelector('.adx-ok');
   let done;
@@ -104,7 +116,7 @@ export function playReveal(lib, o) {
   const bb = new T.Box3().setFromObject(box), boxH = bb.max.y - bb.min.y, mid = (bb.max.y + bb.min.y) / 2;
 
   // sparkles pulled in towards the container while it builds up
-  const N = lite ? 90 : 180, sparkGeo = new T.BufferGeometry(), sp = new Float32Array(N * 3), seeds = [];
+  const N = (lite ? 90 : 180) * (o.day === 24 ? 2 : 1), sparkGeo = new T.BufferGeometry(), sp = new Float32Array(N * 3), seeds = [];
   for (let i = 0; i < N; i++) { const a = Math.random() * 6.28, b = Math.acos(2 * Math.random() - 1), r = 0.9 + Math.random() * 1.2; seeds.push({ a, b, r, ph: Math.random() }); }
   sparkGeo.setAttribute('position', new T.BufferAttribute(sp, 3));
   const sparks = new T.Points(sparkGeo, new T.PointsMaterial({ map: glowTex, color: col, size: 0.05, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
@@ -154,7 +166,7 @@ export function playReveal(lib, o) {
     o.sound?.('smash');
   };
   const pop = at => {
-    firework = makePoints(lite ? 160 : 320, ['#ffffff', o.colour, '#ffd27a', o.colour], 4.5, -1.2, 0.09); firework.p.position.copy(at);
+    firework = makePoints((lite ? 160 : 320) * (o.day === 24 ? 2.5 : 1), ['#ffffff', o.colour, '#ffd27a', o.colour], 4.5, -1.2, 0.09); firework.p.position.copy(at);
     o.sound?.('burst');
   };
 

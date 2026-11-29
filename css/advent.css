@@ -243,3 +243,25 @@
 .ad-mine .lg-card-head a { color: var(--brand); font: 600 var(--fs-s) var(--font); text-decoration: none; }
 @media (hover: hover) { .ad-mine .lg-card-head a:hover { text-decoration: underline; } }
 .adx-why { position: absolute; left: 12px; bottom: 12px; margin: 0; padding: 4px 8px; border-radius: 6px; background: rgba(0,0,0,.6); color: #ffd27a; font: 600 12px/1.3 var(--font); z-index: 5; }
+
+/* Door 24, the grand prize (S-53, a first pass): spotlights sweep and flash, gold confetti, a GRAND PRIZE banner. Over the cutscene, under the card. */
+.adx-finale { position: absolute; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+.adx-beam { position: absolute; bottom: -10%; left: calc(8% + var(--i) * 17%); width: 22vmin; height: 140vmax; transform-origin: 50% 100%;
+  background: linear-gradient(to top, rgba(255, 236, 170, .55), rgba(255, 220, 120, .12) 55%, transparent 85%); filter: blur(6px); mix-blend-mode: screen;
+  clip-path: polygon(42% 100%, 58% 100%, 100% 0, 0 0); animation: adx-sweep 2.6s ease-in-out calc(var(--i) * -.45s) infinite alternate, adx-flicker 1.3s steps(2) calc(var(--i) * .17s) infinite; }
+@keyframes adx-sweep { from { transform: rotate(-28deg); } to { transform: rotate(28deg); } }
+@keyframes adx-flicker { 0%, 100% { opacity: .95; } 50% { opacity: .55; } }
+.adx-strobe { position: absolute; inset: 0; background: radial-gradient(circle at 50% 40%, rgba(255, 240, 190, .55), transparent 60%); opacity: 0; animation: adx-strobe 3.2s ease-out .2s 1; }
+@keyframes adx-strobe { 0%, 8%, 16%, 24% { opacity: 1; } 4%, 12%, 20% { opacity: 0; } 100% { opacity: 0; } }
+.adx-conf { position: absolute; top: -4%; left: calc(var(--x) * 1%); width: 8px; height: 14px; border-radius: 2px; background: var(--c); opacity: 0;
+  animation: adx-fall var(--s) linear calc(1.2s + var(--d)) infinite; }
+@keyframes adx-fall { 0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0); } 100% { opacity: 1; transform: translate3d(calc(var(--r) / 12), 110vh, 0) rotate(var(--r)); } }
+.adx-grand { position: absolute; left: 0; right: 0; top: 7%; margin: 0; text-align: center; color: #ffe58a; font: 900 clamp(28px, 8vw, 88px)/1 var(--font-display); font-stretch: 125%;
+  text-transform: uppercase; letter-spacing: .02em; text-shadow: 0 0 18px rgba(255, 200, 80, .9), 0 0 48px rgba(255, 170, 40, .7), 0 4px 0 #7a4a08;
+  animation: adx-slam .9s cubic-bezier(.2, 1.6, .4, 1) 1.1s both, adx-glow 1.4s ease-in-out 2s infinite alternate; }
+@keyframes adx-slam { from { opacity: 0; transform: scale(3.2); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes adx-glow { to { text-shadow: 0 0 28px rgba(255, 220, 120, 1), 0 0 80px rgba(255, 170, 40, .9), 0 4px 0 #7a4a08; } }
+.adx.is-grand .adx-card { border-color: #ffd56b; box-shadow: 0 0 0 2px rgba(255, 213, 107, .5), 0 0 60px rgba(255, 190, 60, .55); }
+.adx.is-grand.is-card .adx-canvas { filter: brightness(.75); }
+@media (prefers-reduced-motion: reduce) { .adx-finale { display: none; } }
+.adx.is-grand .adx-card { position: relative; z-index: 4; }   /* the card sits over the finale layer */
