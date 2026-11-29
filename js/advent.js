@@ -45,17 +45,36 @@ const S = {
   golden_boots: '<path d="M10 10h14v13l12 4c4 1.2 6 3.5 6 7v2H10z" class="f"/><path d="M10 36h32"/><path d="M14 36v5M22 36v5M30 36v5M38 36v5"/><path d="M24 16h-6M24 21h-6"/><path d="M38 5v6M35 8h6"/>',
   deadball_socks: '<path d="M16 4h14v22l8 7a6 6 0 0 1-8.5 8.5L17 31a6 6 0 0 1-1-3.5z" class="f"/><path d="M16 10h14M16 16h14"/>',
   team_talk: '<rect x="6" y="6" width="36" height="28" rx="3" class="f"/><path d="M24 34v8M16 42h16"/><path d="m12 12 5 5m0-5-5 5"/><circle cx="33" cy="26" r="3"/><path d="M18 21c4 6 9 7 12 5.5"/><path d="m27.5 23.5 2.7 3-3.7 1.2"/>',
-  boost_plus: '<circle cx="22" cy="26" r="15" class="f"/><path d="M28 20a8 8 0 1 0 0 12"/><path d="M39 4v10M34 9h10"/>',
+  boost_plus: '<path d="M4 15c7-2.4 33-2.4 40 0v18c-7 2.4-33 2.4-40 0z" class="f"/><path d="M22 19.3a6.5 6.5 0 1 0 0 9.4"/><path d="m34 15.5-4.5 8.5h6l-4.5 8.5"/>',
   goal_graphic: '<path d="M4 40V10h40v30" class="f"/><path d="M4 10l6 6h28l6-6M10 16v24M38 16v24M10 26h28M19 16v24M29 16v24"/><circle cx="24" cy="34" r="5"/>',
-  kit_slot: '<path d="M17 6h14l10 6-4 9-5-2v23H16V19l-5 2-4-9z" class="f"/><path d="M17 6a7 7 0 0 0 14 0"/><path d="M24 25v10M19 30h10"/>',
-  golden_captain: '<path d="m24 3 4.6 5.7 7.1-1.8.3 7.3 6.6 3.2-4 6.1 3.3 6.5-6.9 2.4-1.2 7.2-7-2.2-5.4 5-4.4-5.8-7.2.4.7-7.3L4.3 29l4.6-5.6-2.8-6.8 7-1.8 1.5-7.1 7 2.5z" class="f"/><path d="M29 19.5a7 7 0 1 0 0 9"/>',
+  kit_slot: '<path d="M17 6h14l10 6-4 9-5-2v23H16V19l-5 2-4-9z" class="f"/><path d="M17 6a7 7 0 0 0 14 0"/><path d="M16 27h16"/>',
+  golden_captain: '<path d="m11 15-1-11 7.5 5L24 2l6.5 7L38 4l-1 11z" class="f"/><path d="M4 19c7-2.4 33-2.4 40 0v18c-7 2.4-33 2.4-40 0z" class="f"/><path d="M28.5 23.3a6.5 6.5 0 1 0 0 9.4"/>',
 };
 export const itemSvg = (item, cls = 'ad-pic') => svg(item, cls);
 // What the prize comes in (the user's design, 29 Nov 2026): a cardboard box for Coins, a chest for match items and looks, a glowing package for the big ones.
 export const tier = item => item === 'coins' ? 'box' : ['boost_plus', 'kit_slot', 'golden_captain'].includes(item) ? 'pkg' : 'chest';
 export const tierColour = t => ({ box: '#9fd3ff', chest: '#ffc65a', pkg: '#c38bff' }[t] || '#ffffff');
-export const svgUrl = item => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="#ffd27a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${(S[item] || S.coins).replace(/class="f"/g, 'fill="#ffd27a" fill-opacity=".18"')}</svg>`)}`;
-const svg = (item, cls = 'ad-pic') => `<svg class="${cls}" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${S[item] || S.coins}</svg>`;
+// Every item is an official vLeague badge (the user, 29 Nov 2026: "recognised as official items, not random cut-outs"): a shield like the
+// league crest, coloured by rarity (Coins silver, match items and looks vLeague blue, rare purple, the Golden Captain gold), the item's
+// symbol in white, and the league crest's three stars at the tip. One drawing for the calendar, the locker, the prize card and the club page.
+const RARITY = { common: ['#eef3f8', '#9fb0c2', '#3c4b5c'], item: ['#7cb6ff', '#1e63d6', '#0a2a66'], rare: ['#dcb8ff', '#8445e0', '#2e0f63'], gold: ['#fff4c2', '#e9b23a', '#6e4206'] };
+export const rarity = item => item === 'golden_captain' ? 'gold' : item === 'coins' ? 'common' : tier(item) === 'pkg' ? 'rare' : 'item';
+const PIP = { boost_plus: '+1', kit_slot: '+1' };
+const SHIELD = 'M32 3.5C40 6.8 48 8 56.5 8v22c0 15.5-10.5 25.5-24.5 31.5C18 55.5 7.5 45.5 7.5 30V8C16 8 24 6.8 32 3.5z';
+const RIM = 'M32 7.8c7.4 2.9 14.6 4 21 4.2V30c0 13.4-9 22.2-21 27.6C20 52.2 11 43.4 11 30V12c6.4-.2 13.6-1.3 21-4.2z';
+let badgeN = 0;
+function badgeBody(item, id) {
+  const [hi, mid, lo] = RARITY[rarity(item)], glyph = (S[item] || S.coins).replace(/class="f"/g, 'fill="#fff" fill-opacity=".2"'), pip = PIP[item];
+  return `<defs><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${hi}"/><stop offset=".42" stop-color="${mid}"/><stop offset="1" stop-color="${lo}"/></linearGradient>`
+    + `<linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".48" stop-color="#fff" stop-opacity=".06"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>`
+    + `<path d="${SHIELD}" fill="url(#${id}g)" stroke="${lo}" stroke-width="1.6"/><path d="${SHIELD}" fill="url(#${id}s)"/>`
+    + `<path d="${RIM}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.3"/>`
+    + `<g transform="translate(16.8 12.6) scale(.63)" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${glyph}</g>`
+    + `<path d="M26 47.2l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3zM32 47.2l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3zM38 47.2l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z" fill="#fff" fill-opacity=".85"/>`   // the three stars of the league crest
+    + (pip ? `<circle cx="50" cy="49" r="9" fill="#fff" stroke="${lo}" stroke-width="1.6"/><text x="50" y="52.4" text-anchor="middle" font-family="Archivo, Arial Black, Arial, sans-serif" font-weight="900" font-size="10" fill="${lo}">${pip}</text>` : '');
+}
+export const svgUrl = item => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${badgeBody(item, 'b')}</svg>`)}`;
+const svg = (item, cls = 'ad-pic') => `<svg class="${cls} ad-badge" viewBox="0 0 64 64" aria-hidden="true">${badgeBody(item, `adb${++badgeN}`)}</svg>`;
 
 // kind: 'sheet' is picked on a team sheet for one match (coming to the team sheet in part 2 of S-53); 'now' works straight away; 'look' changes how your club looks.
 export const ITEMS = {

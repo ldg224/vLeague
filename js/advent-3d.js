@@ -88,7 +88,7 @@ export function glowTexture(T, inner = 'rgba(255,255,255,1)', outer = 'rgba(0,0,
 
 function iconTexture(T, url, onReady) {
   const t = new T.Texture(); t.colorSpace = T.SRGBColorSpace;
-  const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 128; c.getContext('2d').drawImage(img, 8, 8, 112, 112); t.image = c; t.needsUpdate = true; onReady?.(); }; img.src = url;
+  const img = new Image(); img.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 256; c.getContext('2d').drawImage(img, 16, 16, 224, 224); t.image = c; t.needsUpdate = true; onReady?.(); }; img.src = url;
   return t;
 }
 
@@ -282,7 +282,7 @@ export async function mountLockerRoom(host, o) {
       L.paint.color.offsetHSL(0, 0, 0);
       if (L.state === 'missed' && !L.dimmed) { L.paint.color.multiplyScalar(0.6); L.dimmed = true; }
       if (L.state === 'open' && d.item && L.decalItem !== d.item) {
-        L.decal.material.map = iconTexture(T, o.iconUrl(d.item), () => { L.decal.material.needsUpdate = true; }); L.decal.material.needsUpdate = true; L.decal.material.opacity = 0.95; L.decal.material.color = new T.Color(o.tierColour(o.tier(d.item))); L.decal.visible = true; L.decalItem = d.item;
+        L.decal.material.map = iconTexture(T, o.iconUrl(d.item), () => { L.decal.material.needsUpdate = true; }); L.decal.material.needsUpdate = true; L.decal.material.opacity = 0.95; L.decal.material.color = new T.Color('#ffffff'); L.decal.visible = true; L.decalItem = d.item;
       }
     }
   };

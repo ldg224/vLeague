@@ -146,7 +146,7 @@
 .ad-items { margin: 0; padding: 0; list-style: none; }
 .ad-item { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; border-top: 1px solid var(--line); }
 .ad-item:first-child { border-top: 0; }
-.ad-item-pic { flex: none; width: 32px; height: 32px; color: var(--brand); }
+.ad-item-pic { flex: none; width: 40px; height: 40px; }
 .ad-item-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .ad-item-t b { color: var(--text-strong); font: 600 var(--fs-m) var(--font); }
 .ad-item-t span { color: var(--muted); font: 400 var(--fs-s)/1.35 var(--font); }
@@ -214,7 +214,7 @@
 @keyframes adx-spin { to { transform: rotate(360deg); } }
 .adx-icon { display: grid; place-items: center; width: 112px; height: 112px; margin-bottom: 8px; border-radius: 50%; color: var(--adx);
   background: radial-gradient(circle, color-mix(in oklab, var(--adx) 28%, transparent), transparent 70%); animation: adx-pop .8s cubic-bezier(.34, 1.56, .64, 1) .1s both; }
-.adx-pic { width: 76px; height: 76px; filter: drop-shadow(0 0 12px color-mix(in oklab, var(--adx) 70%, transparent)); }
+.adx-pic { width: 104px; height: 104px; filter: drop-shadow(0 0 12px color-mix(in oklab, var(--adx) 70%, transparent)); }
 .adx-pic .f { fill: currentColor; fill-opacity: .2; }
 @keyframes adx-pop { from { transform: scale(0) rotate(-25deg); } }
 .adx-k { margin: 0; color: var(--adx); font: 700 .75rem/1 'Archivo', sans-serif; letter-spacing: .12em; text-transform: uppercase; }
