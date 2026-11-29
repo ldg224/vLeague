@@ -223,9 +223,9 @@ for o in legs:
 frame = join('bench_frame', legs)
 frame.data.materials.clear(); frame.data.materials.append(dark_steel)
 slats = []
-for i, y in enumerate((-0.11, 0, 0.11)):
-    s = box(f'slat{i}', (1.7, 0.095, 0.03), (0, y, 0.44), wood)
-    bevel(s, 0.01, 3)
+for i in range(6):   # six narrow slats with clear gaps, as on a real changing-room bench (the user's reference, 29 Nov 2026)
+    s = box(f'slat{i}', (1.7, 0.046, 0.034), (0, -0.145 + i * 0.058, 0.443), wood)
+    bevel(s, 0.008, 3)
     apply_all(s)
     slats.append(s)
 bench = join('bench', [frame] + slats)

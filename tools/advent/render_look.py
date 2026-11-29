@@ -151,7 +151,7 @@ for day in range(1, COLS * ROWS + 1):
         d.data = d.data.copy(); d.data.materials[0] = gm; wear(gm, scuff=0.08)
     d.rotation_mode = 'XYZ'
     if day in open_days:
-        d.rotation_euler.z = math.radians(-112 + random.uniform(-6, 6))
+        d.rotation_euler.z = math.radians(random.choice((-125, -110, -95, -70, -50)) + random.uniform(-8, 8))
     if day == TODAY:
         d.rotation_euler.z = math.radians(-118)
         for n in ('chest', 'chest_lid', 'chest_bands', 'chest_lock'):
@@ -190,7 +190,7 @@ b.inputs['Coat Weight'].default_value = 0.35; b.inputs['Coat Roughness'].default
 wall = mat('wall', '#14171d' if PAINT == 'blue' else '#3a1c20', 0.85)
 ceil = mat('ceiling', '#d9d6d0', 0.9)
 plinth = mat('plinth', '#1b1d22', 0.6)
-led_blue = mat('led', '#ffffff', 0.5, emit='#5aa2ff' if PAINT == 'blue' else '#fff1d8', strength=110)
+led_blue = mat('led', '#ffffff', 0.5, emit='#5aa2ff' if PAINT == 'blue' else '#fff1d8', strength=38)
 led_warm = mat('led_warm', '#ffffff', 0.5, emit='#ffd9a8', strength=45)
 track = mat('track', '#202226', 0.4, 0.8)
 
@@ -199,12 +199,12 @@ cube('wall', (14, 0.05, 5), (0, 0.55, 2.5), wall)
 cube('ceiling', (14, 10, 0.05), (0, -3.5, 2.9), ceil)
 cube('side_wall', (0.05, 10, 5), (-3.2, -3.5, 2.5), wall)
 cube('plinth', (BANK_W, 0.42, BASE - 0.03), (0, 0.27, (BASE - 0.03) / 2 + 0.03), plinth)   # set back so the LED hides under the lockers' lip
-lb = cube('led_bank', (BANK_W - 0.02, 0.012, 0.008), (0, 0.1, 0.02), led_blue); lb.visible_camera = False
+lb = cube('led_bank', (BANK_W - 0.02, 0.012, 0.008), (0, 0.2, 0.025), led_blue); lb.visible_camera = False
 cove = cube('led_cove', (BANK_W, 0.012, 0.008), (0, 0.3, BASE + ROWS * H + 0.04), led_warm); cove.visible_camera = False   # on top of the cap, washing up the wall
 cube('cap', (BANK_W + 0.04, 0.78, 0.03), (0, 0.11, BASE + ROWS * H + 0.015), plinth)
 
 # the bench: timber slats on black steel, an LED glow under the seat
-bench = src['bench']; bench.location = (place(TODAY).x + 0.15, -1.05, bench.location.z); bpy.context.view_layer.update()
+bench = src['bench']; bench.location = (place(TODAY).x + 0.35, -1.75, bench.location.z); bpy.context.view_layer.update()
 bb = [bench.matrix_world @ Vector(c) for c in bench.bound_box]; bc = sum(bb, Vector()) / 8
 bpy.data.materials['wood'].node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = srgb('#c79a62')
 bpy.data.materials['wood'].node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = 0.55
@@ -249,7 +249,7 @@ focus = HERO + Vector((0, 0.15, 0))   # the chest
 aim = HERO + Vector((0.12, 0, -0.03))
 co.location = HERO + Vector((1.5, -4.7, -0.12))
 co.rotation_euler = (aim - co.location).to_track_quat('-Z', 'Y').to_euler()
-cam.dof.use_dof = True; cam.dof.focus_distance = (focus - co.location).length; cam.dof.aperture_fstop = 2.0
+cam.dof.use_dof = True; cam.dof.focus_distance = (focus - co.location).length; cam.dof.aperture_fstop = 1.4
 
 sc = bpy.context.scene
 sc.render.engine = 'CYCLES'; sc.cycles.samples = SAMPLES; sc.cycles.use_denoising = True
