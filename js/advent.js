@@ -125,11 +125,7 @@ function revealHtml(st) {
     return `<div class="ad-reveal${d.day === 24 ? ' is-gold' : ''}${st.just === d.day ? ' is-just' : ''}" role="status">${svg(d.item, 'ad-reveal-pic')}<div class="ad-reveal-t"><p class="ad-reveal-k">Door ${d.day} · ${esc(dayName(d.day))} ${d.day} December</p>
       <h3>${esc(itemName(d.item, d.amount))}</h3><p>${esc(it.does || '')}</p></div></div>`;
   }
-  const t = st.today, msg = t === 0 ? ['The first door opens on Tuesday 1 December.', 'One door a day, at midnight. Miss a day and that door is gone.']
-    : t >= 25 ? ['That’s the calendar done for this year.', 'Your items are on your club page until the end of the regular season.']
-    : !st.doors.find(x => x.day === t)?.opened_at ? [`Door ${t} is ready.`, `Open it today: at midnight it’s gone.`]
-    : t === 24 ? ['That’s every door.', 'Merry Christmas from the league office.'] : [`Door ${t + 1} opens at midnight.`, 'Tap an open door to see what was behind it.'];
-  return `<div class="ad-reveal is-idle" role="status"><div class="ad-reveal-t"><h3>${esc(msg[0])}</h3><p>${esc(msg[1])}</p></div></div>`;
+  return '';   // nothing when no door is picked: the pill already says what's next (the user: "remove the crappy useless text")
 }
 
 // The club's items (S-53): shown on the club page beside the team sheet, where they are used (the user, 29 Nov 2026: the Advent tab is
@@ -144,11 +140,6 @@ export function itemsCardHtml(items, { calendarLink = false } = {}) {
   return `<section class="lg-card ad-mine" aria-label="Items"><div class="lg-card-head"><h2>Items</h2>${calendarLink ? '<a href="league.html#advent">Advent calendar</a>' : ''}</div>${body}${sheetNote}</section>`;
 }
 
-const rulesLine = () => `<ul class="ad-rule-line" aria-label="How it works">
-  <li><b>One door a day.</b> Opens at midnight, Melbourne time. Miss it and it’s gone.</li>
-  <li><b>Everyone gets the same.</b> Same door, same prize, every club.</li>
-  <li><b>Use them on your team sheet.</b> Your items are on your club page.</li>
-  <li><b>Door 24 is the big one.</b> The only item allowed in the finals.</li></ul>`;
 
 const SPK_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>';
 const SPK_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>';
@@ -169,7 +160,6 @@ export function adventView(st, now = new Date()) {
       </div>
       ${st.msg ? `<p class="ad-msg${st.msg.bad ? ' is-bad' : ''}" role="alert">${esc(st.msg.text)}</p>` : ''}
       ${revealHtml(st)}
-      ${rulesLine()}
     </section></div>`;
 }
 
