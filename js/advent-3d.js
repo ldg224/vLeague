@@ -16,35 +16,51 @@ const lerp = (a, b, t) => a + (b - a) * t;
 
 export const cellPos = day => { const i = day - 1, c = i % COLS, r = Math.floor(i / COLS); return { x: (c - (COLS - 1) / 2) * CELL_W, y: BASE + (ROWS - r - 0.5) * CELL_H }; };
 
-// The engraved number on a brass plate.
+// The engraved number on a brass plate: satin brass and a bold black number (the user, 29 Nov 2026: "17 is impossible to see").
 function plateTexture(T, n, gold) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 138;
   const g = c.getContext('2d');
-  const grad = g.createLinearGradient(0, 0, 256, 138);
-  grad.addColorStop(0, gold ? '#f7d98a' : '#e2c06a'); grad.addColorStop(.5, gold ? '#d9a73a' : '#c49a45'); grad.addColorStop(1, gold ? '#f0c560' : '#a8823a');
+  const grad = g.createLinearGradient(0, 0, 0, 138);
+  grad.addColorStop(0, gold ? '#f2d27e' : '#e6c36e'); grad.addColorStop(1, gold ? '#d4a443' : '#c9a050');
   g.fillStyle = grad; g.fillRect(0, 0, 256, 138);
-  g.font = '900 96px Archivo, "Arial Black", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  if ('fontStretch' in g) g.fontStretch = 'expanded';
-  g.fillStyle = 'rgba(255,240,200,.55)'; g.fillText(String(n), 129, 74);   // the lit lower edge of the engraving
-  g.fillStyle = '#2a1c06'; g.fillText(String(n), 128, 71);
+  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '255,240,200' : '90,60,20'},${Math.random() * .06})`; g.fillRect(Math.random() * 256, Math.random() * 138, 1 + Math.random() * 30, 1); }   // brushed
+  g.strokeStyle = 'rgba(60,40,10,.45)'; g.lineWidth = 4; g.strokeRect(4, 4, 248, 130);
+  g.font = '900 100px "Arial Black", Archivo, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = 'rgba(255,236,190,.5)'; g.fillText(String(n), 129, 75);   // the lit lower edge of the engraving
+  g.fillStyle = '#120c04'; g.fillText(String(n), 128, 72);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.flipY = false;
   return t;
 }
 
-// White wall tiles with grey grout, and the floor's speckled tiles.
-function tileTexture(T, { tile, grout, w = 512, h = 512, nx = 8, ny = 16, speckle = 0 }) {
-  const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d');
-  g.fillStyle = grout; g.fillRect(0, 0, w, h);
-  const tw = w / nx, th = h / ny;
-  for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
-    const v = 0.94 + Math.random() * 0.06;
-    g.fillStyle = tile; g.globalAlpha = 1; g.fillRect(x * tw + 2, y * th + 2, tw - 4, th - 4);
-    g.fillStyle = `rgba(255,255,255,${(v - 0.94) * 3})`; g.fillRect(x * tw + 2, y * th + 2, tw - 4, (th - 4) * 0.4);
+// Worn powder coat (roughness and bump): fine orange peel, an uneven sheen, faint vertical scuffs. Grey, used as a map, not a colour.
+function wearTexture(T) {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  g.fillStyle = '#9a9a9a'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 60; i++) { const r = 40 + Math.random() * 120, x = Math.random() * 512, y = Math.random() * 512, gr = g.createRadialGradient(x, y, 0, x, y, r), v = Math.random() < .5 ? 0 : 255; gr.addColorStop(0, `rgba(${v},${v},${v},.08)`); gr.addColorStop(1, `rgba(${v},${v},${v},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  for (let i = 0; i < 26000; i++) { const v = Math.random() < .5 ? 0 : 255; g.fillStyle = `rgba(${v},${v},${v},${Math.random() * .12})`; g.fillRect(Math.random() * 512, Math.random() * 512, 1.5, 1.5); }   // orange peel
+  for (let i = 0; i < 70; i++) { g.strokeStyle = `rgba(255,255,255,${.08 + Math.random() * .14})`; g.lineWidth = .6 + Math.random(); const x = Math.random() * 512, y = Math.random() * 512, l = 10 + Math.random() * 60; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - .5) * 6, y + l); g.stroke(); }   // scuffs
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t;
+}
+// Wood grain: long wavy bands, darker late-wood lines, a fine fibre.
+function woodTexture(T, dark, light) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d');
+  g.fillStyle = light; g.fillRect(0, 0, 512, 256);
+  for (let i = 0; i < 46; i++) {
+    const y0 = Math.random() * 256, a = 2 + Math.random() * 7, f = .004 + Math.random() * .01, ph = Math.random() * 6;
+    g.strokeStyle = dark; g.globalAlpha = .15 + Math.random() * .35; g.lineWidth = .8 + Math.random() * 3;
+    g.beginPath(); for (let x = 0; x <= 512; x += 8) g.lineTo(x, y0 + Math.sin(x * f + ph) * a + Math.sin(x * f * 3.1) * a * .3); g.stroke();
   }
-  for (let i = 0; i < speckle; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * .25})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8;
-  return t;
+  g.globalAlpha = 1;
+  for (let i = 0; i < 5000; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * .06})`; g.fillRect(Math.random() * 512, Math.random() * 256, 4 + Math.random() * 14, 1); }
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t;
+}
+// Polished concrete: soft mottling and specks.
+function concreteTexture(T) {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d');
+  g.fillStyle = '#3e3c39'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 140; i++) { const r = 20 + Math.random() * 90, x = Math.random() * 512, y = Math.random() * 512, gr = g.createRadialGradient(x, y, 0, x, y, r), v = Math.random() < .5 ? '20,20,18' : '120,116,108'; gr.addColorStop(0, `rgba(${v},.12)`); gr.addColorStop(1, `rgba(${v},0)`); g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+  for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '200,196,188'},${Math.random() * .15})`; g.fillRect(Math.random() * 512, Math.random() * 512, 1.4, 1.4); }
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return t;
 }
 
 export function glowTexture(T, inner = 'rgba(255,255,255,1)', outer = 'rgba(0,0,0,0)') {
@@ -78,46 +94,52 @@ export async function mountLockerRoom(host, o) {
   host.append(canvas);
 
   const scene = new T.Scene();
-  scene.background = new T.Color('#0a0f18');
-  scene.fog = new T.Fog('#0a0f18', 5, 12);
+  scene.background = new T.Color('#07090d');
+  scene.fog = new T.Fog('#07090d', 6, 13);
+  // Reflections only for the metals (brass, chrome, gold): an environment on everything lit the whole room evenly, which is what made it look flat.
   const pmrem = new T.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
-  const camera = new T.PerspectiveCamera(36, 1, 0.05, 40);
+  const envTex = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+  const camera = new T.PerspectiveCamera(24, 1, 0.05, 40);
+  const wear = wearTexture(T);
 
-  // ---- the room
-  const wallTex = tileTexture(T, { tile: '#2c3747', grout: '#141b26', nx: 8, ny: 16 }); wallTex.repeat.set(4, 2);
-  const wall = new T.Mesh(new T.PlaneGeometry(14, 5), new T.MeshStandardMaterial({ map: wallTex, roughness: 0.3, metalness: 0, envMapIntensity: 0.25 }));
+  // ---- the room (lit like the Blender look render, tools/advent/render_look.py, which the user signed off on 29 Nov 2026)
+  const wall = new T.Mesh(new T.PlaneGeometry(14, 5), new T.MeshStandardMaterial({ color: '#15181e', roughness: 0.9 }));
   wall.position.set(0, 2.5, -0.26); wall.receiveShadow = true; scene.add(wall);
-  const floorTex = tileTexture(T, { tile: '#262c36', grout: '#151a21', nx: 8, ny: 8, speckle: 2500 }); floorTex.repeat.set(10, 6);
-  const floor = new T.Mesh(new T.PlaneGeometry(14, 8), new T.MeshPhysicalMaterial({ map: floorTex, roughness: 0.22, metalness: 0.1, clearcoat: 0.6, clearcoatRoughness: 0.12, envMapIntensity: 0.3 }));
+  const floorTex = concreteTexture(T); floorTex.repeat.set(5, 3);
+  const floor = new T.Mesh(new T.PlaneGeometry(14, 8), new T.MeshPhysicalMaterial({ map: floorTex, roughness: 0.32, clearcoat: 0.4, clearcoatRoughness: 0.2 }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 3.6); floor.receiveShadow = true; scene.add(floor);
-  // plinth and top cap of the bank
-  const paint = new T.MeshPhysicalMaterial({ color: '#1d4fa3', metalness: 0.2, roughness: 0.45, clearcoat: 0.8, clearcoatRoughness: 0.18, envMapIntensity: 0.4 });
-  const plinth = new T.Mesh(new T.BoxGeometry(COLS * CELL_W + 0.02, BASE, 0.5), new T.MeshStandardMaterial({ color: '#141a24', roughness: 0.6, metalness: 0.4 }));
-  plinth.position.set(0, BASE / 2, 0); plinth.receiveShadow = true; scene.add(plinth);
-  const cap = new T.Mesh(new T.BoxGeometry(COLS * CELL_W + 0.06, 0.05, 0.54), paint);
-  cap.position.set(0, BASE + ROWS * CELL_H + 0.025, 0); cap.castShadow = true; scene.add(cap);
+  const paint = new T.MeshStandardMaterial({ color: '#1d4fa3', roughness: 0.6, roughnessMap: wear });
+  const dark = new T.MeshStandardMaterial({ color: '#16181d', roughness: 0.6 });
+  const plinth = new T.Mesh(new T.BoxGeometry(COLS * CELL_W - 0.04, BASE - 0.03, 0.4), dark);   // set back under the lip, so the LED hides beneath it
+  plinth.position.set(0, (BASE - 0.03) / 2 + 0.03, -0.04); plinth.receiveShadow = true; scene.add(plinth);
+  const cap = new T.Mesh(new T.BoxGeometry(COLS * CELL_W + 0.04, 0.03, 0.56), dark);
+  cap.position.set(0, BASE + ROWS * CELL_H + 0.015, 0); cap.castShadow = true; scene.add(cap);
+  // the blue LED under the bank: hidden, only its glow on the floor shows
+  const floorGlow = (() => {
+    const c = document.createElement('canvas'); c.width = 16; c.height = 128; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128);
+    gr.addColorStop(0, 'rgba(70,140,255,.32)'); gr.addColorStop(0.3, 'rgba(60,120,255,.1)'); gr.addColorStop(1, 'rgba(60,120,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 16, 128);
+    const m = new T.Mesh(new T.PlaneGeometry(COLS * CELL_W - 0.04, 0.9), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), transparent: true, depthWrite: false, blending: T.AdditiveBlending }));
+    m.rotation.x = -Math.PI / 2; m.position.set(0, 0.003, 0.18 + 0.45); return m;
+  })();
+  scene.add(floorGlow);
+  const ledLine = new T.Mesh(new T.BoxGeometry(COLS * CELL_W - 0.06, 0.006, 0.006), new T.MeshBasicMaterial({ color: '#3f7fd8' }));
+  ledLine.position.set(0, 0.026, 0.16); scene.add(ledLine);
 
-  // ---- lights: soft fill, a key from the ceiling in front, a gold spot on locker 24
-  // Lit as a modern dressing room (the user: "the lighting doesn't look very good", 29 Nov 2026): no single spotlight, but soft ceiling panels in front
-  // (area lights: broad, even, long highlights on the glossy paint), a warm LED cove along the top of the lockers washing up the wall, a cool
-  // vLeague-blue LED strip along the kickboard glowing on the floor, a faint fill, and one soft shadow-caster for the bench.
-  scene.add(new T.HemisphereLight('#9fb8e6', '#0b0f16', 0.18));
-  const area = (colour, power, w, h, pos, at) => { const l = new T.RectAreaLight(colour, power, w, h); l.position.set(...pos); l.lookAt(...at); scene.add(l); return l; };
-  area('#fff1df', 3.2, 1.6, 0.3, [-1.0, 3.0, 1.5], [-0.8, 1.3, 0]);
-  area('#fff1df', 3.2, 1.6, 0.3, [1.0, 3.0, 1.5], [0.8, 1.3, 0]);
-  const TOP = BASE + ROWS * CELL_H + 0.05;
-  area('#ffb469', 60, COLS * CELL_W, 0.08, [0, TOP + 0.04, 0.0], [0, TOP + 2, -0.5]);          // cove: up the wall
-  area('#4d9dff', 22, COLS * CELL_W, 0.05, [0, 0.06, 0.3], [0, -0.6, 2.2]);                      // kickboard: out over the floor
-  const strip = (colour, w, y, z) => { const m = new T.Mesh(new T.BoxGeometry(w, 0.012, 0.012), new T.MeshBasicMaterial({ color: colour })); m.position.set(0, y, z); scene.add(m); return m; };
-  strip('#ffd9a8', COLS * CELL_W, TOP + 0.005, 0.24);
-  strip('#8cc2ff', COLS * CELL_W, 0.03, 0.26);
-  const key = new T.DirectionalLight('#fff6ea', 1.15);
-  key.position.set(1.4, 4.2, 3.2); key.target.position.set(0, 0.6, 0.6); key.castShadow = !lite;
-  key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0005; key.shadow.radius = 6;
-  Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -1, near: 0.5, far: 10 });
+  // ---- lights: one downlight on today's locker, which it and its plate catch most while the rest of the bank falls away into the dark
+  // (the user: "the lighting has no logic", when every locker looked lit on its own); a faint cool rim from the right; a whisper of fill.
+  scene.add(new T.HemisphereLight('#8aa0c8', '#07090d', 0.12));
+  const key = new T.SpotLight('#ffe9cf', 22, 7, Math.PI / 5.2, 0.85, 2);
+  key.castShadow = !lite; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0004; key.shadow.radius = 5;
   scene.add(key, key.target);
-  // The room falls away into the dark at its edges and top, and soft contact shadows hold the bench and the bank to the floor.
+  const aimKey = day => { const p = cellPos(day || 12); key.position.set(p.x - 0.1, 2.6, 1.3); key.target.position.set(p.x, p.y - 0.05, 0.25); };
+  const rim = new T.DirectionalLight('#c6dbff', 0.35); rim.position.set(4, 1.6, 0.4); scene.add(rim);
+  const fill = new T.DirectionalLight('#ffe8d4', 0.3); fill.position.set(0.8, 2.2, 4);   // enough to show the bench's grain scene.add(fill);
+  const goldSpot = new T.SpotLight('#ffcf70', 2.5, 4, Math.PI / 12, 0.7, 2);
+  const p24 = cellPos(24); goldSpot.position.set(p24.x + 0.2, 2.5, 1.3); goldSpot.target.position.set(p24.x, p24.y, 0.25);
+  scene.add(goldSpot, goldSpot.target);
+  const inLight = new T.PointLight('#ffb45e', 0, 0.9, 1.6); scene.add(inLight);   // the light inside the locker being opened
+  const callLight = new T.PointLight('#ffcf70', 0, 1.0, 2); scene.add(callLight);   // a warm glow on today's locker
+  // The room falls away into the dark at its edges.
   const shade = (w, h, inner, outer, radial = true) => {
     const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
     const gr = radial ? g.createRadialGradient(128, 128, 0, 128, 128, 128) : g.createLinearGradient(0, 0, 0, 256);
@@ -125,25 +147,19 @@ export async function mountLockerRoom(host, o) {
     const t = new T.CanvasTexture(c);
     return new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
   };
-  const vignette = shade(9, 5, 'rgba(5,8,14,0)', 'rgba(5,8,14,.92)'); vignette.position.set(0, 1.4, -0.25); vignette.renderOrder = 1; scene.add(vignette);
-  const benchShadow = shade(2.2, 0.75, 'rgba(0,0,0,.55)', 'rgba(0,0,0,0)'); benchShadow.rotation.x = -Math.PI / 2; benchShadow.position.set(0.35, 0.002, 1.25); scene.add(benchShadow);
-  const bankShadow = shade(COLS * CELL_W + 0.6, 0.9, 'rgba(0,0,0,.6)', 'rgba(0,0,0,0)', false); bankShadow.rotation.x = -Math.PI / 2; bankShadow.position.set(0, 0.002, 0.65); scene.add(bankShadow);
-  const goldSpot = new T.SpotLight('#ffcf70', 9, 5, Math.PI / 14, 0.5, 1.2);
-  const p24 = cellPos(24); goldSpot.position.set(p24.x + 0.2, 2.6, 1.4); goldSpot.target.position.set(p24.x, p24.y, 0.25);
-  scene.add(goldSpot, goldSpot.target);
-  const inLight = new T.PointLight('#ffe3a8', 0, 0.9, 1.6); scene.add(inLight);   // the light inside the locker being opened
-  const callLight = new T.PointLight('#ffcf70', 0, 1.2, 1.5); scene.add(callLight);   // a warm glow on today's locker
+  const bankShadow = shade(COLS * CELL_W + 0.6, 0.6, 'rgba(0,0,0,.55)', 'rgba(0,0,0,0)', false); bankShadow.rotation.x = -Math.PI / 2; bankShadow.position.set(0, 0.002, 0.5); scene.add(bankShadow);
 
-  // ---- fairy lights along the top of the bank, twinkling
-  const bulbs = [], bulbCols = ['#ff5a5a', '#ffd34d', '#5ad1ff', '#7dff8a', '#ff8af2'];
-  const bulbGeo = new T.SphereGeometry(0.016, 10, 8);
+  // ---- fairy lights on a thin wire along the front edge of the top, twinkling
+  const bulbs = [], bulbCols = ['#ff5a5a', '#ffd34d', '#6bb8ff', '#6bff9a', '#ff8ae6'], TOPY = BASE + ROWS * CELL_H + 0.035;
+  const bulbGeo = new T.SphereGeometry(0.012, 10, 8), wirePts = [];
   for (let i = 0; i < 34; i++) {
-    const x = -1.86 + i * 0.113, sag = Math.sin((i % 6) / 6 * Math.PI) * 0.05;
+    const x = -COLS * CELL_W / 2 + i * COLS * CELL_W / 33, sag = 0.05 * Math.sin(Math.PI * ((i % 6) / 5));
     const m = new T.MeshStandardMaterial({ color: bulbCols[i % 5], emissive: bulbCols[i % 5], emissiveIntensity: 2.2, roughness: 0.3 });
-    const b = new T.Mesh(bulbGeo, m); b.position.set(x, BASE + ROWS * CELL_H + 0.02 - sag, 0.29); scene.add(b);
+    const b = new T.Mesh(bulbGeo, m); b.position.set(x, TOPY - sag, 0.285); scene.add(b);
+    wirePts.push(new T.Vector3(x, TOPY - sag + 0.014, 0.285));
     bulbs.push({ m, ph: Math.random() * 6.28, sp: 0.6 + Math.random() * 1.4 });
   }
-  const wire = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(bulbs.map((b, i) => new T.Vector3(-1.86 + i * 0.113, BASE + ROWS * CELL_H + 0.035 - Math.sin((i % 6) / 6 * Math.PI) * 0.05, 0.29))), 120, 0.003, 4), new T.MeshBasicMaterial({ color: '#1b2b1b' }));
+  const wire = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(wirePts), 160, 0.0014, 4), new T.MeshBasicMaterial({ color: '#141414' }));
   scene.add(wire);
 
   // ---- the models
@@ -152,7 +168,10 @@ export async function mountLockerRoom(host, o) {
   const M = n => gltf.scene.getObjectByName(n);
   const shadows = obj => obj.traverse(x => { if (x.isMesh) { x.castShadow = !lite; x.receiveShadow = !lite; } });
   const bench = M('bench').clone();
-  { const bb = new T.Box3().setFromObject(bench), c = bb.getCenter(new T.Vector3()); bench.position.add(new T.Vector3(0.35 - c.x, -bb.min.y, 1.25 - c.z)); }   // placed by its own size (Blender's offset differs per model) shadows(bench); scene.add(bench);
+  const benchWood = new T.MeshStandardMaterial({ map: woodTexture(T, '#8a5a2b', '#d8a86a'), roughness: 0.5 });
+  bench.traverse(x => { if (x.isMesh && x.material?.name === 'wood') x.material = benchWood; });
+  { const bb = new T.Box3().setFromObject(bench), c = bb.getCenter(new T.Vector3()); bench.position.add(new T.Vector3(0.35 - c.x, -bb.min.y, 1.35 - c.z)); }   // placed by its own size (Blender's offset differs per model)
+  shadows(bench); scene.add(bench);
   const glow = glowTexture(T);
 
   const lockers = new Map();
@@ -166,12 +185,14 @@ export async function mountLockerRoom(host, o) {
     const p = cellPos(day), gold = day === 24;
     const cell = M('cell').clone(); cell.position.add(new T.Vector3(p.x, p.y, 0));
     const door = M('door').clone(true); door.position.add(new T.Vector3(p.x, p.y, 0));
-    const tint = new T.Color(gold ? '#d9a93a' : '#1d4fa3').offsetHSL(0, 0, (Math.random() - 0.5) * 0.03);
-    const doorPaint = new T.MeshPhysicalMaterial({ color: tint, metalness: gold ? 0.95 : 0.2, roughness: gold ? 0.28 : 0.42 + Math.random() * 0.08, clearcoat: gold ? 0.4 : 0.85, clearcoatRoughness: 0.16 + Math.random() * 0.06, envMapIntensity: gold ? 0.9 : 0.4 });
+    const tint = new T.Color(gold ? '#d9a93a' : '#1d4fa3').offsetHSL(0, (Math.random() - 0.5) * 0.04, (Math.random() - 0.5) * 0.04);   // no two doors quite the same tone
+    const doorPaint = gold ? new T.MeshStandardMaterial({ color: tint, metalness: 0.9, roughness: 0.32, roughnessMap: wear, envMap: envTex, envMapIntensity: 0.6 })
+      : new T.MeshStandardMaterial({ color: tint, roughness: 0.62, roughnessMap: wear, bumpMap: wear, bumpScale: 0.6 });
     door.traverse(x => {
       if (!x.isMesh) return;
       const n = x.name || x.parent?.name || '';
-      if (/plate/.test(n)) x.material = new T.MeshStandardMaterial({ map: plateTexture(T, day, gold), metalness: 0.85, roughness: 0.3, emissive: new T.Color('#ffcf70'), emissiveIntensity: 0 });
+      if (/plate/.test(n)) { const map = plateTexture(T, day, gold); x.material = new T.MeshStandardMaterial({ map, metalness: 0.75, roughness: 0.42, envMap: envTex, envMapIntensity: 0.3, emissive: new T.Color('#ffffff'), emissiveMap: map, emissiveIntensity: 0.07 }); }
+      else if (/handle|hinge/.test(n) || x.material?.name === 'chrome') { x.material = x.material.clone(); x.material.envMap = envTex; x.material.envMapIntensity = 0.5; }
       else if (/door/.test(n) || x.material?.name === 'locker_paint') x.material = doorPaint;
     });
     cell.traverse(x => { if (x.isMesh && x.material?.name === 'locker_paint') x.material = doorPaint; });
@@ -185,7 +206,7 @@ export async function mountLockerRoom(host, o) {
     halo.scale.set(0.9, 0.9, 1); halo.position.set(p.x, p.y, 0.4);
     scene.add(cell, door, decal, halo);
     door.traverse(x => { x.userData.day = day; });
-    lockers.set(day, { day, door, handle, lock, decal, halo, paint: doorPaint, plate: door.getObjectByName('plate'), angle: 0, want: 0, state: 'locked', p });
+    lockers.set(day, { day, door, handle, lock, decal, halo, paint: doorPaint, openAng: -(1.0 + Math.random() * 1.1), plate: door.getObjectByName('plate'), angle: 0, want: 0, state: 'locked', p });
   }
 
   // ---- the three containers (one of each, moved into the locker being opened)
@@ -194,36 +215,41 @@ export async function mountLockerRoom(host, o) {
     chest: (() => { const g = new T.Group(); g.add(M('chest').clone(), M('chest_bands').clone(), M('chest_lock').clone(), M('chest_lid').clone(true)); return g; })(),
     pkg: (() => { const g = new T.Group(); g.add(M('pkg').clone(), M('pkg_lid').clone(true)); return g; })(),
   };
-  Object.values(containers).forEach(g => { g.visible = false; shadows(g); scene.add(g); });
+  const chestWood = new T.MeshStandardMaterial({ map: woodTexture(T, '#2e170a', '#7a4522'), roughness: 0.5 });
+  Object.values(containers).forEach(g => { g.visible = false; shadows(g); scene.add(g);
+    g.traverse(x => { if (!x.isMesh) return; if (x.material?.name === 'chest_wood') x.material = chestWood; else if (x.material?.metalness > 0.5) { x.material = x.material.clone(); x.material.envMap = envTex; x.material.envMapIntensity = 0.7; } }); });
 
   // ---- bloom (not in lite mode)
   let composer = null, bloom = null;
   if (!lite) {
     composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    bloom = new UnrealBloomPass(new T.Vector2(256, 256), 0.45, 0.4, 0.92);
+    bloom = new UnrealBloomPass(new T.Vector2(256, 256), 0.55, 0.5, 0.85);
     composer.addPass(bloom); composer.addPass(new OutputPass());
   }
 
   // ---- camera: framing, phone pan, mouse lean, the walk-up
-  let W = 1, H = 1, narrow = false, panX = 0, panMax = 0, lean = { x: 0, y: 0 }, leanWant = { x: 0, y: 0 };
+  let W = 1, H = 1, narrow = false, panX = 0, panMax = 1.65, lean = { x: 0, y: 0 }, leanWant = { x: 0, y: 0 };
   const home = { pos: new T.Vector3(), look: new T.Vector3() };
   let shot = null;   // { from: {pos, look}, to: {pos, look}, t0, dur }
   const camAt = { pos: new T.Vector3(), look: new T.Vector3() };
+  // The camera stands in the room to the right of the locker it looks at, a little below its middle (a 50 mm lens, as in the render),
+  // so the bank runs away to the left. Narrow screens widen the lens until about three lockers fit across.
+  const DIST = 4.9;
+  let focusY = 0.97;   // phones look at today's row; wider screens see the whole height of the bank
+  const homeAt = x => narrow ? { pos: new T.Vector3(x + 0.7, focusY - 0.05, DIST), look: new T.Vector3(x + 0.05, focusY, 0) } : { pos: new T.Vector3(x + 1.5, 0.9, DIST), look: new T.Vector3(x + 0.12, 0.97, 0) };
   const frame = () => {
     const r = host.getBoundingClientRect(); W = Math.max(1, r.width); H = Math.max(1, r.height);
     renderer.setSize(W, H, false); composer?.setSize(W, H); bloom?.resolution.set(W / 2, H / 2);
-    camera.aspect = W / H; camera.updateProjectionMatrix();
-    const vt = Math.tan(T.MathUtils.degToRad(camera.fov / 2)), bankW = COLS * CELL_W + 0.3, bankH = ROWS * CELL_H + 0.5;
-    const dH = (bankH / 2) / vt, dW = (bankW / 2) / (vt * camera.aspect);
+    camera.aspect = W / H;
     narrow = camera.aspect < 1.15;
-    const d = narrow ? dH : Math.max(dH, dW);
-    home.pos.set(0, BASE + ROWS * CELL_H / 2 + 0.12, d + 0.26); home.look.set(0, BASE + ROWS * CELL_H / 2 - 0.02, 0);
-    panMax = narrow ? Math.max(0, (bankW - 2 * d * vt * camera.aspect) / 2) : 0;
+    const needW = narrow ? 1.45 : 2.6;                      // metres across the bank that must fit
+    const fromW = 2 * Math.atan((needW / 2) / DIST / camera.aspect) * 180 / Math.PI;
+    camera.fov = Math.max(23, fromW); camera.updateProjectionMatrix();
     panX = clamp(panX, -panMax, panMax);
   };
   const ro = new ResizeObserver(frame); ro.observe(host); frame();
-  const startOn = day => { if (narrow && day) panX = clamp(cellPos(day).x, -panMax, panMax); };
+  const startOn = day => { if (day) { panX = clamp(cellPos(day).x, -panMax, panMax); focusY = clamp(cellPos(day).y, 0.75, 1.3); } aimKey(day); };
 
   // ---- state from the page
   let today = o.today, doors = o.doors || [];
@@ -231,7 +257,7 @@ export async function mountLockerRoom(host, o) {
     for (const L of lockers.values()) {
       const d = doors.find(x => x.day === L.day) || { day: L.day };
       L.state = d.opened_at ? 'open' : d.day === today ? 'ready' : d.day < today ? 'missed' : 'locked';
-      if (L.state !== 'opening') L.want = L.state === 'open' ? -1.95 : 0;
+      if (L.state !== 'opening') L.want = L.state === 'open' ? L.openAng : 0;   // doors left open hang at all sorts of angles
       L.lock.visible = L.state === 'missed';
       L.paint.color.offsetHSL(0, 0, 0);
       if (L.state === 'missed' && !L.dimmed) { L.paint.color.multiplyScalar(0.6); L.dimmed = true; }
@@ -257,7 +283,7 @@ export async function mountLockerRoom(host, o) {
     if (!down || busy) return;
     const dx = e.clientX - down.x;
     if (Math.abs(dx) > 6) down.moved = true;
-    if (narrow && down.moved) panX = clamp(down.pan - dx / W * 1.8, -panMax, panMax);
+    if (down.moved) panX = clamp(down.pan - dx / W * (narrow ? 1.8 : 2.6), -panMax, panMax);
     canvas.style.cursor = pick(e) === today && lockers.get(today)?.state === 'ready' ? 'pointer' : '';
   });
   canvas.addEventListener('pointerup', e => {
@@ -289,7 +315,7 @@ export async function mountLockerRoom(host, o) {
     while (!res) { L.rattle = performance.now(); res = await Promise.race([result, sleep(400).then(() => null)]); }
     if (!res.ok) {
       L.rattle = performance.now(); await sleep(500);
-      await glide({ pos: home.pos.clone().add(new T.Vector3(narrow ? panX : 0, 0, 0)), look: home.look.clone().add(new T.Vector3(narrow ? panX : 0, 0, 0)) }, 800);
+      await glide(homeAt(panX), 800);
       L.state = 'ready'; busy = false; o.failed?.(res.err); return;
     }
     const got = res.r, tier = o.tier(got.item);
@@ -309,7 +335,7 @@ export async function mountLockerRoom(host, o) {
     L.state = 'open';
     doors = doors.map(d => d.day === day ? { ...d, opened_at: new Date().toISOString(), item: got.item, amount: got.amount } : d);
     apply();
-    await glide({ pos: home.pos.clone().add(new T.Vector3(narrow ? panX : 0, 0, 0)), look: home.look.clone().add(new T.Vector3(narrow ? panX : 0, 0, 0)) }, 1000);
+    await glide(homeAt(panX), 1000);
     shot = null; busy = false;
   }
   // The package for the Golden Captain is gold all over.
@@ -321,7 +347,7 @@ export async function mountLockerRoom(host, o) {
   // ---- the loop
   let gone = false, raf = 0, last = performance.now(), visible = true;
   const io = new IntersectionObserver(es => { visible = es[0].isIntersecting; }); io.observe(canvas);
-  camAt.pos.copy(home.pos); camAt.look.copy(home.look);
+  { const h = homeAt(panX); camAt.pos.copy(h.pos); camAt.look.copy(h.look); }
   const loop = now => {
     if (gone) return;
     raf = requestAnimationFrame(loop);
@@ -334,8 +360,7 @@ export async function mountLockerRoom(host, o) {
       camAt.pos.lerpVectors(shot.from.pos, shot.to.pos, e); camAt.look.lerpVectors(shot.from.look, shot.to.look, e);
       if (k >= 1 && shot.res) { const r = shot.res; shot.res = null; r(); }
     } else {
-      const want = home.pos.clone(), look = home.look.clone();
-      want.x += panX; look.x += panX;
+      const h = homeAt(panX), want = h.pos, look = h.look;
       lean.x = lerp(lean.x, leanWant.x, 0.05); lean.y = lerp(lean.y, leanWant.y, 0.05);
       want.x += lean.x * 0.35; want.y -= lean.y * 0.2;
       if (!calm) { want.x += Math.sin(s * 0.3) * 0.02; want.y += Math.sin(s * 0.23) * 0.012; }   // a slow breath, so the room feels alive
@@ -356,12 +381,12 @@ export async function mountLockerRoom(host, o) {
       }
       const ready = L.state === 'ready';
       const pulse = ready && !calm ? 0.5 + 0.5 * Math.sin(s * 3.2) : ready ? 0.7 : 0;
-      L.halo.material.opacity = ready ? 0.25 + pulse * 0.45 : 0;
-      if (ready) { callLight.position.set(L.p.x, L.p.y, 0.55); callLight.intensity = 0.6 + pulse * 1.2; }
-      if (L.plate) L.plate.material.emissiveIntensity = ready ? 0.15 + pulse * 0.6 : 0;
+      L.halo.material.opacity = ready ? 0.08 + pulse * 0.16 : 0;
+      if (ready) { callLight.position.set(L.p.x, L.p.y - 0.18, 0.7); callLight.intensity = 0.04 + pulse * 0.1; }
+      // (the plate keeps its faint backlight; a pulse on it washed today's number out)
       if (L.flicker) {
         const k = (now - L.flicker) / 1000, on = k > 0.55 || (k > 0.12 && k < 0.2) || (k > 0.3 && k < 0.42);
-        inLight.intensity = on ? 1.1 : 0.08; if (k > 1) L.flicker = 0;
+        inLight.intensity = on ? 1.4 : 0.08; if (k > 1) L.flicker = 0;
       }
     }
     // the container breathes its tier's colour once it has been seen
@@ -383,6 +408,6 @@ export async function mountLockerRoom(host, o) {
     open(day) { if (lockers.get(day)?.state === 'ready') openDoor(day); },
     busy: () => busy,
     canvas,
-    destroy() { gone = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); renderer.dispose(); pmrem.dispose(); canvas.remove(); },
+    destroy() { gone = true; cancelAnimationFrame(raf); ro.disconnect(); io.disconnect(); renderer.dispose(); pmrem.dispose(); envTex.dispose(); canvas.remove(); },
   };
 }
