@@ -141,7 +141,7 @@ async function teamSheet(box, { club, squad, userId, season }) {
   let saved = rowRes.data ? JSON.stringify(sheet) : null;   // what the database has; null = never saved
   // Items from the Advent calendar: the card shows once the club has some, or while the calendar is on (to point to it).
   // (localhost preview only: club.html?advent=12 shows the items a club would have by 12 December)
-  const adv = ['localhost', '127.0.0.1'].includes(location.hostname) ? Number(new URLSearchParams(location.search).get('advent')) || 0 : 0;
+  const adv = (['localhost', '127.0.0.1'].includes(location.hostname) || /^(192\.168\.\d+|10\.\d+\.\d+)\.\d+$/.test(location.hostname)) ? Number(new URLSearchParams(location.search).get('advent')) || 0 : 0;
   const clubItems = adv ? previewState(adv).items : itemRes.error ? [] : itemRes.data || [], calendarOn = adv ? true : adventShows(new Date(), false);
   const itemsHtml = clubItems.length || calendarOn ? itemsCardHtml(clubItems, { calendarLink: calendarOn }) : '';
   let state = rowRes.error ? 'error-load' : rowRes.data ? 'saved' : 'new';   // 'new' saves at once (below)

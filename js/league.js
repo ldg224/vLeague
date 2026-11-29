@@ -44,7 +44,7 @@ import { portrait } from './portrait.js';
 import { sheen, pinClock } from './silk.js';
 
 const params = new URLSearchParams(location.search);
-const preview = ['localhost', '127.0.0.1'].includes(location.hostname) && params.has('preview');
+const preview = (['localhost', '127.0.0.1'].includes(location.hostname) || /^(192\.168\.\d+|10\.\d+\.\d+)\.\d+$/.test(location.hostname)) && params.has('preview');   // (and a phone on the home network: 192.168.x.x / 10.x.x.x, never the live site)
 
 // The contour lines and the silk in the cards fade in once their pictures are loaded, instead of popping in half way through the page loading.
 Promise.all(['assets/img/topo.png', 'assets/img/fabric.png'].map(src => { const i = new Image(); i.src = src; return i.decode().catch(() => {}); }))

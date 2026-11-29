@@ -402,7 +402,7 @@ export async function mountLockerRoom(host, o) {
   };
   raf = requestAnimationFrame(loop);
   // localhost preview only: ?preview&advent=7&auto opens today's locker by itself (for screenshots of the animation)
-  if (['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search).has('auto')) setTimeout(() => { if (lockers.get(today)?.state === 'ready') openDoor(today); }, 400);
+  if ((['localhost', '127.0.0.1'].includes(location.hostname) || /^(192\.168\.\d+|10\.\d+\.\d+)\.\d+$/.test(location.hostname)) && new URLSearchParams(location.search).has('auto')) setTimeout(() => { if (lockers.get(today)?.state === 'ready') openDoor(today); }, 400);
 
   return {
     update(nextDoors, nextToday) { doors = nextDoors; const moved = nextToday !== today; today = nextToday; if (!busy) { apply(); if (moved) startOn(today); } },
