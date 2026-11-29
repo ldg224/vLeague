@@ -146,6 +146,10 @@ def _team_block(team):
     if team.boost:
         block['captain_boost'] = True
         block['boost_low_minutes'] = team.boost['low_minutes']
+    if team.items:
+        block['items'] = dict(team.items)   # S-53: the Advent items that played (items.setup); only these are spent
+        if team.mods.talk:
+            block['team_talk_minutes'] = team.mods.talk_minutes
     block['lineup'] = [{'idx': p.idx, 'id': p.id, 'name': p.name, 'position': p.position, 'slot': p.slot, **({'sub': True} if p.seat else {})}
                        for p in team.players]
     return block

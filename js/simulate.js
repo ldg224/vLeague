@@ -108,6 +108,7 @@ function sheetTactics(sheet, available) {
   if (t.formation && sheet.shape && typeof sheet.shape === 'object') t.shape = sheet.shape;   // S-49: the manager's own shape (the engine checks it, tactics.shape_slots)
   for (const k of ['captain', 'penalties', 'freekicks', 'corners']) if (ok(sheet[k])) t[k] = String(sheet[k]);
   if (sheet.boost && t.captain) t.captain_boost = true;   // Boosted captain (S-33): a suspended captain drops out above, so there's no boost
+  if (sheet.items && typeof sheet.items === 'object') t.items = Object.fromEntries(Object.entries(sheet.items).filter(([, v]) => v === true || ok(v)).map(([k, v]) => [k, v === true ? true : String(v)]));   // S-53: Advent items; one for a player who can't play is left off (and not spent)
   return t;
 }
 
@@ -265,9 +266,10 @@ export function summariseMatch(d) {
   const motm = Object.keys(players).reduce((best, id) => (!best || players[id].r > players[best].r ? id : best), null);
   const fr = d.frames.data;
   const boosted = [d.teams?.home, d.teams?.away].filter(t => t?.captain_boost).map(t => t.code);   // Boosted captain (S-33): spends a use (0082)
+  const items = Object.fromEntries([d.teams?.home, d.teams?.away].filter(t => t?.items && Object.keys(t.items).length).map(t => [t.code, Object.keys(t.items)]));   // S-53: the items that played, the only ones spent
   return {
     home: d.result.home, away: d.result.away, duration_t: fr[fr.length - 1][0] / 10, periods: d.periods,
-    goals, cards, ...(subs.length ? { subs } : {}), stats: d.stats.teams, players, motm, engine: d.engine.version, seed: d.engine.seed, ...(boosted.length ? { boosted } : {}),
+    goals, cards, ...(subs.length ? { subs } : {}), stats: d.stats.teams, players, motm, engine: d.engine.version, seed: d.engine.seed, ...(boosted.length ? { boosted } : {}), ...(Object.keys(items).length ? { items } : {}),
   };
 }
 
