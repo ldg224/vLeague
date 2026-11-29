@@ -326,12 +326,11 @@ export async function mountLockerRoom(host, o) {
   // Door 24 (the user, 29 Nov 2026: "fully insane", from the tap on): the room drops to dark, gold spotlights sweep and strobe over the bank,
   // the picture shakes as the camera walks up, then the door bursts open in a white-gold flash with confetti. A layer over the canvas.
   function grandFx() {
-    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
-    const fx = document.createElement('div'); fx.className = 'ad-gfx'; fx.setAttribute('aria-hidden', 'true');
-    fx.innerHTML = '<i class="ad-gfx-dark"></i>' + Array.from({ length: 5 }, (_, i) => `<i class="ad-gfx-beam" style="--i:${i}"></i>`).join('')
+    const fx = document.createElement('div'); fx.className = 'ad-gfx'; fx.setAttribute('aria-hidden', 'true');   // over the whole screen, so nothing hides it (the user: "I still cannot see anything")
+    fx.innerHTML = '<i class="ad-gfx-dark"></i>' + Array.from({ length: 7 }, (_, i) => `<i class="ad-gfx-beam" style="--i:${i}"></i>`).join('') + '<i class="ad-gfx-rim"></i>'
       + '<i class="ad-gfx-strobe"></i><i class="ad-gfx-flash"></i>'
       + Array.from({ length: 70 }, (_, i) => `<i class="ad-gfx-conf" style="--a:${Math.round(Math.random() * 360)}deg;--v:${(28 + Math.random() * 40).toFixed(0)}vmin;--d:${(Math.random() * .25).toFixed(2)}s;--r:${Math.round(Math.random() * 900 - 450)}deg;--c:${['#ffd56b', '#fff1b8', '#e9b23a', '#ffffff', '#ffb347'][i % 5]}"></i>`).join('');
-    host.append(fx);
+    document.body.append(fx);
     return fx;
   }
   async function openDoor(day) {
