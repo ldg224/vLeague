@@ -87,8 +87,8 @@ export async function mountLockerRoom(host, o) {
   try { renderer = new T.WebGLRenderer({ antialias: !lite, powerPreference: 'high-performance' }); } catch { return null; }
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lite ? 1.5 : 2));
   renderer.outputColorSpace = T.SRGBColorSpace;
-  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
-  renderer.shadowMap.enabled = !lite; renderer.shadowMap.type = T.PCFSoftShadowMap;
+  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;
+  renderer.shadowMap.enabled = !lite; renderer.shadowMap.type = T.VSMShadowMap;   // blurred, soft-edged shadows (PCF's were knife-sharp)
   const canvas = renderer.domElement; canvas.className = 'ad-3d';
   canvas.setAttribute('aria-hidden', 'true');
   host.append(canvas);
@@ -127,13 +127,13 @@ export async function mountLockerRoom(host, o) {
 
   // ---- lights: one downlight on today's locker, which it and its plate catch most while the rest of the bank falls away into the dark
   // (the user: "the lighting has no logic", when every locker looked lit on its own); a faint cool rim from the right; a whisper of fill.
-  scene.add(new T.HemisphereLight('#8aa0c8', '#07090d', 0.12));
-  const key = new T.SpotLight('#ffe9cf', 22, 7, Math.PI / 5.2, 0.85, 2);
-  key.castShadow = !lite; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0004; key.shadow.radius = 5;
+  scene.add(new T.HemisphereLight('#9fb4dc', '#1a1a1e', 0.42));   // stands in for the light that bounces round a real room (the user: "a bit dark")
+  const key = new T.SpotLight('#ffe9cf', 26, 7, Math.PI / 4.6, 0.95, 2);
+  key.castShadow = !lite; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0006; key.shadow.radius = 10; key.shadow.blurSamples = 16;
   scene.add(key, key.target);
   const aimKey = day => { const p = cellPos(day || 12); key.position.set(p.x - 0.1, 2.6, 1.3); key.target.position.set(p.x, p.y - 0.05, 0.25); };
-  const rim = new T.DirectionalLight('#c6dbff', 0.35); rim.position.set(4, 1.6, 0.4); scene.add(rim);
-  const fill = new T.DirectionalLight('#ffe8d4', 0.3); fill.position.set(0.8, 2.2, 4);   // enough to show the bench's grain scene.add(fill);
+  const rim = new T.DirectionalLight('#c6dbff', 0.5); rim.position.set(4, 1.6, 0.4); scene.add(rim);
+  const fill = new T.DirectionalLight('#ffe8d4', 0.45); fill.position.set(0.8, 2.2, 4);   // enough to show the bench's grain scene.add(fill);
   const goldSpot = new T.SpotLight('#ffcf70', 2.5, 4, Math.PI / 12, 0.7, 2);
   const p24 = cellPos(24); goldSpot.position.set(p24.x + 0.2, 2.5, 1.3); goldSpot.target.position.set(p24.x, p24.y, 0.25);
   scene.add(goldSpot, goldSpot.target);
@@ -187,7 +187,7 @@ export async function mountLockerRoom(host, o) {
     const door = M('door').clone(true); door.position.add(new T.Vector3(p.x, p.y, 0));
     const tint = new T.Color(gold ? '#d9a93a' : '#1d4fa3').offsetHSL(0, (Math.random() - 0.5) * 0.04, (Math.random() - 0.5) * 0.04);   // no two doors quite the same tone
     const doorPaint = gold ? new T.MeshStandardMaterial({ color: tint, metalness: 0.9, roughness: 0.32, roughnessMap: wear, envMap: envTex, envMapIntensity: 0.6 })
-      : new T.MeshStandardMaterial({ color: tint, roughness: 0.62, roughnessMap: wear, bumpMap: wear, bumpScale: 0.6 });
+      : new T.MeshStandardMaterial({ color: tint, roughness: 0.62, roughnessMap: wear, bumpMap: wear, bumpScale: 0.6, envMap: envTex, envMapIntensity: 0.12 });
     door.traverse(x => {
       if (!x.isMesh) return;
       const n = x.name || x.parent?.name || '';
@@ -222,7 +222,8 @@ export async function mountLockerRoom(host, o) {
   // ---- bloom (not in lite mode)
   let composer = null, bloom = null;
   if (!lite) {
-    composer = new EffectComposer(renderer);
+    // drawn off-screen with 4x multisampling: without it the composer drops the canvas's smoothing and every edge goes jagged
+    composer = new EffectComposer(renderer, new T.WebGLRenderTarget(1, 1, { samples: 4, type: T.HalfFloatType }));
     composer.addPass(new RenderPass(scene, camera));
     bloom = new UnrealBloomPass(new T.Vector2(256, 256), 0.55, 0.5, 0.85);
     composer.addPass(bloom); composer.addPass(new OutputPass());
