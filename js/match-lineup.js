@@ -11,6 +11,7 @@
 // captain and kit only; the portraits wear that kit from then on, user 18 Oct 2026), and from the lock on the locked sheet (week_sheets) is used. A club that has not submitted keeps an empty half-pitch saying so until the
 // lock; then it shows the random XI the lock picked for it (week_sheets.random, 0080: submit or it's random, user 3 Nov 2026). Unsubmitted drafts are never shown.
 // BOOSTED CAPTAIN (S-33, the user, 4 Nov 2026): a club sees its own boost as soon as it submits, read from its own submitted sheet. Everyone else, the office included, sees it from the lock.
+// MATCH ITEMS (S-53, 0104) follow the same rule: the item's badge sits on its player (or by the club's name, for a whole-team item).
 import { db } from './auth.js';
 import { FORMATIONS, DEFAULT_FORMATION, autoLineup, spotsOf, cleanShape } from './pitch.js';
 import { loadKits, loadFixtureKits, matchKits } from './kits-data.js';
@@ -21,12 +22,28 @@ import { icon } from './icons.js';
 import { captainMark } from './match-marks.js';
 import { portrait } from './portrait.js';
 import { plink } from './player-link.js';
+import { itemSvg, ITEMS } from './advent.js';
 
 const image = url => new Promise(res => { if (!url) return res(null); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => res(null); i.src = url; });
 const filled = row => Boolean(row && row.lineup && Object.keys(row.lineup).length);
 
 // A submitted line-up, with the boost added only when it is the viewer's own club's sheet.
-export const withOwnBoost = (row, own, mine) => (row && mine && row.club === mine && own?.club === mine && own.sheet?.boost === true ? { ...row, boost: true } : row);
+export const withOwnBoost = (row, own, mine) => {
+  if (!(row && mine && row.club === mine && own?.club === mine)) return row;
+  const out = own.sheet?.boost === true ? { ...row, boost: true } : row;
+  return own.sheet?.items && typeof own.sheet.items === 'object' ? { ...out, items: own.sheet.items } : out;   // S-53: and its own item
+};
+
+// S-53 (0104): a sheet's match item as { item, player }: the player it is on (the keeper in goal for the gloves, the captain for the Golden Captain),
+// or null for a whole-team item. `played` (the result's summary.items for the club), once there is one, leaves off an item that didn't play.
+export function sheetItem(sheet, played = null) {
+  const v = sheet?.items, k = v && typeof v === 'object' ? Object.keys(v).find(x => ITEMS[x]) : null;
+  if (!k || (Array.isArray(played) && !played.includes(k))) return null;
+  const pid = ['sports_drink', 'golden_boots'].includes(k) ? v[k] : k === 'golden_captain' ? sheet.captain : k === 'keeper_gloves' ? sheet.lineup?.GK : null;
+  return { item: k, player: pid != null ? String(pid) : null };
+}
+export const itemOnPlayer = (it, id) => (it?.player && it.player === String(id) ? `<span class="ml-it" title="${esc(ITEMS[it.item].name)}"><span class="sr-only">${esc(ITEMS[it.item].name)}</span>${itemSvg(it.item, 'ml-it-pic')}</span>` : '');
+export const itemInBar = it => (it ? `<span class="ml-it-bar" title="Item: ${esc(ITEMS[it.item].name)}"><span class="sr-only">Item: ${esc(ITEMS[it.item].name)}</span>${itemSvg(it.item, 'ml-it-pic')}</span>` : '');
 
 // fake (localhost preview only): a club with no locked sheet gets the best XI the squad can make, to look at the pitch with both halves full.
 // mine: the viewer's club code, for withOwnBoost.
@@ -34,7 +51,7 @@ export async function loadLineups(fx, season, rows, { fake = false, mine = null 
   const c = await db(), now = new Date();
   const [dl, ws, sub, kits, own, editorKits] = await Promise.all([
     c.from('deadlines').select('week, locks_at, locked_at').eq('week', fx.week).maybeSingle().then(r => r.data || null).catch(() => null),
-    c.from('week_sheets').select('club, formation, captain, lineup, kit, submitted, random, boost, shape').eq('week', fx.week).in('club', [fx.home, fx.away]).then(r => r.data || []).catch(() => []),
+    c.from('week_sheets').select('club, formation, captain, lineup, kit, submitted, random, boost, shape, items').eq('week', fx.week).in('club', [fx.home, fx.away]).then(r => r.data || []).catch(() => []),
     c.rpc('submitted_lineups', { p_week: fx.week, p_clubs: [fx.home, fx.away] }).then(r => r.data || []).catch(() => []),   // submitted, not yet locked
     loadKits(),
     mine && [fx.home, fx.away].includes(mine) ? c.from('submitted_sheets').select('club, sheet').eq('week', fx.week).eq('club', mine).maybeSingle().then(r => r.data || null).catch(() => null) : null,
@@ -107,7 +124,7 @@ export const PITCH_V = '<svg class="ml-lines is-v" viewBox="0 0 68 105" preserve
 
 // One side's players, placed on the whole pitch by --x (across) and --y (up the pitch from the own goal), as the team sheet's slots give them.
 function players(side, L, ctx, cls, star) {
-  const sheet = L[side].sheet;
+  const sheet = L[side].sheet, it = sheetItem(sheet);
   // S-49: a manager's own shape moves the spots (the formation still names the slots).
   const formation = FORMATIONS[sheet.formation] ? sheet.formation : DEFAULT_FORMATION, slots = spotsOf(formation, cleanShape(formation, sheet.shape));
   const byId = new Map((ctx.season.players || []).map(p => [String(p.id), p]));
@@ -125,7 +142,7 @@ function players(side, L, ctx, cls, star) {
       mark = ratingBadges(p);
     }
     const worth = ctx.view === 'value' ? `<b class="ml-v" aria-label="Value ${esc(money(p.value))}">${esc(money(p.value))}</b>` : '';
-    return `<li class="ml-p ${cls}${boosted ? ' is-boosted' : ''}" style="--x:${slots[slot].x.toFixed(1)};--y:${slots[slot].y.toFixed(1)}" data-id="${esc(id)}"><span class="ml-av">${face}${mark}${worth}</span>`
+    return `<li class="ml-p ${cls}${boosted ? ' is-boosted' : ''}" style="--x:${slots[slot].x.toFixed(1)};--y:${slots[slot].y.toFixed(1)}" data-id="${esc(id)}"><span class="ml-av">${face}${mark}${worth}${itemOnPlayer(it, id)}</span>`
       + `<span class="ml-n">${plink(id, nameTag(cap, p.number, p.name))}</span>${ctx.view === 'season' ? seasonLine(st) : ''}</li>`;
   }).join('');
 }
@@ -140,7 +157,8 @@ function bar(side, L, ctx) {
   // S-49: the bar has no room for "own shape" beside the club name (it squeezed the name away on desktop); the pitch shows the spots, the title says it.
   const shape = sheet ? esc(fm) : '', own = sheet && cleanShape(fm, sheet.shape) ? ` title="${esc(fm)}, own shape"` : '';
   const form = !sheet ? '' : sheet.random ? `<span class="ml-form" title="No team sheet submitted, so the XI was picked at random">${shape} · Random XI</span>` : `<span class="ml-form"${own}>${shape}</span>`;
-  return `<div class="ml-side is-${side}">${side === 'home' ? `${chip}${ctx.crest(team, 32)}<b>${esc(name)}</b>${shirt}${form}` : `${form}${shirt}<b>${esc(name)}</b>${ctx.crest(team, 32)}${chip}`}</div>`;
+  const item = itemInBar(sheet && sheetItem(sheet, ctx.played?.[code]));
+  return `<div class="ml-side is-${side}">${side === 'home' ? `${chip}${ctx.crest(team, 32)}<b>${esc(name)}</b>${shirt}${item}${form}` : `${form}${item}${shirt}<b>${esc(name)}</b>${ctx.crest(team, 32)}${chip}`}</div>`;
 }
 
 export function coach(side, ctx) {

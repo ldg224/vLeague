@@ -76,6 +76,10 @@ try {
   if (demo != null) season = demoMatchSeason(rows, demo);
   if (demo != null && preview && q.has('pre')) season.fixtures.forEach(f => { f.preseason = true; f.exhibition = true; });   // localhost only: look at a preseason match page
   if (demo != null && q.get('boost')) for (const code of q.get('boost').split(',')) if (season.demoSheets[code]) season.demoSheets[code].boost = true;   // the demo (localhost or the office): ?boost=CCF,SKS to watch the Boosted Captain entrance
+  if (demo != null && q.get('items')) for (const pair of q.get('items').split(',')) {   // the demo: ?items=CCF:golden_captain,SKS:sports_drink shows match items (S-53); a player item goes on the first outfield player
+    const [code, item] = pair.split(':'), s = season.demoSheets[code];
+    if (s && item) s.items = { [item]: ['sports_drink', 'golden_boots'].includes(item) ? String(Object.entries(s.lineup).find(([sl]) => sl !== 'GK')?.[1]) : true };
+  }
   if (demo != null && q.get('shape')) {   // the demo (localhost or the office): ?shape=CCF gives that club an own shape (S-49): full-backs pushed on, the striker higher
     const { spotsOf, cleanShape } = await import('./pitch.js');
     for (const code of q.get('shape').split(',')) {

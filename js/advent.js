@@ -8,7 +8,7 @@
 //   ITEMS[item]                { name, does, kind: 'sheet' | 'now' | 'look', svg }
 //   LAYOUT                     the order the doors sit in, scrambled as on a real calendar; 24 is the big gold one at the end
 //   doorState(door, today)     'open' | 'ready' | 'missed' | 'locked'
-//   myItems(items)             a club's items grouped by kind: [{ item, count, used }]
+//   myItems(items, uses)       a club's items grouped by kind: [{ item, count, used }] (uses: my_item_uses)
 //   adventView(st)             the tab's html (string builders only, so the tests can run them without a browser)
 //   mountAdvent(root, { preview }) -> { unmount() }   draws itself; one click handler; the countdown ticks through quietly()
 import { icon } from './icons.js';
@@ -89,7 +89,7 @@ function badgeBody(item, id) {
 export const svgUrl = item => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${badgeBody(item, 'b')}</svg>`)}`;
 const svg = (item, cls = 'ad-pic') => `<svg class="${cls} ad-badge" viewBox="0 0 64 64" aria-hidden="true">${badgeBody(item, `adb${++badgeN}`)}</svg>`;
 
-// kind: 'sheet' is picked on a team sheet for one match (coming to the team sheet in part 2 of S-53); 'now' works straight away; 'look' changes how your club looks.
+// kind: 'sheet' is picked on a team sheet for one match (one item a match; 0104); 'now' works straight away; 'look' changes how your club looks.
 export const ITEMS = {
   coins: { name: 'Coins', does: 'For Stakes. Already in your wallet.', kind: 'now' },
   sports_drink: { name: 'Sports drink', does: 'One player plays at +0.5 attack and defence for one match.', kind: 'sheet' },
@@ -102,7 +102,7 @@ export const ITEMS = {
   boost_plus: { name: '+1 Boosted Captain', does: 'One more Boosted Captain use this season. It’s on your team sheet now.', kind: 'now' },
   goal_graphic: { name: 'Festive goal graphic', does: 'A snowy GOAL with your crest when you score, until Boxing Day.', kind: 'look' },
   kit_slot: { name: '+1 kit unlock', does: 'A fourth special kit to design and wear, for good.', kind: 'look' },
-  golden_captain: { name: 'Golden Captain', does: 'Your captain plays at +2 attack and defence for one match, and the team never drops. The one item allowed in the finals.', kind: 'sheet' },
+  golden_captain: { name: 'Golden Captain', does: 'Your captain plays at +2 attack and defence for one match, and the team never drops. Allowed in any round, preseason included.', kind: 'sheet' },
 };
 // Short names for inside a door, where there's little room.
 const SHORT = { keeper_gloves: 'Gloves', oranges: 'Oranges', deadball_socks: 'Socks', boost_plus: '+1 Boost', goal_graphic: 'Goal graphic', kit_slot: '+1 kit', golden_captain: 'Golden Captain', santa_hats: 'Santa hats', golden_boots: 'Golden boots', sports_drink: 'Sports drink', team_talk: 'Team talk' };
@@ -117,14 +117,16 @@ export function doorState(door, today) {
   return door.day < today ? 'missed' : 'locked';
 }
 
-export function myItems(items) {
+// `uses` (my_item_uses, 0104: [{ week, item }]) counts the spent ones; without it, used_week does.
+export function myItems(items, uses = null) {
   const by = new Map();
   for (const r of items || []) {
     if (!ITEMS[r.item] || r.item === 'coins') continue;
     const g = by.get(r.item) || { item: r.item, count: 0, used: 0 };
-    g.count++; if (r.used_week != null) g.used++;
+    g.count++; if (!uses && r.used_week != null) g.used++;
     by.set(r.item, g);
   }
+  for (const u of uses || []) { const g = by.get(u.item); if (g) g.used = Math.min(g.count, g.used + 1); }
   const order = Object.keys(ITEMS);
   return [...by.values()].sort((a, b) => order.indexOf(a.item) - order.indexOf(b.item));
 }
@@ -162,13 +164,13 @@ function revealHtml(st) {
 
 // The club's items (S-53): shown on the club page beside the team sheet, where they are used (the user, 29 Nov 2026: the Advent tab is
 // the calendar alone). Coins go straight to the Stakes wallet, so they aren't listed.
-export function itemsCardHtml(items, { calendarLink = false } = {}) {
-  const list = myItems(items);
+export function itemsCardHtml(items, { calendarLink = false, uses = null } = {}) {
+  const list = myItems(items, uses);
   const status = g => g.item === 'boost_plus' ? '<span class="ad-st is-on">On your team sheet</span>'
     : ITEMS[g.item].kind === 'sheet' ? `<span class="ad-st">${g.count - g.used ? `${g.count - g.used} to use` : 'All used'}</span>` : '<span class="ad-st">Coming soon</span>';
   const rows = list.map(g => `<li class="ad-item">${svg(g.item, 'ad-item-pic')}<div class="ad-item-t"><b>${esc(ITEMS[g.item].name)}${g.count > 1 ? ` <span class="ad-x">×${g.count}</span>` : ''}</b><span>${esc(ITEMS[g.item].does)}</span></div>${status(g)}</li>`).join('');
   const body = rows ? `<ul class="ad-items">${rows}</ul>` : '<div class="sc-empty"><b>No items yet</b><span>Open today’s door in the Advent calendar to get your first one.</span></div>';
-  const sheetNote = list.some(g => ITEMS[g.item].kind === 'sheet') ? '<p class="ad-note">Match items are coming to your team sheet soon. They last until the end of the regular season, so none go to waste.</p>' : '';
+  const sheetNote = list.some(g => ITEMS[g.item].kind === 'sheet') ? '<p class="ad-note">Use match items on your team sheet: one item a match. They last all season, finals included.</p>' : '';
   return `<section class="lg-card ad-mine" aria-label="Items"><div class="lg-card-head"><h2>Items</h2>${calendarLink ? '<a href="league.html#advent">Advent calendar</a>' : ''}</div>${body}${sheetNote}</section>`;
 }
 

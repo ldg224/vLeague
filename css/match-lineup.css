@@ -136,3 +136,11 @@
 .ml-face { position: absolute; inset: 0; display: block; line-height: 0; }
 .ml-face svg { display: block; width: 100%; height: 100%; }
 .ml-n i { margin-right: 1px; color: var(--muted); font-weight: 700; }
+
+/* Match items (S-53, 0104): the item's badge on the right of its player's portrait, and by the club's name in the bar. */
+.ml-it { position: absolute; right: -10px; top: 50%; translate: 0 -50%; display: inline-flex; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .35)); }
+.ml-it-pic { width: 22px; height: 22px; flex: none; }
+.ml-it-pic .f { fill: currentColor; fill-opacity: .16; }
+.ml-it-bar { display: inline-flex; flex: none; }
+.ml-it-bar .ml-it-pic { width: 24px; height: 24px; }
+@media (max-width: 767px) { .ml-it { right: -12px; } .ml-it-pic { width: 18px; height: 18px; } }

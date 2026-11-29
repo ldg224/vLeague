@@ -14,7 +14,7 @@ import { prefsNow, spoilerHidden } from './prefs.js';
 import { kitSprite, kitChest, cleanDesign, kitName, FIELD_SLOTS } from './kit.js';
 import { FORMATIONS, TACTICS, STEPS, PRESETS, POS_ORDER, normaliseSheet, benchOf, copySheet } from './pitch.js';
 import { mountXI } from './xi-builder.js';
-import { itemsCardHtml, adventShows, previewState } from './advent.js';
+import { itemsCardHtml, adventShows, previewState, myItems, itemSvg, ITEMS } from './advent.js';
 
 
 const PIECES = [['captain', 'Captain'], ['penalties', 'Penalties'], ['freekicks', 'Free kicks'], ['corners', 'Corners']];
@@ -108,7 +108,7 @@ function suggestPieces(sheet, byId) {
 async function teamSheet(box, { club, squad, userId, season }) {
   const c = await db();
   const byId = new Map(squad.map(p => [String(p.id), p]));
-  const [rowRes, dlRes, kitRes, subRes, boostRes, allowRes, itemRes] = await Promise.all([
+  const [rowRes, dlRes, kitRes, subRes, boostRes, allowRes, itemRes, useRes] = await Promise.all([
     ok(c.from('team_sheets').select('*').eq('club', club.code).maybeSingle()),
     ok(c.from('deadlines').select('*').order('locks_at')),
     ok(c.from('club_kits').select('*').eq('club', club.code)),
@@ -116,6 +116,7 @@ async function teamSheet(box, { club, squad, userId, season }) {
     ok(c.rpc('my_boost_weeks')),
     ok(c.rpc('my_boost_allowance')),   // 5, plus any +1 Boosted Captain from the Advent calendar (S-53, 0103)
     ok(c.from('club_items').select('item, used_week, source').eq('club', club.code)),   // the club's Advent items (S-53), shown beside the team sheet
+    ok(c.rpc('my_item_uses')),   // the rounds the club's match items are spent on or held for (0104)
   ]);
   const kitRows = (kitRes.error ? [] : kitRes.data || []).filter(k => FIELD_SLOTS.includes(k.slot) || k.slot === 'gk');   // the goalkeeper kit is only drawn, never picked
   const kitsMade = Object.fromEntries(kitRows.filter(k => k.slot !== 'gk').map(k => [k.slot, cleanDesign(k.design)]));   // the club's outfield kits (none until the kits table exists)
@@ -143,7 +144,7 @@ async function teamSheet(box, { club, squad, userId, season }) {
   // (localhost preview only: club.html?advent=12 shows the items a club would have by 12 December)
   const adv = (['localhost', '127.0.0.1'].includes(location.hostname) || /^(192\.168\.\d+|10\.\d+\.\d+)\.\d+$/.test(location.hostname)) ? Number(new URLSearchParams(location.search).get('advent')) || 0 : 0;
   const clubItems = adv ? previewState(adv).items : itemRes.error ? [] : itemRes.data || [], calendarOn = adv ? true : adventShows(new Date(), false);
-  const itemsHtml = clubItems.length || calendarOn ? itemsCardHtml(clubItems, { calendarLink: calendarOn }) : '';
+  const itemsHtml = () => (clubItems.length || calendarOn ? itemsCardHtml(clubItems, { calendarLink: calendarOn, uses: itemUses }) : '');
   let state = rowRes.error ? 'error-load' : rowRes.data ? 'saved' : 'new';   // 'new' saves at once (below)
   let savedAt = rowRes.data?.updated_at ? new Date(rowRes.data.updated_at) : null;
   let timer = null, saving = false, again = false;
@@ -155,7 +156,25 @@ async function teamSheet(box, { club, squad, userId, season }) {
   // Boosted captain (S-33): off unless a round's submitted sheet has it or the manager turns it on for that round, so it never carries over to the next one.
   const BOOST_USES = allowRes.error || !(allowRes.data >= 5) ? 5 : allowRes.data, boostUsed = new Set((boostRes.error ? [] : boostRes.data || []).map(r => r.week)), boostPick = new Map();
   const boostWeek = () => { const rounds = upcoming(); return picking && rounds.some(r => r.week === pickWeek) ? pickWeek : rounds[0]?.week ?? null; };
-  const boostOn = week => week != null && Boolean(sheet.captain) && !boostRes.error && !season?.rounds?.[week]?.preseason && (boostPick.has(week) ? boostPick.get(week) : Boolean(submitted.get(week)?.sheet?.boost));
+  const boostOn = week => week != null && Boolean(sheet.captain) && !boostRes.error && !season?.rounds?.[week]?.preseason && itemOf(week)?.item !== 'golden_captain' && (boostPick.has(week) ? boostPick.get(week) : Boolean(submitted.get(week)?.sheet?.boost));
+  // Match items (S-53, 0104): one item a match, picked for one round like the Boosted Captain and never carried over. Only the Golden Captain
+  // can go in preseason, and it replaces the Boosted Captain. An item is spent only if it plays. The database has the last word.
+  const PLAYER_ITEMS = ['sports_drink', 'golden_boots'];
+  let itemUses = useRes.error ? [] : useRes.data || [];
+  const itemPick = new Map();   // week -> { item: target } or null (no item)
+  const owned = () => (useRes.error ? [] : myItems(clubItems).filter(g => ITEMS[g.item].kind === 'sheet'));
+  const itemOf = week => {
+    if (week == null) return null;
+    const v = itemPick.has(week) ? itemPick.get(week) : submitted.get(week)?.sheet?.items, k = v && typeof v === 'object' ? Object.keys(v)[0] : null;
+    return k && ITEMS[k] ? { item: k, target: v[k] } : null;
+  };
+  const itemsLeft = (item, week) => (owned().find(g => g.item === item)?.count || 0) - itemUses.filter(u => u.item === item && u.week !== week).length;
+  const itemAllowed = (item, week) => item === 'golden_captain' || !season?.rounds?.[week]?.preseason;
+  const bootsOk = id => ['FWD', 'MID'].includes(byId.get(String(id))?.position);
+  const itemReady = it => !it || (PLAYER_ITEMS.includes(it.item) ? it.target != null && Object.values(sheet.lineup).map(String).includes(String(it.target)) && (it.item !== 'golden_boots' || bootsOk(it.target))
+    : it.item === 'golden_captain' ? Boolean(sheet.captain) : true);
+  const itemBody = week => { const it = itemOf(week); return it ? { [it.item]: PLAYER_ITEMS.includes(it.item) ? String(it.target) : true } : null; };
+  const itemLabel = it => (it ? `${ITEMS[it.item].name}${PLAYER_ITEMS.includes(it.item) ? `: ${nameOf(it.target) || 'pick a player'}` : ''}` : 'None');
 
   box.innerHTML = `<div class="ts">
     <div class="ts-grid">
@@ -174,6 +193,10 @@ async function teamSheet(box, { club, squad, userId, season }) {
     <dialog autofocus tabindex="-1" class="dlg" id="dlg-piece" aria-labelledby="dlg-piece-t">
       <div class="dlg-head"><h2 id="dlg-piece-t">Captain</h2><button type="button" class="dlg-done dlg-quiet" data-close>Cancel</button></div>
       <div class="dlg-body"><div id="piece-boost"></div><ul class="pk" id="piece-list"></ul></div>
+    </dialog>
+    <dialog autofocus tabindex="-1" class="dlg" id="dlg-items" aria-labelledby="dlg-items-t">
+      <div class="dlg-head"><h2 id="dlg-items-t">Item</h2><button type="button" class="dlg-done" data-close>Done</button></div>
+      <div class="dlg-body" id="itempick"></div>
     </dialog>
     <dialog autofocus tabindex="-1" class="dlg" id="dlg-tactics" aria-labelledby="dlg-tactics-t">
       <div class="dlg-head"><h2 id="dlg-tactics-t">Tactics</h2><button type="button" class="dlg-done" data-close>Done</button></div>
@@ -210,7 +233,7 @@ async function teamSheet(box, { club, squad, userId, season }) {
     const best = squad.map(p => ({ p, t: tot[String(p.id)] })).filter(x => x.t?.apps).sort((a, b) => b.t.rsum / b.t.apps - a.t.rsum / a.t.apps).slice(0, 3);
     const top = best.length ? best.map(({ p, t }) => `<div class="ov-row"><span class="ov-pl"><i class="pos-${esc(p.position)}">${esc(p.position)}</i>${esc(p.name)}</span><b>${rating(t.rsum / t.apps)}<small>${t.g} G · ${t.a} A</small></b></div>`).join('') : '<p class="quiet">No matches played yet.</p>';
     $('#ov-cards', box).innerHTML = `<section class="lg-card ov-games" aria-label="Matches"><div class="lg-card-head"><h2>Matches</h2></div>${games}</section>
-      <section class="lg-card" aria-label="Best rated"><div class="lg-card-head"><h2>Best rated</h2></div><div class="ov-rows">${top}</div></section>${itemsHtml}`;
+      <section class="lg-card" aria-label="Best rated"><div class="lg-card-head"><h2>Best rated</h2></div><div class="ov-rows">${top}</div></section>${itemsHtml()}`;
   }
 
   // ----- the form: one row per thing to fill in; a row opens its menu -----
@@ -229,6 +252,7 @@ async function teamSheet(box, { club, squad, userId, season }) {
       ...PIECES.map(([k, label]) => [`piece:${k}`, label, nameOf(sheet[k]) || 'Not set', Boolean(sheet[k])]),
       ['tactics', 'Tactics', preset, true],
       ['kit', 'Kit', kitLabel, true],
+      ...(owned().length ? [['items', 'Item', itemLabel(itemOf(boostWeek())), itemReady(itemOf(boostWeek()))]] : []),
     ];
     const boostTag = boostOn(boostWeek()) ? '<b class="bc-tag">Boosted</b>' : '';
     $('#fm-rows', box).innerHTML = rows.map(([k, label, v, ok]) => `<li><button type="button" class="fm-row" data-open="${esc(k)}"><i class="fm-dot${ok ? ' ok' : ''}" aria-hidden="true"></i><span class="fm-k">${esc(label)}</span><span class="fm-v${ok ? '' : ' todo'}">${k === 'piece:captain' ? boostTag : ''}${esc(v)}</span></button></li>`).join('');
@@ -238,20 +262,47 @@ async function teamSheet(box, { club, squad, userId, season }) {
     const week = boostWeek();
     if (boostRes.error || week == null || season?.rounds?.[week]?.preseason) return '';
     const on = boostOn(week), left = BOOST_USES - [...boostUsed].filter(w => w !== week).length, after = Math.max(0, left - (on ? 1 : 0));
-    const why = !sheet.captain ? 'Pick a captain first.' : left <= 0 ? `You've used all ${BOOST_USES} this season.` : '';
+    const why = itemOf(week)?.item === 'golden_captain' ? 'The Golden Captain is on for this round.' : !sheet.captain ? 'Pick a captain first.' : left <= 0 ? `You've used all ${BOOST_USES} this season.` : '';
     const pips = Array.from({ length: BOOST_USES }, (_, i) => `<i class="bc-pip${i < after ? ' on' : ''}">C</i>`).join('');
     return `<div class="bc${on ? ' on' : ''}"><div class="bc-main"><span class="bc-text"><b>Boosted Captain</b><small>${esc(wk(week))}: +1 offense and defense for your captain. While their match rating is below 6.0, every teammate has -0.5 of each.</small></span>
       <button type="button" class="bc-switch" role="switch" data-boost aria-checked="${on}" aria-label="Boosted Captain for ${esc(wk(week))}"${why ? ' disabled' : ''}><i></i></button></div>
       <p class="bc-uses" role="img" aria-label="${after} of ${BOOST_USES} uses left"><span class="bc-pips" aria-hidden="true">${pips}</span><span aria-hidden="true">${after} of ${BOOST_USES} left</span>${why ? `<span class="bc-why">${esc(why)}</span>` : ''}</p></div>`;
   }
+  // The item for one round (the same round as the Boosted Captain switch): the club's match items, then a player for the two that need one.
+  const xiList = () => Object.keys(FORMATIONS[sheet.formation]).map(slot => ({ slot, p: byId.get(String(sheet.lineup[slot])) })).filter(x => x.p);
+  const playerRow = (slot, p, on, attr) => `<li><button type="button" class="pk-row" ${attr}="${esc(p.id)}" aria-pressed="${on}"><span class="pk-pos pos-${esc(p.position)}">${esc(p.position)}</span><span class="pk-name">${esc(p.name)}<small>${esc(slot)}</small></span></button></li>`;
+  function drawItems() {
+    const el = $('#itempick', box); if (!el) return;
+    const week = boostWeek();
+    if (week == null) { $('#dlg-items-t', box).textContent = 'Item'; el.innerHTML = '<p class="quiet">No upcoming round to use an item in.</p>'; return; }
+    const it = itemOf(week);
+    $('#dlg-items-t', box).textContent = `Item for ${wk(week)}`;
+    const row = g => {
+      const on = it?.item === g.item, left = Math.max(0, itemsLeft(g.item, week) - (on ? 1 : 0));
+      const why = !itemAllowed(g.item, week) ? 'Not in preseason' : !on && itemsLeft(g.item, week) <= 0 ? 'All used' : '';
+      return `<li><button type="button" class="pk-row it-row" data-item="${esc(g.item)}" aria-pressed="${on}"${why ? ' disabled' : ''}>${itemSvg(g.item, 'it-pic')}<span class="pk-name">${esc(ITEMS[g.item].name)}<small>${esc(why || ITEMS[g.item].does)}</small></span><span class="it-left">${left} left</span></button></li>`;
+    };
+    const pick = it && PLAYER_ITEMS.includes(it.item) ? xiList().filter(x => it.item !== 'golden_boots' || bootsOk(x.p.id)) : null;
+    el.innerHTML = `<p class="tac-sub">One item a match. It’s only used up if it plays.</p>
+      <ul class="pk"><li><button type="button" class="pk-row" data-item="" aria-pressed="${!it}"><span class="pk-name">No item</span></button></li>${owned().map(row).join('')}</ul>`
+      + (pick ? `<p class="tac-sub">${it.item === 'golden_boots' ? 'Which forward or midfielder?' : 'Which player?'}</p>
+        <ul class="pk">${pick.length ? pick.map(({ slot, p }) => playerRow(slot, p, String(it.target) === String(p.id), 'data-item-player')).join('') : `<li><p class="quiet">${it.item === 'golden_boots' ? 'No forward or midfielder in your XI yet.' : 'Pick your XI first.'}</p></li>`}</ul>` : '')
+      + (it?.item === 'golden_captain' ? `<p class="it-note">${sheet.captain ? `For ${esc(nameOf(sheet.captain))}, your captain. It replaces the Boosted Captain in this round.` : 'Pick a captain first.'}</p>` : '');
+  }
+  // The item on the submit panel: what's picked for the round, with a way to change it.
+  function itemLine() {
+    if (!owned().length) return '';
+    const week = boostWeek(), it = itemOf(week), ready = itemReady(it);
+    return `<div class="ts-item">${it ? itemSvg(it.item, 'it-pic') : ''}<span class="ts-item-t"><b>Item</b><small>${esc(itemLabel(it))}${ready ? '' : ' · not ready'}</small></span><button type="button" class="link-btn" data-open="items">${it ? 'Change' : 'Add an item'}</button></div>`;
+  }
+  function drawItemsCard() { const el = $('#ov-cards .ad-mine', box); if (el) el.outerHTML = itemsHtml(); }
   function drawBoost() { const el = $('#piece-boost', box); if (el) el.innerHTML = pieceKey === 'captain' ? boostSwitch() : ''; }
   function drawPieceList() {
     const label = PIECES.find(([k]) => k === pieceKey)?.[1] || '';
     $('#dlg-piece-t', box).textContent = label;
     drawBoost();
-    const xi = Object.keys(FORMATIONS[sheet.formation]).map(slot => ({ slot, p: byId.get(String(sheet.lineup[slot])) })).filter(x => x.p);
     $('#piece-list', box).innerHTML = [`<li><button type="button" class="pk-row" data-set="" aria-pressed="${!sheet[pieceKey]}"><span class="pk-name">Not set</span></button></li>`,
-      ...xi.map(({ slot, p }) => `<li><button type="button" class="pk-row" data-set="${esc(p.id)}" aria-pressed="${String(sheet[pieceKey]) === String(p.id)}"><span class="pk-pos pos-${esc(p.position)}">${esc(p.position)}</span><span class="pk-name">${esc(p.name)}<small>${esc(slot)}</small></span></button></li>`)].join('');
+      ...xiList().map(({ slot, p }) => playerRow(slot, p, String(sheet[pieceKey]) === String(p.id), 'data-set'))].join('');
   }
   for (const d of box.querySelectorAll('dialog')) {
     d.addEventListener('close', () => redraw());
@@ -322,7 +373,7 @@ async function teamSheet(box, { club, squad, userId, season }) {
     return fx ? { week: d.week, locks: new Date(d.locks_at), fx } : null;
   }).filter(Boolean).sort((a, b) => a.locks - b.locks);
   const bodyOf = () => { const b = JSON.parse(JSON.stringify(sheet)); if (b.kit == null) delete b.kit; return b; };
-  const sameAsNow = s => s && Boolean(s.sheet?.boost) === boostOn(s.week) && JSON.stringify(normaliseSheet(s.sheet, avail)) === JSON.stringify(normaliseSheet(bodyOf(), avail));
+  const sameAsNow = s => s && Boolean(s.sheet?.boost) === boostOn(s.week) && JSON.stringify(s.sheet?.items || null) === JSON.stringify(itemBody(s.week)) && JSON.stringify(normaliseSheet(s.sheet, avail)) === JSON.stringify(normaliseSheet(bodyOf(), avail));
   const teamName = code => season?.teams?.find(x => x.code === code)?.name || code;
   const filled = () => Object.keys(FORMATIONS[sheet.formation]).filter(s => sheet.lineup[s]).length;
 
@@ -356,20 +407,25 @@ async function teamSheet(box, { club, squad, userId, season }) {
           <span class="ts-round-state">${sub ? `Submitted<button type="button" class="link-btn" data-withdraw="${r.week}">Withdraw</button>` : 'Not submitted'}</span></label>`;
       }).join('')}</fieldset>
       ${boostSwitch()}
+      ${itemLine()}
       ${xi < slots ? `<p class="ts-sub-warn">Your XI has ${xi} of ${slots} players. Empty spots are filled automatically.</p>` : ''}
       <div class="ts-sub-actions"><button type="button" class="ts-submit-btn" data-sub-go aria-label="Submit for ${esc(wk(pickWeek))}" ${subBusy ? 'disabled' : ''}>${subBusy ? 'Submitting…' : 'Submit'}</button><button type="button" class="link-btn" data-sub-cancel>Cancel</button></div>
       ${subMsg ? `<p class="ts-sub-msg" role="alert">${esc(subMsg)}</p>` : ''}`;
   }
 
   async function submitFor(week) {
+    const it = itemOf(week);
+    if (!itemReady(it)) { subMsg = it.item === 'golden_captain' ? 'The Golden Captain needs a captain in your XI.' : `Pick a player in your XI for the ${ITEMS[it.item].name}.`; drawSubmit(); return; }
     subBusy = true; subMsg = ''; drawSubmit();
-    const body = bodyOf(), boosted = boostOn(week);
+    const body = bodyOf(), boosted = boostOn(week), items = itemBody(week);
     if (boosted) body.boost = true;
+    if (items) body.items = items;
     const { data, error } = await ok(c.rpc('submit_team_sheet', { p_week: week, p_sheet: body }));
     subBusy = false;
-    if (error) { subMsg = /locked|play in that round|deadline|linked|complete|Boosted Captain/.test(error.message) ? error.message : 'That didn’t submit. Check your connection and try again.'; drawSubmit(); return; }
+    if (error) { subMsg = /locked|play in that round|deadline|linked|complete|Boosted Captain|Golden|item|Pick a player/i.test(error.message) ? error.message : 'That didn’t submit. Check your connection and try again.'; drawSubmit(); return; }
     submitted.set(week, { week, sheet: body, submitted_at: data || new Date().toISOString() });
     boostPick.delete(week); if (boosted) boostUsed.add(week); else boostUsed.delete(week);
+    itemPick.delete(week); itemUses = itemUses.filter(u => u.week !== week).concat(it ? [{ week, item: it.item }] : []); drawItemsCard(); drawForm();
     picking = false; subMsg = week === upcoming()[0]?.week ? '' : `Also submitted for ${wk(week)}.`;   // the next round's line already says it
     drawSubmit();
     $('#submit .ts-submit-btn', box)?.focus();
@@ -412,7 +468,7 @@ async function teamSheet(box, { club, squad, userId, season }) {
   async function withdraw(week) {
     const { error } = await ok(c.rpc('withdraw_team_sheet', { p_week: week }));
     if (error) { subMsg = /locked/.test(error.message) ? error.message : 'That didn’t withdraw. Try again.'; drawSubmit(); return; }
-    submitted.delete(week); boostPick.delete(week); boostUsed.delete(week); subMsg = `Withdrawn: ${wk(week)} gets a random XI unless you submit again.`; drawSubmit();
+    submitted.delete(week); boostPick.delete(week); boostUsed.delete(week); itemPick.delete(week); itemUses = itemUses.filter(u => u.week !== week); drawItemsCard(); drawForm(); subMsg = `Withdrawn: ${wk(week)} gets a random XI unless you submit again.`; drawSubmit();
   }
 
   // ----- changes -----
@@ -488,11 +544,26 @@ async function teamSheet(box, { club, squad, userId, season }) {
       else if (k.startsWith('piece:')) { pieceKey = k.slice(6); drawPieceList(); openDlg('piece'); }
       else if (k === 'tactics') { drawTactics(); openDlg('tactics'); }
       else if (k === 'kit') { drawKit(); openDlg('kit'); }
+      else if (k === 'items') { drawItems(); openDlg('items'); }
       return;
     }
     if (t.closest('[data-close]')) { t.closest('dialog').close(); return; }
     const st0 = t.closest('[data-set]');
     if (st0) { sheet[pieceKey] = st0.dataset.set || null; changed(); t.closest('dialog').close(); return; }
+    const ip = t.closest('[data-item], [data-item-player]');
+    if (ip) {
+      const week = boostWeek(); if (week == null) return;
+      if (ip.hasAttribute('data-item-player')) itemPick.set(week, { [itemOf(week).item]: ip.dataset.itemPlayer });
+      else {
+        const k = ip.dataset.item, cur = itemOf(week);
+        itemPick.set(week, !k ? null : { [k]: PLAYER_ITEMS.includes(k) ? (cur?.item === k ? cur.target : null) : true });
+        if (k === 'golden_captain') boostPick.set(week, false);
+      }
+      subMsg = ''; drawItems(); drawForm(); drawSubmit();
+      const sel = ip.hasAttribute('data-item-player') ? `[data-item-player="${ip.dataset.itemPlayer}"]` : `[data-item="${ip.dataset.item}"]`;
+      $(`#itempick ${sel}`, box)?.focus();
+      return;
+    }
     const bs = t.closest('[data-boost]');
     if (bs) {
       const host = bs.closest('#piece-boost, #submit'), week = boostWeek();

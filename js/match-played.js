@@ -15,7 +15,7 @@ import { goalMark, redBallMark, assistMark, cardMark, captainMark, subMark } fro
 import { ratingsAt } from './live-rating.js';
 import { plink } from './player-link.js';
 import { suspensions } from './simulate.js';
-import { VIEWS, money, surname, initials, STAR, PITCH_H, PITCH_V, coach, faceOf, nameTag, seasonLine, ratingBadges } from './match-lineup.js';
+import { VIEWS, money, surname, initials, STAR, PITCH_H, PITCH_V, coach, faceOf, nameTag, seasonLine, ratingBadges, sheetItem, itemOnPlayer, itemInBar } from './match-lineup.js';
 
 const POS = { GK: 0, DEF: 1, MID: 2, FWD: 3 };
 
@@ -57,7 +57,7 @@ const tone = r => (r >= 7 ? 'hi' : r >= 5 ? 'lo' : 'bad');   // green from 7.0, 
 function side(fx, L, ctx, F, star, which) {
   const code = fx[which], xi = xiOf(fx, ctx, code, F), sheet = L?.[which]?.sheet, team = ctx.team(code), colour = ctx.club(code)?.colour || team.colour;
   const byId = new Map((ctx.season.players || []).map(p => [String(p.id), p]));
-  const slots = FORMATIONS[xi.formation];
+  const slots = FORMATIONS[xi.formation], it = sheet ? sheetItem(sheet, fx.result ? fx.result.items?.[code] || [] : null) : null;   // S-53: only an item that played
   const html = xi.list.map(({ id, slot, name }) => {
     const p = byId.get(String(id)), f = F[id] || {}, gk = slots[slot].want === 'GK';
     const pic = L?.kits?.[which]?.[gk ? 'gk' : 'field'] || L?.kits?.[which]?.field;
@@ -78,18 +78,18 @@ function side(fx, L, ctx, F, star, which) {
       else if (f.so != null) marks += `<span class="ml-off"><em>${esc(f.so)}′</em>${subMark(false)}</span>`;
     } else if (ctx.view === 'ratings' && p?.offense != null) marks += ratingBadges(p);   // S-36
     else if (ctx.view === 'value' && p) marks += `<b class="ml-v" aria-label="Value ${esc(money(p.value))}">${esc(money(p.value))}</b>`;
-    return `<li class="ml-p is-${which}${boosted ? ' is-boosted' : ''}" style="--x:${slots[slot].x.toFixed(1)};--y:${slots[slot].y.toFixed(1)}"><span class="ml-av">${face}${marks}</span>`
+    return `<li class="ml-p is-${which}${boosted ? ' is-boosted' : ''}" style="--x:${slots[slot].x.toFixed(1)};--y:${slots[slot].y.toFixed(1)}"><span class="ml-av">${face}${marks}${itemOnPlayer(it, id)}</span>`
       + `<span class="ml-n">${nameTag(cap, p ? num : '', name)}</span>${ctx.view === 'season' ? seasonLine(ctx.stats?.get(String(id))) : ''}</li>`;
   }).join('');
   const rated = xi.list.map(p => F[p.id]?.r).filter(r => r != null);
-  return { html, formation: xi.formation, avg: rated.length ? rated.reduce((a, b) => a + b, 0) / rated.length : null, ids: new Set(xi.list.map(p => String(p.id))) };
+  return { html, item: it, formation: xi.formation, avg: rated.length ? rated.reduce((a, b) => a + b, 0) / rated.length : null, ids: new Set(xi.list.map(p => String(p.id))) };
 }
 
 function bar(which, S, ctx, fx) {
   const code = fx[which], team = ctx.team(code), name = ctx.club(code)?.short_name || ctx.club(code)?.name || team.name, s = S[which];
   const chip = s.avg != null ? `<span class="ml-chip is-${tone(s.avg)}" title="Team average rating">${s.avg.toFixed(2)}</span>` : '';
-  const form = `<span class="ml-form">${esc(s.formation)}</span>`;
-  return `<div class="ml-side is-${which}">${which === 'home' ? `${chip}${ctx.crest(team, 32)}<b>${esc(name)}</b>${form}` : `${form}<b>${esc(name)}</b>${ctx.crest(team, 32)}${chip}`}</div>`;
+  const form = `<span class="ml-form">${esc(s.formation)}</span>`, item = itemInBar(s.item);
+  return `<div class="ml-side is-${which}">${which === 'home' ? `${chip}${ctx.crest(team, 32)}<b>${esc(name)}</b>${item}${form}` : `${form}${item}<b>${esc(name)}</b>${ctx.crest(team, 32)}${chip}`}</div>`;
 }
 
 // The squad that was not picked: goalkeepers first, then by line and number.
