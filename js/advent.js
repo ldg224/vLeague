@@ -280,7 +280,7 @@ export function mountAdvent(root, { preview = null, onDue } = {}) {
       nudge: (day, state) => { st.msg = { text: state === 'missed' ? `Locker ${day} was missed: it could only be opened on ${day} December.` : `Locker ${day} opens on ${dayName(day)} ${day} December.`, bad: false }; draw(); },
     });
     if (!room) { st.three = false; stage.remove(); draw(); }
-  })().catch(() => { st.three = false; draw(); });
+  })().catch(e => { console.error('advent 3d failed', e); st.three = false; draw(); });
   const loaded = load();
   return { unmount() { gone = true; clearInterval(timer); root.removeEventListener('click', onClick); three.then(() => room?.destroy()); } };
 }

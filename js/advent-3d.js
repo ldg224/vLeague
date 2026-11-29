@@ -21,7 +21,7 @@ function plateTexture(T, n, gold) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 138;
   const g = c.getContext('2d');
   const grad = g.createLinearGradient(0, 0, 0, 138);
-  grad.addColorStop(0, gold ? '#f2d27e' : '#e6c36e'); grad.addColorStop(1, gold ? '#d4a443' : '#c9a050');
+  grad.addColorStop(0, gold ? '#f2d27e' : '#d9b665'); grad.addColorStop(1, gold ? '#d4a443' : '#b38d45');
   g.fillStyle = grad; g.fillRect(0, 0, 256, 138);
   for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '255,240,200' : '90,60,20'},${Math.random() * .06})`; g.fillRect(Math.random() * 256, Math.random() * 138, 1 + Math.random() * 30, 1); }   // brushed
   g.strokeStyle = 'rgba(60,40,10,.45)'; g.lineWidth = 4; g.strokeRect(4, 4, 248, 130);
@@ -128,10 +128,10 @@ export async function mountLockerRoom(host, o) {
   // ---- lights: one downlight on today's locker, which it and its plate catch most while the rest of the bank falls away into the dark
   // (the user: "the lighting has no logic", when every locker looked lit on its own); a faint cool rim from the right; a whisper of fill.
   scene.add(new T.HemisphereLight('#9fb4dc', '#1a1a1e', 0.55));   // stands in for the light that bounces round a real room (the user: "a bit dark")
-  const key = new T.SpotLight('#ffe9cf', 26, 7, Math.PI / 4.6, 0.95, 2);
+  const key = new T.SpotLight('#ffe9cf', 34, 8, Math.PI / 6, 0.95, 2);
   key.castShadow = !lite; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0006; key.shadow.radius = 10; key.shadow.blurSamples = 16;
   scene.add(key, key.target);
-  const aimKey = day => { const p = cellPos(day || 12); key.position.set(p.x - 0.1, 2.6, 1.3); key.target.position.set(p.x, p.y - 0.05, 0.25); };
+  const aimKey = day => { const p = cellPos(day || 12); key.position.set(p.x + 0.1, 2.3, 2.3); key.target.position.set(p.x, p.y - 0.05, 0.25); };   // out in the room, so open doors above can't shade today's locker
   const rim = new T.DirectionalLight('#c6dbff', 0.2); rim.position.set(4, 1.6, 0.4); scene.add(rim);
   const fill = new T.DirectionalLight('#ffe8d4', 0.45); fill.position.set(0.8, 2.2, 4);   // enough to show the bench's grain scene.add(fill);
   const goldSpot = new T.SpotLight('#ffcf70', 2.5, 4, Math.PI / 12, 0.7, 2);
@@ -191,7 +191,7 @@ export async function mountLockerRoom(host, o) {
     door.traverse(x => {
       if (!x.isMesh) return;
       const n = x.name || x.parent?.name || '';
-      if (/plate/.test(n)) { const map = plateTexture(T, day, gold); x.material = new T.MeshStandardMaterial({ map, metalness: 0.75, roughness: 0.42, envMap: envTex, envMapIntensity: 0.3, emissive: new T.Color('#ffffff'), emissiveMap: map, emissiveIntensity: 0.07 }); }
+      if (/plate/.test(n)) { const map = plateTexture(T, day, gold); x.material = new T.MeshStandardMaterial({ map, metalness: 0.45, roughness: 0.5, emissive: new T.Color('#ffffff'), emissiveMap: map, emissiveIntensity: 0.03 }); }   // a whisper of glow so a number in shadow keeps its contrast   // lit by the room like everything else: bright under the downlight, dim in shadow (the user, twice: plates that all glow the same have no logic)
       else if (/handle|hinge/.test(n) || x.material?.name === 'chrome') { x.material = x.material.clone(); x.material.envMap = envTex; x.material.envMapIntensity = 0.5; }
       else if (/door/.test(n) || x.material?.name === 'locker_paint') x.material = doorPaint;
     });
