@@ -3,6 +3,11 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.50.2 (2026-11-29)
+
+**Fixed:**
+- Goal of the week showed a player's old name after they were renamed (Cheng Zhu, now Dongmei Zhou). The picker, the Vote tab, the captions and the videos now use each player's current name, rounds already started included. No database change.
+
 ## 1.50.1 (2026-11-28)
 
 **Fixed:**

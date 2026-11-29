@@ -4,7 +4,7 @@
 //   3. Open voting for the 5 until a time (managers vote, never for their own club; the tally stays hidden until it ends).
 //   4. Results: the tally, the winner, and an Instagram caption to copy.
 // Everything is one row in gotw_rounds (supabase/migrations/0057_goal_of_week.sql); each Yes / No is saved as it is made, so the office can stop and come back.
-import { goalMoments, shortlist, describe } from './goal-wow.js';
+import { goalMoments, shortlist, describe, freshNames } from './goal-wow.js';
 import { loadMatchFile } from './match-file.js';
 import { ClipStage, recordClip, recordReel } from './goal-clip.js';
 import { recordInstagram } from './goal-instagram.js';
@@ -38,7 +38,7 @@ export async function mountGotw({ db, esc, explain, clubs, season, deadlines }) 
   const load = async () => {
     const { data, error } = await client.from('gotw_rounds').select('*').eq('week', week).maybeSingle();
     if (error) { msg = explain(error); }
-    row = data || null;
+    row = freshNames(data, season) || null;
   };
   const save = async patch => {
     const { error } = await client.from('gotw_rounds').upsert({ week, ...patch }, { onConflict: 'week' });
