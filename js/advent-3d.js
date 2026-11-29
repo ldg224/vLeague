@@ -323,10 +323,24 @@ export async function mountLockerRoom(host, o) {
   // ---- the walk-up and the door
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const glide = (to, dur) => new Promise(res => { shot = { from: { pos: camAt.pos.clone(), look: camAt.look.clone() }, to, t0: performance.now(), dur: calm ? 1 : dur, res }; });
+  // Door 24 (the user, 29 Nov 2026: "fully insane", from the tap on): the room drops to dark, gold spotlights sweep and strobe over the bank,
+  // the picture shakes as the camera walks up, then the door bursts open in a white-gold flash with confetti. A layer over the canvas.
+  function grandFx() {
+    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+    const fx = document.createElement('div'); fx.className = 'ad-gfx'; fx.setAttribute('aria-hidden', 'true');
+    fx.innerHTML = '<i class="ad-gfx-dark"></i>' + Array.from({ length: 5 }, (_, i) => `<i class="ad-gfx-beam" style="--i:${i}"></i>`).join('')
+      + '<i class="ad-gfx-strobe"></i><i class="ad-gfx-flash"></i>'
+      + Array.from({ length: 70 }, (_, i) => `<i class="ad-gfx-conf" style="--a:${Math.round(Math.random() * 360)}deg;--v:${(28 + Math.random() * 40).toFixed(0)}vmin;--d:${(Math.random() * .25).toFixed(2)}s;--r:${Math.round(Math.random() * 900 - 450)}deg;--c:${['#ffd56b', '#fff1b8', '#e9b23a', '#ffffff', '#ffb347'][i % 5]}"></i>`).join('');
+    host.append(fx);
+    return fx;
+  }
   async function openDoor(day) {
     if (busy) return;
     const L = lockers.get(day);
     busy = true; L.state = 'opening'; canvas.style.cursor = '';
+    const grand = day === 24 && !calm, keyWas = key.intensity, goldWas = goldSpot.intensity;
+    let fx = null;
+    if (grand) { fx = grandFx(); canvas.classList.add('ad-shake'); key.intensity = keyWas * 0.25; goldSpot.intensity = 6; o.sound?.('riser', 2.4); }
     const result = o.open(day).then(r => ({ ok: true, r }), err => ({ ok: false, err }));
     const p = L.p, inFront = { pos: new T.Vector3(p.x + 0.18, p.y + 0.1, narrow ? 1.75 : 1.55), look: new T.Vector3(p.x - 0.04, p.y - 0.04, 0) };
     await glide(inFront, 950);
@@ -343,6 +357,7 @@ export async function mountLockerRoom(host, o) {
     const C = containers[tier];
     C.position.set(p.x, p.y - CELL_H / 2 + 0.02, 0.0); C.rotation.set(0, -0.15, 0); C.scale.setScalar(0.82); C.visible = true;
     tintContainer(C, got.item);
+    if (fx) { fx.classList.add('is-burst'); canvas.classList.replace('ad-shake', 'ad-shake-hard'); o.sound?.('smash'); goldSpot.intensity = 14; }
     L.handleTurn = performance.now(); o.sound?.('latch');
     await sleep(calm ? 0 : 260);
     L.swing = performance.now(); L.want = -1.95; o.sound?.('creak');
@@ -352,6 +367,7 @@ export async function mountLockerRoom(host, o) {
     await sleep(calm ? 0 : 700);
     await o.reveal(day, got, tier, C);   // the cutscene; resolves when OK is pressed
     C.visible = false; inLight.intensity = 0;
+    if (fx) { fx.remove(); canvas.classList.remove('ad-shake', 'ad-shake-hard'); key.intensity = keyWas; goldSpot.intensity = goldWas; }
     L.state = 'open';
     doors = doors.map(d => d.day === day ? { ...d, opened_at: new Date().toISOString(), item: got.item, amount: got.amount } : d);
     apply();

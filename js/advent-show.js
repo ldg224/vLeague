@@ -46,7 +46,7 @@ export function playReveal(lib, o) {
       <p class="adx-k">Locker ${o.day} · ${o.tier === 'pkg' ? 'Big prize' : o.tier === 'chest' ? 'Item' : 'Coins'}</p><h2 class="adx-name">${esc(o.name)}</h2><p class="adx-does">${esc(o.does)}</p>
       <button type="button" class="adx-ok">OK</button></div>`;
   // Door 24, the grand prize (the user, 29 Nov 2026: "massive... spotlights flashing, fireworks, crazy beautiful"): stadium spotlights sweep
-  // and flash over the scene, gold confetti rains, a GRAND PRIZE banner lands, and the fireworks are bigger. A first pass, easy to change.
+  // and flash over the scene, gold confetti rains, and the fireworks are bigger (the banner went: the user, 29 Nov 2026). A first pass, easy to change.
   const grand = o.day === 24 && !calm;
   if (grand) {
     ov.classList.add('is-grand');
@@ -54,7 +54,7 @@ export function playReveal(lib, o) {
     fin.innerHTML = Array.from({ length: 6 }, (_, i) => `<i class="adx-beam" style="--i:${i}"></i>`).join('')
       + '<i class="adx-strobe"></i>'
       + Array.from({ length: lite ? 40 : 90 }, (_, i) => `<i class="adx-conf" style="--x:${(Math.random() * 100).toFixed(1)};--d:${(Math.random() * 2.4).toFixed(2)}s;--s:${(2.2 + Math.random() * 2).toFixed(2)}s;--r:${Math.round(Math.random() * 720 - 360)}deg;--c:${['#ffd56b', '#fff1b8', '#e9b23a', '#ffffff', '#ffb347'][i % 5]}"></i>`).join('')
-      + '<p class="adx-grand">Grand prize</p>';
+;
     ov.prepend(fin);
   }
   document.body.append(ov);
