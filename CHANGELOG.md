@@ -5,13 +5,29 @@ Every published version of the vLeague app. Newest first. How versions work and 
 
 ## 1.51.0 (2026-11-29)
 
-**Added:** the Advent calendar (S-53). An Advent tab from 1 to 25 December, gone on Boxing Day, with 24 doors on a night-sky board. One door opens each day at midnight, Melbourne time, and only on its own day: miss it and it's gone. Every club finds the same thing behind the same door. Door 24 is the big gold one.
-- Behind the doors: Coins for Stakes (straight into your wallet), +1 Boosted Captain (straight onto your team sheet), match items (Sports drink, Keeper's gloves, Half-time oranges, Golden boots, Dead-ball socks, Team talk, Golden Captain) and looks (Santa hats, a festive goal graphic, a fourth special kit).
-- My items lists what your club has. Match items and looks can't be used yet: they come to the team sheet, the match video and the Kits page in the next updates, and last until the end of the regular season.
-- The tab has a dot while today's door is still shut.
-- The team sheet's Boosted Captain counter counts any extra uses.
+Headlines: The Advent calendar | Match items on the team sheet
 
-Database change: yes, migration 0103 (advent_days, advent_opens, club_items; advent_state, advent_open, my_boost_allowance; submit_team_sheet takes the extra boost uses). Already applied.
+**Added:**
+- The Advent calendar (S-53): an Advent tab, a 3D locker room with 24 lockers. One door opens each day from 1 to 24 December at midnight, Melbourne time, and only on its own day: miss it and it's gone. Every club finds the same thing behind the same door, and door 24 is the gold grand prize. The tab shows from 29 November (counting down to Tuesday) to Christmas Day, and has a dot while today's door is still shut.
+- Behind the doors: Coins for Stakes (straight into your wallet), +1 Boosted Captain (straight onto your team sheet), match items (Sports drink, Keeper's gloves, Half-time oranges, Golden boots, Dead-ball socks, Team talk, Golden Captain) and looks (Santa hats, a festive goal graphic, a fourth special kit; these come in a later update).
+- Match items on the team sheet: a new Item row lets you use one item a match, picked per round (a player for the Sports drink and Golden boots). Every item works in finals; only the Golden Captain works in preseason, and it replaces the Boosted Captain. An item is only used up if it plays. The match engine plays them, and the match page shows the item on its player.
+- An Items card on your club page: what your club has and how many are left to use.
+- A festive Advent tab, and a popup on 29 and 30 November saying when the calendar opens.
+
+**Changed:**
+- The Boosted Captain counter counts any extra uses from the calendar.
+
+Database change: yes, migrations 0103 (the calendar, club items, the extra Boosted Captain uses) and 0104 (items on team sheets: checks on submit, copied at the lock, uses counted). Both already applied.
+
+## 1.50.3 (2026-11-29)
+
+**Fixed:**
+- Goal of the week videos (the clip in the picker and Vote tab, the downloads and the Instagram videos) still showed a renamed player's old name on the pitch and in the goal flash. They now use the current name. No database change.
+
+## 1.50.2 (2026-11-29)
+
+**Fixed:**
+- Goal of the week showed a player's old name after they were renamed (Cheng Zhu, now Dongmei Zhou). The picker, the Vote tab, the captions and the videos now use each player's current name, rounds already started included. No database change.
 
 ## 1.50.1 (2026-11-28)
 

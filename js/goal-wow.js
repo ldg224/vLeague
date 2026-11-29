@@ -3,12 +3,20 @@
 //   shortlist(moments, n = 15)  the n highest-scoring goals of a round, best first (at most 3 from one match, so one big game can't fill the list)
 //   CLIP_BEFORE, CLIP_AFTER     the clip is the 5 seconds of match time from t - CLIP_BEFORE to t + CLIP_AFTER
 //   clipWindow(m)               [from, to] of that clip
+//   freshNames(row, season)     a saved Goal of the week round with each goal's scorerName set to the player's name now (a rename after the match was played shows)
 // The wow score is out of about 100. A goal scores for being unlikely (low xG), far out, struck hard, hit as a volley or a header from a cross, for the move
 // behind it (passes in the same spell of possession, defenders beaten), and for what it did to the match (an equaliser, the lead, or a late one). Penalties and own goals
 // are never in it.
 
 export const CLIP_BEFORE = 4, CLIP_AFTER = 1;
 export const clipWindow = m => [m.t - CLIP_BEFORE, m.t + CLIP_AFTER];
+
+// A match file and a saved round keep the names players had when the match was played, so a renamed player is looked up again here.
+export function freshNames(row, season) {
+  if (!row?.candidates) return row;
+  const byId = new Map((season?.players || []).map(p => [String(p.id), p.name]));
+  return { ...row, candidates: row.candidates.map(m => ({ ...m, scorerName: byId.get(String(m.scorer)) || m.scorerName })) };
+}
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const GOAL_Y = 34, LENGTH = 105;

@@ -23,6 +23,9 @@ export class ClipStage {
       if (!fx) throw new Error('That match isn’t in the season.');
       const [file, hl, bc, kits] = await Promise.all([loadMatchFile(fx), import('./viewer/highlights.js'), import('./viewer/broadcast.js'), loadKits()]);
       if (!file?.frames?.data?.length) throw new Error('This match has no pictures.');
+      // The file keeps the names players had on the day; a player renamed since shows by their name now (Cheng Zhu, now Dongmei Zhou, Nov 2026).
+      const now = new Map((this.season.players || []).map(p => [String(p.id), p.name]));
+      for (const p of file.players || []) if (now.get(String(p.id))) p.name = now.get(String(p.id));
       const { buildKitArt } = await import('./viewer/player.js');
       const colour = code => this.season.teams.find(t => t.code === code)?.colour;
       const wear = matchKits(kits, fx.home, fx.away, { [fx.home]: colour(fx.home), [fx.away]: colour(fx.away) }, await kitPicks(fx, file));

@@ -7,6 +7,7 @@
 //   gw.redraw()             draws the Vote tab again (a hidden result was shown)
 // The screen is one element for the life of the tab: a vote or a refresh redraws the page around it, so the clip is never cut off.
 import { ClipStage } from './goal-clip.js';
+import { freshNames } from './goal-wow.js';
 import { icon } from './icons.js';
 import { overviewHtml, voteHtml, isOpen, ballot, left, nowLine } from './gotw-html.js';
 
@@ -19,7 +20,8 @@ export function createGotw({ db, season, crest, face = () => '', accent = () => 
 
   async function load() {
     const c = await db();
-    const { data: row } = await c.from('gotw_rounds').select('*').in('status', ['voting', 'closed']).order('week', { ascending: false }).limit(1).maybeSingle();
+    const { data: saved } = await c.from('gotw_rounds').select('*').in('status', ['voting', 'closed']).order('week', { ascending: false }).limit(1).maybeSingle();
+    const row = freshNames(saved, season);
     if (!row?.finalists?.length) return null;
     const myVote = mine ? (await c.from('gotw_votes').select('pick').eq('week', row.week).maybeSingle()).data?.pick || null : null;
     const ended = !isOpen(row, now());
