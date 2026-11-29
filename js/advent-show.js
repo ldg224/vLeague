@@ -63,10 +63,12 @@ export function playReveal(lib, o) {
     card.hidden = false; ov.classList.add('is-card'); o.sound?.('chime');
     requestAnimationFrame(() => ok.focus({ preventScroll: true }));
   };
-  if (calm) { requestAnimationFrame(() => ov.classList.add('is-in')); showCard(); return finished; }
+  // On the home-network preview only: a small note says why the cutscene was skipped, if it was (for testing on a phone).
+  const why = text => { if (['localhost', '127.0.0.1'].includes(location.hostname) || /^(192\.168\.\d+|10\.\d+\.\d+)\.\d+$/.test(location.hostname)) { const n = document.createElement('p'); n.className = 'adx-why'; n.textContent = text; ov.append(n); } };
+  if (calm) { why(document.documentElement.classList.contains('reduce-motion') ? 'Skipped: reduced motion is on in vLeague settings' : 'Skipped: reduced motion is on in your phone settings'); requestAnimationFrame(() => ov.classList.add('is-in')); showCard(); return finished; }
 
   // ---- the stage
-  try { renderer = new T.WebGLRenderer({ antialias: true, alpha: false }); } catch { showCard(); return finished; }
+  try { renderer = new T.WebGLRenderer({ antialias: true, alpha: false }); } catch (e) { why(`Skipped: 3D didn't start (${e?.message || e})`); showCard(); return finished; }
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lite ? 1.25 : 2));
   renderer.outputColorSpace = T.SRGBColorSpace; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
   ov.prepend(renderer.domElement); renderer.domElement.className = 'adx-canvas';
@@ -167,7 +169,8 @@ export function playReveal(lib, o) {
   // ---- the clock: real time t, and the container's own time, which stands still in the freeze
   const t0 = performance.now();
   let skipped = false, smashed = false, launched = false, popped = false, lastHop = -1, riser = false, prev = 0;
-  ov.addEventListener('pointerdown', e => { if (!shown && !e.target.closest('.adx-card')) { skipped = true; ov.classList.add('is-skip'); } });
+  const opened = performance.now();
+  ov.addEventListener('pointerdown', e => { if (!shown && !e.target.closest('.adx-card') && performance.now() - opened > 1000) { skipped = true; ov.classList.add('is-skip'); why('Skipped: tapped'); } });   // taps in the first second don't count (a double tap on the locker skipped it by accident)
   requestAnimationFrame(() => ov.classList.add('is-in'));
   const camPos = new T.Vector3(0, 0.38, 1.35), look = new T.Vector3(0, 0.14, 0);
   let shakeAmp = 0;

@@ -242,3 +242,4 @@
 .ad-rule-line b { display: block; color: var(--text-strong); font-weight: 600; }
 .ad-mine .lg-card-head a { color: var(--brand); font: 600 var(--fs-s) var(--font); text-decoration: none; }
 @media (hover: hover) { .ad-mine .lg-card-head a:hover { text-decoration: underline; } }
+.adx-why { position: absolute; left: 12px; bottom: 12px; margin: 0; padding: 4px 8px; border-radius: 6px; background: rgba(0,0,0,.6); color: #ffd27a; font: 600 12px/1.3 var(--font); z-index: 5; }
