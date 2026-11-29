@@ -3,6 +3,11 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.50.3 (2026-11-29)
+
+**Fixed:**
+- Goal of the week videos (the clip in the picker and Vote tab, the downloads and the Instagram videos) still showed a renamed player's old name on the pitch and in the goal flash. They now use the current name. No database change.
+
 ## 1.50.2 (2026-11-29)
 
 **Fixed:**
