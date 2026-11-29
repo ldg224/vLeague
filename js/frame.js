@@ -7,7 +7,7 @@
 //   stakes: the Stakes tab (MU-1) shows when true (the page reads the office's switch, stakes_settings.visible, then calls setStakes), filled in so it stands out (css/stakes.css);
 //   draft / draftLive: the Draft tab shows only while a draft is visible (draft), with a Live marker while picks are being made (draftLive);
 //   vote / voteDue: the Vote tab shows only while voting is open (vote), its dot flashing while this manager has not voted (voteDue);
-//   mountFrame returns { setDraft({ visible, live }), setVote({ visible, due }), setStakes(visible), setBadge(tabId, n) }: a small count on a tab (the News tab's unread posts); 0 or less removes it
+//   mountFrame returns { setDraft({ visible, live }), setVote({ visible, due }), setStakes(visible), setAdvent({ visible, due }), setBadge(tabId, n) }: a small count on a tab (the News tab's unread posts); 0 or less removes it
 //   mountSubFrame(el, { office, crest, here, title }) -> the same header card for the pages behind the header buttons (My club, Settings, Kits):
 //                                                 the Club, Office or Settings button is the current one (here: 'club' | 'office' | 'settings'; the Office, S-35, is office.html), and a row with a way back to
 //                                                 the league replaces the tabs
@@ -24,6 +24,7 @@ export const TABS = [
   { id: 'stats', label: 'Stats', icon: 'chart-column' },
   { id: 'seasons', label: 'Seasons', icon: 'trophy' },
   { id: 'news', label: 'News', icon: 'newspaper' },
+  { id: 'advent', label: 'Advent', icon: 'gift', when: o => o.advent },   // S-53: 1 to 25 December (the office sees it early)
   { id: 'stakes', label: 'Stakes', icon: 'coins', when: o => o.stakes },
   { id: 'vote', label: 'Vote', icon: 'vote', when: o => o.vote },
   { id: 'draft', label: 'Draft', icon: 'list-ordered', when: o => o.draft },
@@ -35,12 +36,14 @@ export const SEASONS = [{ id: 1, label: 'Season 1', live: true }];
 // A season still being played gets a small "In progress" marker; a finished one shows nothing extra.
 // The flashing dot on the Vote tab while this manager has not voted yet (the same pulse as the Club button's line-up dot).
 const NEED = '<i class="lg-need" role="img" aria-label="You haven’t voted yet" title="You haven’t voted yet"></i>';
+// The same dot on the Advent tab while today's door is still shut (S-53).
+const DOOR = '<i class="lg-need" role="img" aria-label="Today’s door is waiting" title="Today’s door is waiting"></i>';
 const status = s => s.live ? '<span class="lg-season-live">In progress</span>' : '';
 
-export function mountFrame(el, { office = false, draft = false, draftLive = false, stakes = false, vote = false, voteDue = false, crest = '', onTab } = {}) {
-  let on = { draft, vote, stakes }, tabs = TABS.filter(t => !t.when || t.when(on)), live = draftLive, due = voteDue;   // due: this manager has a ballot to fill in
-  const topLink = t => `<a href="#${t.id}" data-tab="${t.id}">${esc(t.label)}${t.id === 'draft' && live ? ' <i class="lg-live">Live</i>' : ''}${t.id === 'vote' && due ? NEED : ''}</a>`;
-  const bottomLink = t => `<a href="#${t.id}" data-tab="${t.id}"><span class="lg-bi">${icon(t.icon)}${t.id === 'draft' && live ? '<i class="lg-live-dot" title="Live"></i>' : ''}${t.id === 'vote' && due ? NEED : ''}</span><span class="lg-bl">${esc(t.label)}</span></a>`;
+export function mountFrame(el, { office = false, draft = false, draftLive = false, stakes = false, vote = false, voteDue = false, advent = false, crest = '', onTab } = {}) {
+  let on = { draft, vote, stakes, advent }, tabs = TABS.filter(t => !t.when || t.when(on)), live = draftLive, due = voteDue, door = false;   // due: this manager has a ballot to fill in; door: today's Advent door is shut
+  const topLink = t => `<a href="#${t.id}" data-tab="${t.id}">${esc(t.label)}${t.id === 'draft' && live ? ' <i class="lg-live">Live</i>' : ''}${t.id === 'vote' && due ? NEED : ''}${t.id === 'advent' && door ? DOOR : ''}</a>`;
+  const bottomLink = t => `<a href="#${t.id}" data-tab="${t.id}"><span class="lg-bi">${icon(t.icon)}${t.id === 'draft' && live ? '<i class="lg-live-dot" title="Live"></i>' : ''}${t.id === 'vote' && due ? NEED : ''}${t.id === 'advent' && door ? DOOR : ''}</span><span class="lg-bl">${esc(t.label)}</span></a>`;
   el.innerHTML = `<div class="lg-head">
       <div class="lg-id">
         <img class="lg-crest" src="assets/brand/crest.svg" alt="">
@@ -211,7 +214,13 @@ export function mountFrame(el, { office = false, draft = false, draftLive = fals
     on = { ...on, stakes: visible };
     rebuild();
   };
-  return { setBadge, setDraft, setVote, setStakes };
+  // The Advent tab (S-53): there from 1 to 25 December; `due` shows the dot while today's door is still shut.
+  const setAdvent = ({ visible, due: nowDue = false }) => {
+    if (on.advent === visible && door === nowDue) return;
+    on = { ...on, advent: visible }; door = nowDue;
+    rebuild();
+  };
+  return { setBadge, setDraft, setVote, setStakes, setAdvent };
 }
 
 // The pages behind the header buttons (WR-26): the same header card as the league page, with the page's name where the season pill sits and a back link to

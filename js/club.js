@@ -107,12 +107,13 @@ function suggestPieces(sheet, byId) {
 async function teamSheet(box, { club, squad, userId, season }) {
   const c = await db();
   const byId = new Map(squad.map(p => [String(p.id), p]));
-  const [rowRes, dlRes, kitRes, subRes, boostRes] = await Promise.all([
+  const [rowRes, dlRes, kitRes, subRes, boostRes, allowRes] = await Promise.all([
     ok(c.from('team_sheets').select('*').eq('club', club.code).maybeSingle()),
     ok(c.from('deadlines').select('*').order('locks_at')),
     ok(c.from('club_kits').select('*').eq('club', club.code)),
     ok(c.from('submitted_sheets').select('week, sheet, submitted_at').eq('club', club.code)),
     ok(c.rpc('my_boost_weeks')),
+    ok(c.rpc('my_boost_allowance')),   // 5, plus any +1 Boosted Captain from the Advent calendar (S-53, 0103)
   ]);
   const kitRows = (kitRes.error ? [] : kitRes.data || []).filter(k => FIELD_SLOTS.includes(k.slot) || k.slot === 'gk');   // the goalkeeper kit is only drawn, never picked
   const kitsMade = Object.fromEntries(kitRows.filter(k => k.slot !== 'gk').map(k => [k.slot, cleanDesign(k.design)]));   // the club's outfield kits (none until the kits table exists)
@@ -145,7 +146,7 @@ async function teamSheet(box, { club, squad, userId, season }) {
   const gaps = new Map();   // S-46: slot -> why "Use last week's line-up" left it empty
   let copyMsg = '';
   // Boosted captain (S-33): off unless a round's submitted sheet has it or the manager turns it on for that round, so it never carries over to the next one.
-  const BOOST_USES = 5, boostUsed = new Set((boostRes.error ? [] : boostRes.data || []).map(r => r.week)), boostPick = new Map();
+  const BOOST_USES = allowRes.error || !(allowRes.data >= 5) ? 5 : allowRes.data, boostUsed = new Set((boostRes.error ? [] : boostRes.data || []).map(r => r.week)), boostPick = new Map();
   const boostWeek = () => { const rounds = upcoming(); return picking && rounds.some(r => r.week === pickWeek) ? pickWeek : rounds[0]?.week ?? null; };
   const boostOn = week => week != null && Boolean(sheet.captain) && !boostRes.error && !season?.rounds?.[week]?.preseason && (boostPick.has(week) ? boostPick.get(week) : Boolean(submitted.get(week)?.sheet?.boost));
 

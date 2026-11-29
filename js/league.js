@@ -33,6 +33,7 @@ import { loadReactions, setReaction } from './news-reactions.js';
 import { loadHistory, trophyUrl } from './history-data.js';
 import { mountDraft } from './draft.js';
 import { mountStakes } from './stakes.js';
+import { mountAdvent, adventShows } from './advent.js';
 import { accentFor, isHex } from './club-colour.js';
 import { openDraft, phase as draftPhase } from './draft-data.js';
 import { db } from './auth.js';
@@ -276,7 +277,7 @@ if (ctx) {
     return did;
   };
   const showOverview = () => { paint(main, SKELETON); patchOverview(false); };
-  const rerender = (timed = false) => (!current || ['draft', 'stakes'].includes(current[0]) ? false : current[0] === 'overview' ? patchOverview(timed) : draw(VIEWS[current[0]](current[2], current[1]), timed));
+  const rerender = (timed = false) => (!current || ['draft', 'stakes', 'advent'].includes(current[0]) ? false : current[0] === 'overview' ? patchOverview(timed) : draw(VIEWS[current[0]](current[2], current[1]), timed));
   // The Seasons tab (WR-24): this season's card from the league page, the others from History (read once, a moment after the page).
   let honours = null, clubRows = null;   // (not `history`: that is the browser's)
   // The player popup (js/player-overlay.js, loaded only when a name is first clicked) reads the season from here instead of loading it again.
@@ -337,6 +338,14 @@ if (ctx) {
     paint(main, '<div class="lg-stakes"></div>');
     stakesApi = mountStakes(main.querySelector('.lg-stakes'), { crest: (c, px) => sctx.crest(c, px), name: c => { const t = sctx.club(c); return t.short_name || t.name || c; }, club: c => { const t = sctx.club(c); return { colour: t.colour, colour2: t.colour2 }; }, round: w => { const r = season.rounds?.[w]; return !r ? '' : r.code && !/^(SF|GF)$/.test(r.code) ? `Round ${r.code}` : r.label; },
       cup: id => cupInfo(season.fixtures.find(f => f.id === id), season) });   // a Summer Cup match's stakes wear the cup badge (S-51)
+  };
+  // The Advent tab (S-53): mounted like Stakes. ?preview&advent=7 (localhost) shows made-up doors as on 7 December.
+  let adventApi = null;
+  const adventPreview = preview && params.has('advent') ? Number(params.get('advent') || 1) : null;
+  const adventDue = due => frameApi?.setAdvent({ visible: true, due });
+  const showAdvent = () => {
+    paint(main, '<div class="lg-advent"></div>');
+    adventApi = mountAdvent(main.querySelector('.lg-advent'), { preview: adventPreview, onDue: adventDue });
   };
   let draftApi = null;
   const showDraft = sub => {
@@ -460,6 +469,7 @@ if (ctx) {
     news: newsHtmlNow,
     draft: () => '',   // mounted by showDraft
     stakes: () => '',  // mounted by showStakes
+    advent: () => '',  // mounted by showAdvent
   };
 
   wireStatPage(main, { go });
@@ -470,6 +480,7 @@ if (ctx) {
   const draftNow = await openDraft().catch(() => null);
   frameApi = mountFrame(document.getElementById('frame'), {
     office, stakes: false,   // switched on below once the office's setting is read
+    advent: adventPreview != null || (!preview && ctx.club?.code || office) && adventShows(new Date(), office),
     draft: Boolean(draftNow), draftLive: Boolean(draftNow) && draftPhase(draftNow) === 'live',
     crest: preview ? params.get('crest') || '' : ctx.club?.crest_path ? crestUrl(ctx.club.crest_path) : '',
     // Each view gets the season picked in the header (WR-05); they all show the current one until a past season exists.
@@ -478,12 +489,15 @@ if (ctx) {
       current = [id, picked, sub];
       if (left === 'draft' && id !== 'draft') { draftApi?.unmount(); draftApi = null; }
       if (left === 'stakes' && id !== 'stakes') { stakesApi?.unmount(); stakesApi = null; }
-      if (id === 'overview') showOverview(); else if (id === 'draft') showDraft(sub); else if (id === 'stakes') showStakes(); else draw(VIEWS[id](sub, picked));
+      if (left === 'advent' && id !== 'advent') { adventApi?.unmount(); adventApi = null; }
+      if (id === 'overview') showOverview(); else if (id === 'draft') showDraft(sub); else if (id === 'stakes') showStakes(); else if (id === 'advent') showAdvent(); else draw(VIEWS[id](sub, picked));
       // "Back" on a full list returns to the tab it was opened from (Overview or Stats), else to the Stats tab.
       main.querySelector('.sp-back')?.addEventListener('click', e => { if (moved) { e.preventDefault(); history.back(); } });
     },
   });
   // The Stakes tab: shown when the office has made it visible (Editor > Stakes); the office itself always sees it.
   if (!preview && ctx.me?.user) db().then(c => c.from('stakes_settings').select('visible').eq('id', 1).maybeSingle()).then(r => { if (office || r.data?.visible) frameApi.setStakes(true); }).catch(() => {});
+  // The Advent tab's dot (S-53): today's door still shut.
+  if (!preview && ctx.club?.code && adventShows(new Date(), office)) db().then(c => c.rpc('advent_state')).then(r => { const t = r.data?.[0]?.today; if (t >= 1 && t <= 24 && current?.[0] !== 'advent') frameApi.setAdvent({ visible: true, due: !r.data.find(d => d.day === t)?.opened_at }); }).catch(() => {});
   if (!preview) watchLineupDue(ctx.club?.code);
 }

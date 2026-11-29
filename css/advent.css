@@ -1,0 +1,173 @@
+/* The Advent tab (S-53): see js/advent.js. The calendar is a night-sky board in vLeague blue (the same in both themes, like the club panel in the
+   header), with 24 doors that swing open on their left hinge. Gold marks today's door and door 24. Everything else is the league page's cards and tokens. */
+.ad {
+  --ad-night: #071735; --ad-sky: #0b2350; --ad-glow: #16418a;
+  --ad-leaf: #1a4a96; --ad-leaf-2: #11367a; --ad-edge: rgb(255 255 255 / .16);
+  --ad-gold: #ffd27a; --ad-gold-2: #e5a93a; --ad-gold-3: #a8741a; --ad-ink: #2b1a00;
+}
+
+/* ---------- The head pill: the countdown, or today's door waiting ---------- */
+.ad-pill {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line);
+  color: var(--muted); font: 600 var(--fs-s) var(--font); font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.ad-pill.is-ready { border-color: color-mix(in oklab, var(--ad-gold-2) 60%, transparent); color: var(--text-strong); }
+.ad-pill.is-ready::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ad-gold-2); animation: ad-beat 1.6s ease-in-out infinite; }
+@keyframes ad-beat { 50% { transform: scale(1.5); opacity: .55; } }
+
+/* ---------- The board ---------- */
+.ad-board {
+  position: relative; isolation: isolate; overflow: hidden; padding: 20px 20px 24px; border-radius: var(--r-lg); color: #fff;
+  background: radial-gradient(120% 80% at 50% -10%, var(--ad-glow) 0%, var(--ad-sky) 52%, var(--ad-night) 100%);
+}
+/* Falling snow: one tile of flakes on a layer twice the board's height that slides down (moved by the compositor, nothing repainted). Off in
+   lite mode and with reduced motion, where the flakes stay still. */
+.ad-snow {
+  position: absolute; inset: -100% 0 0; z-index: -1; pointer-events: none; opacity: .75;
+  background-image:
+    radial-gradient(1.6px 1.6px at 12% 8%, #fff 98%, transparent), radial-gradient(1.2px 1.2px at 34% 22%, rgb(255 255 255 / .8) 98%, transparent),
+    radial-gradient(2px 2px at 58% 12%, rgb(255 255 255 / .9) 98%, transparent), radial-gradient(1.3px 1.3px at 81% 30%, rgb(255 255 255 / .7) 98%, transparent),
+    radial-gradient(1.8px 1.8px at 22% 44%, rgb(255 255 255 / .85) 98%, transparent), radial-gradient(1.1px 1.1px at 67% 52%, rgb(255 255 255 / .6) 98%, transparent),
+    radial-gradient(1.5px 1.5px at 91% 66%, rgb(255 255 255 / .8) 98%, transparent), radial-gradient(1.2px 1.2px at 45% 74%, rgb(255 255 255 / .7) 98%, transparent),
+    radial-gradient(1.9px 1.9px at 6% 86%, rgb(255 255 255 / .9) 98%, transparent), radial-gradient(1.3px 1.3px at 73% 92%, rgb(255 255 255 / .65) 98%, transparent);
+  background-size: 260px 260px;
+  animation: ad-snow 40s linear infinite;
+}
+@keyframes ad-snow { to { transform: translateY(50%); } }
+.lite .ad-snow, .reduce-motion .ad-snow { animation: none; }
+@media (prefers-reduced-motion: reduce) { .ad-snow { animation: none; } }
+
+.ad-board-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.ad-title { margin: 0; font: 900 var(--fs-xl)/1 var(--font-display); font-stretch: 125%; text-transform: uppercase; letter-spacing: .01em; color: rgb(255 255 255 / .92); }
+.ad-title b { color: var(--ad-gold); font-weight: 900; }
+.ad-sub { margin: 0; color: rgb(255 255 255 / .7); font: 600 var(--fs-s) var(--font); font-variant-numeric: tabular-nums; }
+
+.ad-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 640px) { .ad-grid { gap: 14px; } }
+
+/* ---------- A door ---------- */
+.ad-door {
+  position: relative; perspective-origin: 0 50%; aspect-ratio: 1 / 1.08; padding: 0; border: 0; border-radius: 10px; background: none; color: inherit; font: inherit; cursor: default;
+  perspective: 700px;
+}
+.ad-door.is-big { grid-column: span 2; aspect-ratio: auto; }
+.ad-door[data-ad] { cursor: pointer; }
+.ad-door:focus-visible { outline: 2px solid var(--ad-gold); outline-offset: 3px; }
+
+/* The recess behind the door, with what was in it. */
+.ad-in {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; border-radius: inherit; padding: 6px 6px 6px 12px;
+  background: radial-gradient(90% 90% at 50% 35%, #0e2a5e, #050f26); box-shadow: inset 0 2px 8px rgb(0 0 0 / .55), inset 0 0 0 1px rgb(255 255 255 / .06);
+  color: var(--ad-gold);
+}
+.ad-pic { width: clamp(24px, 48%, 44px); height: auto; }
+.ad-pic .f, .ad-item-pic .f, .ad-reveal-pic .f { fill: currentColor; fill-opacity: .16; }
+.ad-in-name {
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: rgb(255 255 255 / .82); font: 600 var(--fs-xs)/1.2 var(--font);
+}
+@media (max-width: 520px) { .ad-in-name { display: none; } }
+
+/* The door itself, hinged on the left. */
+.ad-leaf {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 4px; border-radius: inherit;
+  background: linear-gradient(160deg, var(--ad-leaf) 0%, var(--ad-leaf-2) 100%); box-shadow: inset 0 0 0 1px var(--ad-edge);
+  transform-origin: 0 50%; transition: transform .25s ease;
+}
+/* A thin inner frame, like a printed door. */
+.ad-leaf::before { content: ""; position: absolute; inset: 5px; border-radius: 6px; border: 1px dashed rgb(255 255 255 / .14); pointer-events: none; }
+.ad-num { font: 900 clamp(18px, 4.4vw, 30px)/1 var(--font-display); font-stretch: 125%; color: rgb(255 255 255 / .92); font-variant-numeric: tabular-nums; }
+.ad-tag { font: 600 var(--fs-xs)/1 var(--font); letter-spacing: .04em; text-transform: uppercase; }
+@media (max-width: 400px) { .ad-tag { font-size: 10px; } }
+
+/* Not yet: quiet. */
+.ad-door.is-locked .ad-num { color: rgb(255 255 255 / .55); }
+/* Missed: sealed for good, faded. */
+.ad-door.is-missed .ad-leaf { background: linear-gradient(160deg, #18325e, #102548); }
+.ad-door.is-missed .ad-num { color: rgb(255 255 255 / .3); }
+.ad-door.is-missed .ad-tag { color: rgb(255 255 255 / .45); }
+/* Today: gold edge and a slow glow, a hint of the door starting to open on hover. */
+.ad-door.is-ready .ad-leaf { box-shadow: inset 0 0 0 2px var(--ad-gold), 0 0 0 0 rgb(255 210 122 / .5); animation: ad-call 2.4s ease-in-out infinite; }
+.ad-door.is-ready .ad-num { color: var(--ad-gold); }
+.ad-door.is-ready .ad-tag { color: var(--ad-gold); }
+@keyframes ad-call { 50% { box-shadow: inset 0 0 0 2px var(--ad-gold), 0 0 22px 2px rgb(255 210 122 / .45); } }
+@media (hover: hover) { .ad-door.is-ready:hover .ad-leaf { transform: rotateY(-18deg); } }
+.ad-door.is-busy .ad-leaf { transform: rotateY(-24deg); animation: none; }
+
+/* Open: the door stands swung back. */
+.ad-door.is-open .ad-leaf { transform: rotateY(-84deg); box-shadow: inset 0 0 0 1px var(--ad-edge); background: linear-gradient(90deg, var(--ad-leaf-2), var(--ad-leaf)); }
+.ad-door.is-open .ad-leaf > * { visibility: hidden; }
+.ad-door.is-shown .ad-in { box-shadow: inset 0 2px 8px rgb(0 0 0 / .55), inset 0 0 0 2px rgb(255 210 122 / .55); }
+@media (hover: hover) { .ad-door.is-open:hover .ad-in { box-shadow: inset 0 2px 8px rgb(0 0 0 / .55), inset 0 0 0 1px rgb(255 210 122 / .4); } }
+/* Just opened: the swing, then what's inside comes forward. */
+.ad-door.is-just { z-index: 2; }
+.ad-door.is-just .ad-leaf { animation: ad-swing 1.1s cubic-bezier(.2, .9, .25, 1.05) both; }
+.ad-door.is-just .ad-in > * { animation: ad-rise .7s cubic-bezier(.34, 1.56, .64, 1) .45s both; }
+.ad-door.is-just .ad-in::after {
+  content: ""; position: absolute; inset: -6px; border-radius: 14px; border: 2px solid var(--ad-gold); opacity: 0; pointer-events: none;
+  animation: ad-ring 1s ease-out .5s;
+}
+@keyframes ad-swing { from { transform: rotateY(0); } 55% { transform: rotateY(-100deg); } to { transform: rotateY(-84deg); } }
+@keyframes ad-rise { from { transform: scale(.4) translateY(6px); opacity: 0; } }
+@keyframes ad-ring { from { opacity: .9; transform: scale(.92); } to { opacity: 0; transform: scale(1.12); } }
+
+/* Door 24: the big gold one, tied with a vLeague-blue ribbon. */
+.ad-door.is-big .ad-leaf { background: linear-gradient(150deg, #ffe3a3 0%, var(--ad-gold-2) 55%, var(--ad-gold-3) 100%); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .4); }
+.ad-door.is-big .ad-leaf::before { border-color: rgb(43 26 0 / .2); }
+.ad-door.is-big .ad-num { position: relative; z-index: 1; color: var(--ad-ink); font-size: clamp(26px, 7vw, 44px); padding: 0 10px; text-shadow: 0 1px 0 rgb(255 255 255 / .35); }
+.ad-bow { position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(90deg, transparent calc(50% - 7px), var(--blue-800) calc(50% - 7px), var(--blue-800) calc(50% + 7px), transparent calc(50% + 7px)),
+              linear-gradient(0deg, transparent calc(50% - 7px), var(--blue-800) calc(50% - 7px), var(--blue-800) calc(50% + 7px), transparent calc(50% + 7px)); opacity: .9; }
+.ad-door.is-big .ad-num { background: radial-gradient(closest-side, var(--ad-gold) 70%, transparent); border-radius: 999px; }
+.ad-door.is-big .ad-tag { position: relative; z-index: 1; color: var(--ad-ink); }
+.ad-door.is-big.is-locked .ad-num { color: var(--ad-ink); }
+.ad-door.is-big.is-ready .ad-leaf { animation-name: ad-call-gold; }
+@keyframes ad-call-gold { 50% { box-shadow: inset 0 0 0 2px #fff4d6, 0 0 30px 4px rgb(255 210 122 / .6); } }
+.ad-door.is-big .ad-in { background: radial-gradient(90% 120% at 50% 30%, #3a2a06, #120b00); }
+.ad-door.is-big .ad-pic { width: clamp(30px, 34%, 56px); }
+
+/* ---------- Under the board: what was behind the door ---------- */
+.ad-reveal { display: flex; align-items: center; gap: 16px; margin-top: 16px; padding: 4px 0 0; }
+.ad-reveal-pic { flex: none; width: 56px; height: 56px; color: var(--blue-700); }
+:root:not([data-theme="light"]) .ad-reveal-pic { color: var(--ad-gold); }
+.ad-reveal.is-gold .ad-reveal-pic { color: var(--ad-gold-2); }
+.ad-reveal-t { min-width: 0; }
+.ad-reveal-k { margin: 0 0 4px; color: var(--muted); font: 600 var(--fs-xs) var(--font); letter-spacing: .06em; text-transform: uppercase; }
+.ad-reveal h3 { margin: 0 0 4px; font: 900 var(--fs-l)/1.2 var(--font-display); font-stretch: 125%; text-transform: uppercase; color: var(--text-strong); }
+.ad-reveal p:last-child { margin: 0; color: var(--text-soft); font: 400 var(--fs-m)/1.45 var(--font); }
+.ad-reveal.is-idle h3 { font: 700 var(--fs-m)/1.3 var(--font); text-transform: none; font-stretch: 100%; }
+.ad-reveal.is-idle p:last-child { color: var(--muted); font-size: var(--fs-s); }
+.ad-reveal.is-just .ad-reveal-pic { animation: ad-rise .7s cubic-bezier(.34, 1.56, .64, 1) .55s both; }
+.ad-reveal.is-just .ad-reveal-t { animation: ad-fade .5s ease-out .7s both; }
+@keyframes ad-fade { from { opacity: 0; transform: translateY(4px); } }
+.ad-msg { margin: 12px 0 0; color: var(--muted); font: 600 var(--fs-s) var(--font); }
+.ad-msg.is-bad { color: var(--err-text); }
+
+/* ---------- My items ---------- */
+.ad-items { margin: 0; padding: 0; list-style: none; }
+.ad-item { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 0; border-top: 1px solid var(--line); }
+.ad-item:first-child { border-top: 0; }
+.ad-item-pic { flex: none; width: 32px; height: 32px; color: var(--brand); }
+.ad-item-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ad-item-t b { color: var(--text-strong); font: 600 var(--fs-m) var(--font); }
+.ad-item-t span { color: var(--muted); font: 400 var(--fs-s)/1.35 var(--font); }
+.ad-x { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
+.ad-st { flex: none; align-self: center; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font: 600 var(--fs-xs) var(--font); white-space: nowrap; }
+.ad-st.is-on { border-color: color-mix(in oklab, var(--brand) 55%, transparent); color: var(--brand); }
+.ad-note { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font: 400 var(--fs-s)/1.45 var(--font); }
+
+/* ---------- How it works ---------- */
+.ad-rule-list { margin: 0; padding: 0; list-style: none; }
+.ad-rule-list li { padding: 10px 0; border-top: 1px solid var(--line); color: var(--text-soft); font: 400 var(--fs-s)/1.45 var(--font); }
+.ad-rule-list li:first-child { border-top: 0; padding-top: 0; }
+.ad-rule-list b { color: var(--text-strong); font-weight: 600; }
+
+@media (max-width: 767px) {
+  .ad-board { padding: 16px 12px 16px; }
+  .ad-grid { gap: 8px; }
+  .ad-door { border-radius: 8px; }
+  .ad-title { font-size: var(--fs-l); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ad-door .ad-leaf, .ad-door.is-just .ad-leaf, .ad-door.is-just .ad-in > *, .ad-door.is-just .ad-in::after, .ad-reveal.is-just *, .ad-pill.is-ready::before { animation: none !important; transition: none; }
+}
+.reduce-motion .ad-door .ad-leaf, .reduce-motion .ad-door.is-just .ad-in > *, .reduce-motion .ad-reveal.is-just * { animation: none !important; transition: none; }
