@@ -503,5 +503,41 @@ class Ratings48(unittest.TestCase):
         self.assertGreaterEqual(rating.shape(hat), 9.0)
 
 
+class BoxDefence(unittest.TestCase):
+    """S-40: a defender close to the attacker meeting a cross in the box challenges for it."""
+
+    def _setup(self, gap):
+        lg = synthetic_league()
+        m = Match(teams.build_team(lg, 'AAA'), teams.build_team(lg, 'BBB'), seed=3)
+        m.period = 1
+        m.home.direction, m.away.direction = 1, -1
+        crosser = next(q for q in m.home.players if q.line == 'MID')
+        att = next(q for q in m.home.players if q.line == 'FWD')
+        dfn = next(q for q in m.away.players if q.line == 'DEF')
+        crosser.x, crosser.y = 95.0, 4.0
+        att.x, att.y = 94.0, 34.0
+        dfn.x, dfn.y = 94.0 - gap, 34.5
+        for q in m.away.players:
+            if q is not dfn:
+                q.x, q.y = 60.0, 10.0
+        return m, att, dfn, {'kind': 'cross', 'kicker': crosser}
+
+    def test_a_defender_beside_him_wins_some_and_one_far_away_none(self):
+        from hcl_sim.config import TUNING
+        old = TUNING['cross_contest_r']
+        try:
+            TUNING['cross_contest_r'] = 2.2
+            m, att, dfn, f = self._setup(0.8)
+            won = sum(m._cross_challenger(att, f, 2.0) is dfn for _ in range(400))
+            self.assertTrue(80 < won < 360, won)
+            m, att, dfn, f = self._setup(4.0)
+            self.assertFalse(any(m._cross_challenger(att, f, 2.0) for _ in range(50)))
+            TUNING['cross_contest_r'] = 0.0
+            m, att, dfn, f = self._setup(0.8)
+            self.assertIsNone(m._cross_challenger(att, f, 2.0))
+        finally:
+            TUNING['cross_contest_r'] = old
+
+
 if __name__ == '__main__':
     unittest.main()

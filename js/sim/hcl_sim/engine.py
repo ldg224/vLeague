@@ -890,7 +890,40 @@ class Match:
         cands.sort(key=lambda c: (c[0], self.rng.random()))
         dh, q, z, hands, tp = cands[0]
         self._set_ball_at(px, py, pz, tp, z)
+        d = self._cross_challenger(q, f, z) if not hands else None
+        if d is not None:
+            q, dh = d, 0.0
         self._contact(q, z, hands, dh)
+
+    def _cross_challenger(self, q, f, z):
+        """S-40: an attacker meeting a cross or corner in the box has defenders around him who attack the ball too (jumping, stretching,
+        stepping across). Each one close enough gets a go at winning it first; the winner's touch is played as his (header away, a
+        clearance, or he takes it). None if the attacker gets there."""
+        r = TUNING['cross_contest_r']
+        kicker = f.get('kicker')
+        if r <= 0 or f.get('kind') not in ('cross', 'corner') or kicker is None or kicker.side != q.side or q.is_gk:
+            return None
+        T = self.team_of(q)
+        ax, ay = T.to_att(q.x, q.y)
+        if not (ax > PITCH_LENGTH - BOX_DEPTH - 2 and BOX_Y1 - 2 < ay < BOX_Y2 + 2):
+            return None
+        air = z >= 1.2
+        def power(p):
+            return (0.5 * p.a('heading') + 0.3 * p.a('strength') + 0.2 * p.a('agility')) if air \
+                else (0.6 * p.a('marking') + 0.4 * p.a('tackling'))
+        mine = power(q)
+        near = sorted((o for o in self.other(T).active() if not o.is_gk and self.t >= o.touch_ready_at - 0.3
+                       and dist(o.x, o.y, q.x, q.y) < r), key=lambda o: dist(o.x, o.y, q.x, q.y))
+        for o in near[:3]:
+            close = 1.0 - 0.5 * dist(o.x, o.y, q.x, q.y) / r   # right on him: full chance; at the edge of reach: half
+            p = clamp((TUNING['cross_def_base'] + TUNING['cross_def_skill'] * (power(o) - mine)) * close, 0.05, 0.9)
+            if self.rng.random() < p:
+                if air:
+                    self.ev('aerial_duel', o, won=True, opponent=q.id)
+                return o
+        if near and air:
+            self.ev('aerial_duel', q, won=True, opponent=near[0].id)
+        return None
 
     def _set_ball_at(self, px, py, pz, tp, z):
         b = self.ball
@@ -1741,6 +1774,22 @@ class Match:
                 ax, ay = p.support_ax
                 urgency = 2 if dist(pax, pay, ax, ay) > 8 else 1
         elif not in_poss and not p.is_gk:
+            # S-40 box defence: the other side has it wide in a crossing spot near our goal (or the cross is in the air). The back line drops
+            # into the box and narrows to the posts, and the central midfielders come back to the edge of it, so a cross meets bodies.
+            k = TUNING['box_drop']
+            fl = self.ball.flight or {}
+            crosser = holder if holder is not None else (fl.get('kicker') if fl.get('kind') == 'cross' else None)
+            if k > 0 and crosser is not None and crosser.side != p.side:
+                hx, hy = team.to_att(crosser.x, crosser.y)
+                if hx < 32 and (hy < 20 or hy > 48):
+                    if p.line == 'DEF':
+                        ax += (min(ax, TUNING['box_drop_x']) - ax) * k
+                        ay += (34 + (ay - 34) * 0.55 - ay) * k
+                        urgency = 2
+                    elif p.line == 'MID' and p.slot not in tactics.WIDE_SLOTS:
+                        ax += (min(ax, TUNING['box_mid_x']) - ax) * k
+                        ay += (34 + (ay - 34) * 0.5 - ay) * k
+                        urgency = 2
             # Mark the nearest dangerous opponent near our zone, staying goal-side.
             opp = self.other(team)
             best = None

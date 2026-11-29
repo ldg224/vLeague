@@ -178,4 +178,12 @@ TUNING = {
     'clear_min_pressure': 0.6,   # S-40 (was 0.35): below this pressure a defender does not choose to clear
     'behind_block': 0.7,        # 0.4.0: chance a blocked cross or shot near the defender's own goal goes behind (Match._maybe_behind)
     'behind_miscue': 0.55,       # and a defender's mis-hit of a cross, corner or shot there
+    # S-40 box defence (30 Nov 2026, after VVS 2-8 DTP: 5 of the 8 were crosses trapped in a box with 1-3 defenders in it). Live 0.4.1 scored
+    # with 6.5% of open-play crosses (real about 1-1.5%), because a defender only got to a cross that passed within half a metre of him.
+    'cross_contest_r': 2.6,      # metres: a defender this close to the attacker meeting a cross or corner in the box challenges for it (0 = off; 2.6 since 30 Nov 2026)
+    'cross_def_base': 0.5,       # chance an even defender wins that challenge (each one near enough gets his own go)
+    'cross_def_skill': 0.6,      # plus this x (defender's heading/marking/strength - the attacker's)
+    'box_drop': 0.8,             # 0..1: with the ball wide in a crossing spot near our goal, how far the back line drops into the box (0 = off; 0.8 since 30 Nov 2026)
+    'box_drop_x': 7.0,           # the line it drops to: metres from our goal line
+    'box_mid_x': 15.0,           # and the far-side central midfielders come back to the edge of the box (same share)
 }
