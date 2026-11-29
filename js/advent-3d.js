@@ -87,7 +87,7 @@ export async function mountLockerRoom(host, o) {
   try { renderer = new T.WebGLRenderer({ antialias: !lite, powerPreference: 'high-performance' }); } catch { return null; }
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lite ? 1.5 : 2));
   renderer.outputColorSpace = T.SRGBColorSpace;
-  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;
+  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
   renderer.shadowMap.enabled = !lite; renderer.shadowMap.type = T.VSMShadowMap;   // blurred, soft-edged shadows (PCF's were knife-sharp)
   const canvas = renderer.domElement; canvas.className = 'ad-3d';
   canvas.setAttribute('aria-hidden', 'true');
@@ -108,7 +108,7 @@ export async function mountLockerRoom(host, o) {
   const floorTex = concreteTexture(T); floorTex.repeat.set(5, 3);
   const floor = new T.Mesh(new T.PlaneGeometry(14, 8), new T.MeshPhysicalMaterial({ map: floorTex, roughness: 0.32, clearcoat: 0.4, clearcoatRoughness: 0.2 }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 3.6); floor.receiveShadow = true; scene.add(floor);
-  const paint = new T.MeshStandardMaterial({ color: '#1d4fa3', roughness: 0.6, roughnessMap: wear });
+  const paint = new T.MeshStandardMaterial({ color: '#1d4fa3', roughness: 0.82, roughnessMap: wear });
   const dark = new T.MeshStandardMaterial({ color: '#16181d', roughness: 0.6 });
   const plinth = new T.Mesh(new T.BoxGeometry(COLS * CELL_W - 0.04, BASE - 0.03, 0.4), dark);   // set back under the lip, so the LED hides beneath it
   plinth.position.set(0, (BASE - 0.03) / 2 + 0.03, -0.04); plinth.receiveShadow = true; scene.add(plinth);
@@ -127,12 +127,12 @@ export async function mountLockerRoom(host, o) {
 
   // ---- lights: one downlight on today's locker, which it and its plate catch most while the rest of the bank falls away into the dark
   // (the user: "the lighting has no logic", when every locker looked lit on its own); a faint cool rim from the right; a whisper of fill.
-  scene.add(new T.HemisphereLight('#9fb4dc', '#1a1a1e', 0.42));   // stands in for the light that bounces round a real room (the user: "a bit dark")
+  scene.add(new T.HemisphereLight('#9fb4dc', '#1a1a1e', 0.55));   // stands in for the light that bounces round a real room (the user: "a bit dark")
   const key = new T.SpotLight('#ffe9cf', 26, 7, Math.PI / 4.6, 0.95, 2);
   key.castShadow = !lite; key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0006; key.shadow.radius = 10; key.shadow.blurSamples = 16;
   scene.add(key, key.target);
   const aimKey = day => { const p = cellPos(day || 12); key.position.set(p.x - 0.1, 2.6, 1.3); key.target.position.set(p.x, p.y - 0.05, 0.25); };
-  const rim = new T.DirectionalLight('#c6dbff', 0.5); rim.position.set(4, 1.6, 0.4); scene.add(rim);
+  const rim = new T.DirectionalLight('#c6dbff', 0.2); rim.position.set(4, 1.6, 0.4); scene.add(rim);
   const fill = new T.DirectionalLight('#ffe8d4', 0.45); fill.position.set(0.8, 2.2, 4);   // enough to show the bench's grain scene.add(fill);
   const goldSpot = new T.SpotLight('#ffcf70', 2.5, 4, Math.PI / 12, 0.7, 2);
   const p24 = cellPos(24); goldSpot.position.set(p24.x + 0.2, 2.5, 1.3); goldSpot.target.position.set(p24.x, p24.y, 0.25);
@@ -187,7 +187,7 @@ export async function mountLockerRoom(host, o) {
     const door = M('door').clone(true); door.position.add(new T.Vector3(p.x, p.y, 0));
     const tint = new T.Color(gold ? '#d9a93a' : '#1d4fa3').offsetHSL(0, (Math.random() - 0.5) * 0.04, (Math.random() - 0.5) * 0.04);   // no two doors quite the same tone
     const doorPaint = gold ? new T.MeshStandardMaterial({ color: tint, metalness: 0.9, roughness: 0.32, roughnessMap: wear, envMap: envTex, envMapIntensity: 0.6 })
-      : new T.MeshStandardMaterial({ color: tint, roughness: 0.62, roughnessMap: wear, bumpMap: wear, bumpScale: 0.6, envMap: envTex, envMapIntensity: 0.12 });
+      : new T.MeshStandardMaterial({ color: tint, roughness: 0.82, roughnessMap: wear, bumpMap: wear, bumpScale: 0.3 });   // matte powder coat (the user: "too shiny")
     door.traverse(x => {
       if (!x.isMesh) return;
       const n = x.name || x.parent?.name || '';
