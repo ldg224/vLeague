@@ -26,10 +26,24 @@ function plateTexture(T, n, gold) {
   for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${Math.random() < .5 ? '255,240,200' : '90,60,20'},${Math.random() * .06})`; g.fillRect(Math.random() * 256, Math.random() * 138, 1 + Math.random() * 30, 1); }   // brushed
   g.strokeStyle = 'rgba(60,40,10,.45)'; g.lineWidth = 4; g.strokeRect(4, 4, 248, 130);
   g.font = '900 100px "Arial Black", Archivo, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  g.fillStyle = 'rgba(255,236,190,.5)'; g.fillText(String(n), 129, 75);   // the lit lower edge of the engraving
-  g.fillStyle = '#120c04'; g.fillText(String(n), 128, 72);
+  // a dark enamel inset inside the brass rim, with a white number (the user, 29 Nov 2026: white numbers, easy to read)
+  g.fillStyle = '#16120c'; g.beginPath(); g.roundRect(14, 14, 228, 110, 8); g.fill();
+  g.fillStyle = 'rgba(0,0,0,.5)'; g.fillText(String(n), 130, 76);
+  g.fillStyle = '#ffffff'; g.fillText(String(n), 128, 72);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; t.flipY = false;
+  // the glow map: only the number, so it stays readable on a locker in shadow without the brass glowing
+  const e = document.createElement('canvas'); e.width = 256; e.height = 138; const h = e.getContext('2d');
+  h.fillStyle = '#000'; h.fillRect(0, 0, 256, 138); h.font = g.font; h.textAlign = 'center'; h.textBaseline = 'middle'; h.fillStyle = '#fff'; h.fillText(String(n), 128, 72);
+  t.userData.glow = new T.CanvasTexture(e); t.userData.glow.flipY = false;
   return t;
+}
+// Today's door: a neon green outline round the doorway (the user, 29 Nov 2026). A crisp line with a soft glow, drawn once.
+function neonTexture(T) {
+  const W = 256, H = 320, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.strokeStyle = '#39ff6a'; g.lineJoin = 'round';
+  for (const [w, a, b] of [[22, .10, 26], [12, .25, 14], [5, .9, 6], [2, 1, 0]]) { g.globalAlpha = a; g.lineWidth = w; g.shadowColor = '#39ff6a'; g.shadowBlur = b; g.beginPath(); g.roundRect(24, 24, W - 48, H - 48, 10); g.stroke(); }
+  g.globalAlpha = 1; g.shadowBlur = 0; g.strokeStyle = '#b8ffcb'; g.lineWidth = 1.5; g.beginPath(); g.roundRect(24, 24, W - 48, H - 48, 10); g.stroke();   // the hot core of the tube
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
 }
 
 // Worn powder coat (roughness and bump): fine orange peel, an uneven sheen, faint vertical scuffs. Grey, used as a map, not a colour.
@@ -181,6 +195,8 @@ export async function mountLockerRoom(host, o) {
     const shackle = new T.Mesh(new T.TorusGeometry(0.017, 0.004, 8, 20, Math.PI), steel); shackle.position.y = 0.022;
     g.add(body, shackle); return g;
   };
+  const doorBox = new T.Box3().setFromObject(M('door')), doorSize = doorBox.getSize(new T.Vector3()), doorMid = doorBox.getCenter(new T.Vector3());
+  const neonTex = neonTexture(T);
   for (let day = 1; day <= 24; day++) {
     const p = cellPos(day), gold = day === 24;
     const cell = M('cell').clone(); cell.position.add(new T.Vector3(p.x, p.y, 0));
@@ -191,7 +207,7 @@ export async function mountLockerRoom(host, o) {
     door.traverse(x => {
       if (!x.isMesh) return;
       const n = x.name || x.parent?.name || '';
-      if (/plate/.test(n)) { const map = plateTexture(T, day, gold); x.material = new T.MeshStandardMaterial({ map, metalness: 0.45, roughness: 0.5, emissive: new T.Color('#ffffff'), emissiveMap: map, emissiveIntensity: 0.03 }); }   // a whisper of glow so a number in shadow keeps its contrast   // lit by the room like everything else: bright under the downlight, dim in shadow (the user, twice: plates that all glow the same have no logic)
+      if (/plate/.test(n)) { const map = plateTexture(T, day, gold); x.material = new T.MeshStandardMaterial({ map, metalness: 0.45, roughness: 0.5, emissive: new T.Color('#ffffff'), emissiveMap: map.userData.glow, emissiveIntensity: 0.35 }); }   // a whisper of glow so a number in shadow keeps its contrast   // lit by the room like everything else: bright under the downlight, dim in shadow (the user, twice: plates that all glow the same have no logic)
       else if (/handle|hinge/.test(n) || x.material?.name === 'chrome') { x.material = x.material.clone(); x.material.envMap = envTex; x.material.envMapIntensity = 0.5; }
       else if (/door/.test(n) || x.material?.name === 'locker_paint') x.material = doorPaint;
     });
@@ -204,9 +220,12 @@ export async function mountLockerRoom(host, o) {
     decal.position.set(p.x, p.y + 0.02, -0.21); decal.visible = false;
     const halo = new T.Sprite(new T.SpriteMaterial({ map: glow, color: '#ffcf70', transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending }));
     halo.scale.set(0.9, 0.9, 1); halo.position.set(p.x, p.y, 0.4);
-    scene.add(cell, door, decal, halo);
+    // neon frame: a little larger than the door (the texture's line sits 24 px in from its edge), just in front of the doorway, fixed to the frame
+    const neon = new T.Mesh(new T.PlaneGeometry(doorSize.x * 256 / 208, doorSize.y * 320 / 272), new T.MeshBasicMaterial({ map: neonTex, color: new T.Color(0.6, 1.5, 0.75), transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }));
+    neon.position.set(p.x + doorMid.x, p.y + doorMid.y, doorBox.max.z + 0.012); neon.visible = false;
+    scene.add(cell, door, decal, halo, neon);
     door.traverse(x => { x.userData.day = day; });
-    lockers.set(day, { day, door, handle, lock, decal, halo, paint: doorPaint, openAng: -(1.0 + Math.random() * 1.1), plate: door.getObjectByName('plate'), angle: 0, want: 0, state: 'locked', p });
+    lockers.set(day, { day, door, handle, lock, decal, halo, neon, paint: doorPaint, openAng: -(1.0 + Math.random() * 1.1), plate: door.getObjectByName('plate'), angle: 0, want: 0, state: 'locked', p });
   }
 
   // ---- the three containers (one of each, moved into the locker being opened)
@@ -383,6 +402,7 @@ export async function mountLockerRoom(host, o) {
       const ready = L.state === 'ready';
       const pulse = ready && !calm ? 0.5 + 0.5 * Math.sin(s * 3.2) : ready ? 0.7 : 0;
       L.halo.material.opacity = ready ? 0.08 + pulse * 0.16 : 0;
+      L.neon.visible = (ready || L.state === 'opening') && L.angle > -0.05; L.neon.material.opacity = ready ? 0.85 + pulse * 0.15 : 1;   // stays lit through the walk-up, off as the door swings
       if (ready) { callLight.position.set(L.p.x, L.p.y - 0.18, 0.7); callLight.intensity = 0.04 + pulse * 0.1; }
       // (the plate keeps its faint backlight; a pulse on it washed today's number out)
       if (L.flicker) {
