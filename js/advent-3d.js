@@ -134,7 +134,7 @@ export async function mountLockerRoom(host, o) {
   const aimKey = day => { const p = cellPos(day || 12); key.position.set(p.x + 0.1, 2.3, 2.3); key.target.position.set(p.x, p.y - 0.05, 0.25); };   // out in the room, so open doors above can't shade today's locker
   const rim = new T.DirectionalLight('#c6dbff', 0.2); rim.position.set(4, 1.6, 0.4); scene.add(rim);
   const fill = new T.DirectionalLight('#ffe8d4', 0.45); fill.position.set(0.8, 2.2, 4);   // enough to show the bench's grain scene.add(fill);
-  const goldSpot = new T.SpotLight('#ffcf70', 2.5, 4, Math.PI / 12, 0.7, 2);
+  const goldSpot = new T.SpotLight('#ffcf70', 0.7, 4, Math.PI / 12, 0.8, 2);
   const p24 = cellPos(24); goldSpot.position.set(p24.x + 0.2, 2.5, 1.3); goldSpot.target.position.set(p24.x, p24.y, 0.25);
   scene.add(goldSpot, goldSpot.target);
   const inLight = new T.PointLight('#ffb45e', 0, 0.9, 1.6); scene.add(inLight);   // the light inside the locker being opened
@@ -186,7 +186,7 @@ export async function mountLockerRoom(host, o) {
     const cell = M('cell').clone(); cell.position.add(new T.Vector3(p.x, p.y, 0));
     const door = M('door').clone(true); door.position.add(new T.Vector3(p.x, p.y, 0));
     const tint = new T.Color(gold ? '#d9a93a' : '#1d4fa3').offsetHSL(0, (Math.random() - 0.5) * 0.04, (Math.random() - 0.5) * 0.04);   // no two doors quite the same tone
-    const doorPaint = gold ? new T.MeshStandardMaterial({ color: tint, metalness: 0.9, roughness: 0.32, roughnessMap: wear, envMap: envTex, envMapIntensity: 0.6 })
+    const doorPaint = gold ? new T.MeshStandardMaterial({ color: tint, metalness: 0.8, roughness: 0.45, roughnessMap: wear, envMap: envTex, envMapIntensity: 0.3 })
       : new T.MeshStandardMaterial({ color: tint, roughness: 0.82, roughnessMap: wear, bumpMap: wear, bumpScale: 0.3 });   // matte powder coat (the user: "too shiny")
     door.traverse(x => {
       if (!x.isMesh) return;

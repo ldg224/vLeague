@@ -126,28 +126,29 @@ function revealHtml(st) {
       <h3>${esc(itemName(d.item, d.amount))}</h3><p>${esc(it.does || '')}</p></div></div>`;
   }
   const t = st.today, msg = t === 0 ? ['The first door opens on Tuesday 1 December.', 'One door a day, at midnight. Miss a day and that door is gone.']
-    : t >= 25 ? ['That’s the calendar done for this year.', 'Your items stay in My items until the end of the regular season.']
+    : t >= 25 ? ['That’s the calendar done for this year.', 'Your items are on your club page until the end of the regular season.']
     : !st.doors.find(x => x.day === t)?.opened_at ? [`Door ${t} is ready.`, `Open it today: at midnight it’s gone.`]
     : t === 24 ? ['That’s every door.', 'Merry Christmas from the league office.'] : [`Door ${t + 1} opens at midnight.`, 'Tap an open door to see what was behind it.'];
   return `<div class="ad-reveal is-idle" role="status"><div class="ad-reveal-t"><h3>${esc(msg[0])}</h3><p>${esc(msg[1])}</p></div></div>`;
 }
 
-function itemsCard(st) {
-  const list = myItems(st.items), coinsGot = st.doors.filter(d => d.opened_at && d.item === 'coins').reduce((n, d) => n + d.amount, 0);
+// The club's items (S-53): shown on the club page beside the team sheet, where they are used (the user, 29 Nov 2026: the Advent tab is
+// the calendar alone). Coins go straight to the Stakes wallet, so they aren't listed.
+export function itemsCardHtml(items, { calendarLink = false } = {}) {
+  const list = myItems(items);
   const status = g => g.item === 'boost_plus' ? '<span class="ad-st is-on">On your team sheet</span>'
     : ITEMS[g.item].kind === 'sheet' ? `<span class="ad-st">${g.count - g.used ? `${g.count - g.used} to use` : 'All used'}</span>` : '<span class="ad-st">Coming soon</span>';
-  const rows = list.map(g => `<li class="ad-item">${svg(g.item, 'ad-item-pic')}<div class="ad-item-t"><b>${esc(ITEMS[g.item].name)}${g.count > 1 ? ` <span class="ad-x">×${g.count}</span>` : ''}</b><span>${esc(ITEMS[g.item].does)}</span></div>${status(g)}</li>`).join('')
-    + (coinsGot ? `<li class="ad-item">${svg('coins', 'ad-item-pic')}<div class="ad-item-t"><b>${coinsGot.toLocaleString('en-AU')} Coins</b><span>From the calendar, already in your Stakes wallet.</span></div><span class="ad-st is-on">Added</span></li>` : '');
-  const body = rows ? `<ul class="ad-items">${rows}</ul>` : `<div class="sc-empty"><b>No items yet</b><span>${st.today >= 1 && st.today <= 24 ? 'Open today’s door to get your first one.' : 'Open a door from 1 December to get your first one.'}</span></div>`;
+  const rows = list.map(g => `<li class="ad-item">${svg(g.item, 'ad-item-pic')}<div class="ad-item-t"><b>${esc(ITEMS[g.item].name)}${g.count > 1 ? ` <span class="ad-x">×${g.count}</span>` : ''}</b><span>${esc(ITEMS[g.item].does)}</span></div>${status(g)}</li>`).join('');
+  const body = rows ? `<ul class="ad-items">${rows}</ul>` : '<div class="sc-empty"><b>No items yet</b><span>Open today’s door in the Advent calendar to get your first one.</span></div>';
   const sheetNote = list.some(g => ITEMS[g.item].kind === 'sheet') ? '<p class="ad-note">Match items are coming to your team sheet soon. They last until the end of the regular season, so none go to waste.</p>' : '';
-  return `<section class="lg-card ad-mine" aria-label="My items"><div class="lg-card-head"><h2>My items</h2></div>${body}${sheetNote}</section>`;
+  return `<section class="lg-card ad-mine" aria-label="Items"><div class="lg-card-head"><h2>Items</h2>${calendarLink ? '<a href="league.html#advent">Advent calendar</a>' : ''}</div>${body}${sheetNote}</section>`;
 }
 
-const rulesCard = () => `<section class="lg-card ad-rules" aria-label="How it works"><div class="lg-card-head"><h2>How it works</h2></div><ul class="ad-rule-list">
-  <li><b>One door a day.</b> Each door opens at midnight, Melbourne time, and only on its own day. Miss it and it’s gone.</li>
-  <li><b>Everyone gets the same.</b> Every club finds the same thing behind the same door.</li>
-  <li><b>One item a match.</b> Match items are picked on your team sheet, one per match, until the end of the regular season.</li>
-  <li><b>Door 24 is the big one.</b> It’s the only item allowed in the finals.</li></ul></section>`;
+const rulesLine = () => `<ul class="ad-rule-line" aria-label="How it works">
+  <li><b>One door a day.</b> Opens at midnight, Melbourne time. Miss it and it’s gone.</li>
+  <li><b>Everyone gets the same.</b> Same door, same prize, every club.</li>
+  <li><b>Use them on your team sheet.</b> Your items are on your club page.</li>
+  <li><b>Door 24 is the big one.</b> The only item allowed in the finals.</li></ul>`;
 
 const SPK_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>';
 const SPK_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>';
@@ -157,7 +158,7 @@ export function adventView(st, now = new Date()) {
   const byDay = new Map(st.doors.map(d => [d.day, d])), cd = countdown(st, now);
   const left = st.today >= 1 && st.today <= 24 ? st.doors.filter(d => d.day > st.today || (d.day === st.today && !d.opened_at)).length : st.today === 0 ? 24 : 0;
   const opened = st.doors.filter(d => d.opened_at).length;
-  return `<div class="lg-cols ad"><div class="lg-main">
+  return `<div class="ad ad-full">
     <section class="lg-card ad-cal" aria-label="Advent calendar">
       <div class="lg-card-head"><h2>Advent calendar</h2><span class="ad-head-r">${st.three ? `<button type="button" class="ad-snd" data-ad="sound" aria-pressed="${st.sound ? 'true' : 'false'}" aria-label="Sound" title="${st.sound ? 'Sound on' : 'Sound off'}">${st.sound ? SPK_ON : SPK_OFF}</button>` : ''}<span class="ad-pill${cd.ready ? ' is-ready' : ''}" data-ad-clock>${esc(cd.text)}</span></span></div>
       ${st.three ? '<div class="ad-3d-slot"></div>' : ''}
@@ -168,8 +169,8 @@ export function adventView(st, now = new Date()) {
       </div>
       ${st.msg ? `<p class="ad-msg${st.msg.bad ? ' is-bad' : ''}" role="alert">${esc(st.msg.text)}</p>` : ''}
       ${revealHtml(st)}
-    </section></div>
-    <div class="lg-side">${itemsCard(st)}${rulesCard()}</div></div>`;
+      ${rulesLine()}
+    </section></div>`;
 }
 
 // Made-up state for screenshots on localhost (league.html?preview&advent=7#advent): doors before that day opened, except door 3 (missed).

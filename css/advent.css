@@ -231,3 +231,14 @@
 @media (prefers-reduced-motion: reduce) { .adx-card, .adx-icon, .adx-rays, .adx-ok, .adx-skip { animation: none; } }
 .adx-canvas { transition: filter .6s ease; }
 .adx.is-card .adx-canvas { filter: brightness(.6) saturate(1.1); }
+
+/* The tab is the calendar alone (the user, 29 Nov 2026); the club's items moved to the club page, beside the team sheet. */
+.ad-full .ad-stage { height: clamp(420px, 48vw, 660px); }
+@media (max-width: 767px) { .ad-full .ad-stage { height: min(78vh, 600px); } }
+.ad-rule-line { margin: 12px 0 0; padding: 12px 0 0; list-style: none; border-top: 1px solid var(--line); display: grid; gap: 8px 24px; }
+@media (min-width: 768px) { .ad-rule-line { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .ad-rule-line { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.ad-rule-line li { color: var(--muted); font: 400 var(--fs-s)/1.45 var(--font); }
+.ad-rule-line b { display: block; color: var(--text-strong); font-weight: 600; }
+.ad-mine .lg-card-head a { color: var(--brand); font: 600 var(--fs-s) var(--font); text-decoration: none; }
+@media (hover: hover) { .ad-mine .lg-card-head a:hover { text-decoration: underline; } }

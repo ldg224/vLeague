@@ -14,6 +14,7 @@ import { prefsNow, spoilerHidden } from './prefs.js';
 import { kitSprite, kitChest, cleanDesign, kitName, FIELD_SLOTS } from './kit.js';
 import { FORMATIONS, TACTICS, STEPS, PRESETS, POS_ORDER, normaliseSheet, benchOf, copySheet } from './pitch.js';
 import { mountXI } from './xi-builder.js';
+import { itemsCardHtml, adventShows, previewState } from './advent.js';
 
 
 const PIECES = [['captain', 'Captain'], ['penalties', 'Penalties'], ['freekicks', 'Free kicks'], ['corners', 'Corners']];
@@ -107,13 +108,14 @@ function suggestPieces(sheet, byId) {
 async function teamSheet(box, { club, squad, userId, season }) {
   const c = await db();
   const byId = new Map(squad.map(p => [String(p.id), p]));
-  const [rowRes, dlRes, kitRes, subRes, boostRes, allowRes] = await Promise.all([
+  const [rowRes, dlRes, kitRes, subRes, boostRes, allowRes, itemRes] = await Promise.all([
     ok(c.from('team_sheets').select('*').eq('club', club.code).maybeSingle()),
     ok(c.from('deadlines').select('*').order('locks_at')),
     ok(c.from('club_kits').select('*').eq('club', club.code)),
     ok(c.from('submitted_sheets').select('week, sheet, submitted_at').eq('club', club.code)),
     ok(c.rpc('my_boost_weeks')),
     ok(c.rpc('my_boost_allowance')),   // 5, plus any +1 Boosted Captain from the Advent calendar (S-53, 0103)
+    ok(c.from('club_items').select('item, used_week, source').eq('club', club.code)),   // the club's Advent items (S-53), shown beside the team sheet
   ]);
   const kitRows = (kitRes.error ? [] : kitRes.data || []).filter(k => FIELD_SLOTS.includes(k.slot) || k.slot === 'gk');   // the goalkeeper kit is only drawn, never picked
   const kitsMade = Object.fromEntries(kitRows.filter(k => k.slot !== 'gk').map(k => [k.slot, cleanDesign(k.design)]));   // the club's outfield kits (none until the kits table exists)
@@ -137,6 +139,11 @@ async function teamSheet(box, { club, squad, userId, season }) {
   let sheet = normaliseSheet(rowRes.data, avail);
   if (!rowRes.data && !rowRes.error) suggestPieces(sheet, byId);
   let saved = rowRes.data ? JSON.stringify(sheet) : null;   // what the database has; null = never saved
+  // Items from the Advent calendar: the card shows once the club has some, or while the calendar is on (to point to it).
+  // (localhost preview only: club.html?advent=12 shows the items a club would have by 12 December)
+  const adv = ['localhost', '127.0.0.1'].includes(location.hostname) ? Number(new URLSearchParams(location.search).get('advent')) || 0 : 0;
+  const clubItems = adv ? previewState(adv).items : itemRes.error ? [] : itemRes.data || [], calendarOn = adv ? true : adventShows(new Date(), false);
+  const itemsHtml = clubItems.length || calendarOn ? itemsCardHtml(clubItems, { calendarLink: calendarOn }) : '';
   let state = rowRes.error ? 'error-load' : rowRes.data ? 'saved' : 'new';   // 'new' saves at once (below)
   let savedAt = rowRes.data?.updated_at ? new Date(rowRes.data.updated_at) : null;
   let timer = null, saving = false, again = false;
@@ -203,7 +210,7 @@ async function teamSheet(box, { club, squad, userId, season }) {
     const best = squad.map(p => ({ p, t: tot[String(p.id)] })).filter(x => x.t?.apps).sort((a, b) => b.t.rsum / b.t.apps - a.t.rsum / a.t.apps).slice(0, 3);
     const top = best.length ? best.map(({ p, t }) => `<div class="ov-row"><span class="ov-pl"><i class="pos-${esc(p.position)}">${esc(p.position)}</i>${esc(p.name)}</span><b>${rating(t.rsum / t.apps)}<small>${t.g} G · ${t.a} A</small></b></div>`).join('') : '<p class="quiet">No matches played yet.</p>';
     $('#ov-cards', box).innerHTML = `<section class="lg-card ov-games" aria-label="Matches"><div class="lg-card-head"><h2>Matches</h2></div>${games}</section>
-      <section class="lg-card" aria-label="Best rated"><div class="lg-card-head"><h2>Best rated</h2></div><div class="ov-rows">${top}</div></section>`;
+      <section class="lg-card" aria-label="Best rated"><div class="lg-card-head"><h2>Best rated</h2></div><div class="ov-rows">${top}</div></section>${itemsHtml}`;
   }
 
   // ----- the form: one row per thing to fill in; a row opens its menu -----
