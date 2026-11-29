@@ -50,6 +50,11 @@ const S = {
   kit_slot: '<path d="M17 6h14l10 6-4 9-5-2v23H16V19l-5 2-4-9z" class="f"/><path d="M17 6a7 7 0 0 0 14 0"/><path d="M24 25v10M19 30h10"/>',
   golden_captain: '<path d="m24 3 4.6 5.7 7.1-1.8.3 7.3 6.6 3.2-4 6.1 3.3 6.5-6.9 2.4-1.2 7.2-7-2.2-5.4 5-4.4-5.8-7.2.4.7-7.3L4.3 29l4.6-5.6-2.8-6.8 7-1.8 1.5-7.1 7 2.5z" class="f"/><path d="M29 19.5a7 7 0 1 0 0 9"/>',
 };
+export const itemSvg = (item, cls = 'ad-pic') => svg(item, cls);
+// What the prize comes in (the user's design, 29 Nov 2026): a cardboard box for Coins, a chest for match items and looks, a glowing package for the big ones.
+export const tier = item => item === 'coins' ? 'box' : ['boost_plus', 'kit_slot', 'golden_captain'].includes(item) ? 'pkg' : 'chest';
+export const tierColour = t => ({ box: '#9fd3ff', chest: '#ffc65a', pkg: '#c38bff' }[t] || '#ffffff');
+export const svgUrl = item => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" stroke="#ffd27a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${(S[item] || S.coins).replace(/class="f"/g, 'fill="#ffd27a" fill-opacity=".18"')}</svg>`)}`;
 const svg = (item, cls = 'ad-pic') => `<svg class="${cls}" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${S[item] || S.coins}</svg>`;
 
 // kind: 'sheet' is picked on a team sheet for one match (coming to the team sheet in part 2 of S-53); 'now' works straight away; 'look' changes how your club looks.
@@ -144,6 +149,9 @@ const rulesCard = () => `<section class="lg-card ad-rules" aria-label="How it wo
   <li><b>One item a match.</b> Match items are picked on your team sheet, one per match, until the end of the regular season.</li>
   <li><b>Door 24 is the big one.</b> It’s the only item allowed in the finals.</li></ul></section>`;
 
+const SPK_ON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>';
+const SPK_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/></svg>';
+
 export function adventView(st, now = new Date()) {
   if (st.error && !st.doors.length) return `<section class="lg-card" aria-label="Advent calendar"><div class="lg-card-head"><h2>Advent calendar</h2></div><div class="sc-empty"><b>The calendar didn’t load</b><span>${esc(st.error)}</span></div></section>`;
   const byDay = new Map(st.doors.map(d => [d.day, d])), cd = countdown(st, now);
@@ -151,8 +159,9 @@ export function adventView(st, now = new Date()) {
   const opened = st.doors.filter(d => d.opened_at).length;
   return `<div class="lg-cols ad"><div class="lg-main">
     <section class="lg-card ad-cal" aria-label="Advent calendar">
-      <div class="lg-card-head"><h2>Advent calendar</h2><span class="ad-pill${cd.ready ? ' is-ready' : ''}" data-ad-clock>${esc(cd.text)}</span></div>
-      <div class="ad-board${st.loading ? ' is-loading' : ''}">
+      <div class="lg-card-head"><h2>Advent calendar</h2><span class="ad-head-r">${st.three ? `<button type="button" class="ad-snd" data-ad="sound" aria-pressed="${st.sound ? 'true' : 'false'}" aria-label="Sound" title="${st.sound ? 'Sound on' : 'Sound off'}">${st.sound ? SPK_ON : SPK_OFF}</button>` : ''}<span class="ad-pill${cd.ready ? ' is-ready' : ''}" data-ad-clock>${esc(cd.text)}</span></span></div>
+      ${st.three ? '<div class="ad-3d-slot"></div>' : ''}
+      <div class="ad-board${st.loading ? ' is-loading' : ''}${st.three ? ' is-behind' : ''}">
         <div class="ad-snow" aria-hidden="true"></div>
         <div class="ad-board-head"><p class="ad-title">vLeague <b>Advent</b></p><p class="ad-sub">${opened} opened · ${left} to come</p></div>
         <div class="ad-grid">${LAYOUT.map(n => doorHtml(byDay.get(n) || { day: n }, st)).join('')}</div>
@@ -174,12 +183,15 @@ export function previewState(today) {
 }
 
 export function mountAdvent(root, { preview = null, onDue } = {}) {
-  const st = { today: 0, doors: [], items: [], loading: true, busy: null, just: null, shown: null, msg: null, error: '' };
-  let gone = false, timer = 0, lastDay = -1;
+  const st = { today: 0, doors: [], items: [], loading: true, busy: null, just: null, shown: null, msg: null, error: '', three: false, sound: true };
+  let gone = false, timer = 0, lastDay = -1, room = null, lib = null, sfx = null;
+  const stage = document.createElement('div'); stage.className = 'ad-stage';
   const draw = () => {
     if (gone) return;
     const a = document.activeElement, was = a?.closest?.('.ad') && a.dataset.day;
     paint(root, adventView(st));
+    const slot = root.querySelector('.ad-3d-slot');
+    if (slot && stage.parentNode !== slot) slot.append(stage);
     if (was) root.querySelector(`.ad-door[data-day="${was}"]`)?.focus({ preventScroll: true });
     onDue?.(st.today >= 1 && st.today <= 24 && !st.doors.find(d => d.day === st.today)?.opened_at);
   };
@@ -200,42 +212,75 @@ export function mountAdvent(root, { preview = null, onDue } = {}) {
       if (st.shown == null) st.shown = st.doors.find(d => d.day === st.today && d.opened_at)?.day ?? null;
     } catch { st.error = 'Check your connection and refresh the page.'; }
     st.loading = false; lastDay = adventDay(); draw();
+    room?.update(st.doors, st.today);
   };
-  const open = async day => {
+  // Asks the database to open a door (or makes one up in the preview).
+  const ask = async day => {
+    if (st.preview) return { day, item: st.preview.DAYITEM[day - 1], amount: st.preview.AMT[day] || 1 };
+    const got = (await rpc('advent_open', { p_day: day }))?.[0];
+    if (!got) throw new Error('That door didn’t open. Try again.');
+    return got;
+  };
+  const opened = (day, got) => {
+    const d = st.doors.find(x => x.day === day);
+    Object.assign(d, { opened_at: new Date().toISOString(), item: got.item, amount: got.amount });
+    if (got.item !== 'coins') st.items = [...st.items, { item: got.item, used_week: null }];
+    st.shown = day;
+  };
+  const failMsg = e => ({ text: e?.message && !/fetch|network/i.test(e.message) ? e.message : 'That door didn’t open. Check your connection and try again.', bad: true });
+  // The flat calendar's open (no 3D): the door swings and the strip below says what was in it.
+  const openFlat = async day => {
     if (st.busy) return;
     st.busy = day; st.msg = null; draw();
     try {
-      let got;
-      if (st.preview) got = { day, item: st.preview.DAYITEM[day - 1], amount: st.preview.AMT[day] || 1 };
-      else got = (await rpc('advent_open', { p_day: day }))?.[0];
-      const d = st.doors.find(x => x.day === day);
-      Object.assign(d, { opened_at: new Date().toISOString(), item: got.item, amount: got.amount });
-      if (got.item !== 'coins') st.items = [...st.items, { item: got.item, used_week: null }];
-      st.just = day; st.shown = day;
+      const got = await ask(day);
+      opened(day, got); st.just = day;
       setTimeout(() => { if (st.just === day) { st.just = null; quietly(draw); } }, 2600);
     } catch (e) {
-      st.msg = { text: e?.message && !/fetch|network/i.test(e.message) ? e.message : 'That door didn’t open. Check your connection and try again.', bad: true };
+      st.msg = failMsg(e);
       if (/already opened|could only be opened/.test(e?.message || '')) load();
     }
     st.busy = null; draw();
     root.querySelector(`.ad-door[data-day="${day}"]`)?.focus({ preventScroll: true });
   };
+  const open = day => (room ? room.open(day) : openFlat(day));
   const onClick = e => {
     const b = e.target.closest('[data-ad]');
     if (!b) return;
     const day = Number(b.dataset.day);
     if (b.dataset.ad === 'open') open(day);
     else if (b.dataset.ad === 'show') { st.shown = day; st.just = null; st.msg = null; draw(); }
+    else if (b.dataset.ad === 'sound') { st.sound = !st.sound; sfx?.setSound(st.sound); draw(); }
   };
   root.addEventListener('click', onClick);
   // The pill counts down to midnight; at midnight the next door is ready, so the state is read again.
   const tick = () => {
     if (gone) return;
-    if (preview == null && adventDay() !== lastDay) { load(); return; }
+    if (preview == null && adventDay() !== lastDay && !room?.busy()) { load(); return; }
     const el = root.querySelector('[data-ad-clock]'), cd = countdown(st);
     if (el && el.textContent !== cd.text) quietly(() => { el.textContent = cd.text; el.classList.toggle('is-ready', cd.ready); });
   };
   timer = setInterval(tick, 20000);
-  draw(); load();
-  return { unmount() { gone = true; clearInterval(timer); root.removeEventListener('click', onClick); } };
+  draw();
+  // The locker room: loaded alongside the doors; if three.js or WebGL can't be had, the flat calendar stays (?flat forces it, to compare).
+  const three = (async () => {
+    if (new URLSearchParams(location.search).has('flat')) return;
+    const [m3, mshow, msnd, l] = await Promise.all([import('./advent-3d.js'), import('./advent-show.js'), import('./advent-sound.js'), import('./advent-three.js').then(m => m.loadThree())]);
+    lib = l; sfx = msnd; st.sound = msnd.soundOn();
+    await loaded;
+    st.three = true; draw();
+    room = await m3.mountLockerRoom(stage, {
+      doors: st.doors, today: st.today, tier, tierColour, iconUrl: svgUrl,
+      open: async day => { st.msg = null; return ask(day); },
+      sound: (n, a) => msnd.sound(n, a),
+      reveal: (day, got, t, model) => mshow.playReveal(lib, { model, tier: t, colour: got.item === 'golden_captain' ? '#ffd56b' : tierColour(t), day, name: itemName(got.item, got.amount), does: ITEMS[got.item]?.does || '', iconSvg: svg(got.item, 'adx-pic'), sound: (n, a) => msnd.sound(n, a) })
+        .then(() => { opened(day, got); draw(); }),
+      failed: e => { st.msg = failMsg(e); draw(); if (/already opened|could only be opened/.test(e?.message || '')) load(); },
+      show: day => { st.shown = day; st.just = null; st.msg = null; draw(); },
+      nudge: (day, state) => { st.msg = { text: state === 'missed' ? `Locker ${day} was missed: it could only be opened on ${day} December.` : `Locker ${day} opens on ${dayName(day)} ${day} December.`, bad: false }; draw(); },
+    });
+    if (!room) { st.three = false; stage.remove(); draw(); }
+  })().catch(() => { st.three = false; draw(); });
+  const loaded = load();
+  return { unmount() { gone = true; clearInterval(timer); root.removeEventListener('click', onClick); three.then(() => room?.destroy()); } };
 }
