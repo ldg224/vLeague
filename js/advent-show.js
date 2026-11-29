@@ -35,7 +35,7 @@ function ringTexture(T) {
 }
 
 export function playReveal(lib, o) {
-  const { T, EffectComposer, RenderPass, UnrealBloomPass, OutputPass } = lib;
+  const { T, EffectComposer, RenderPass, UnrealBloomPass, OutputPass, RoomEnvironment } = lib;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('reduce-motion');
   const lite = document.documentElement.classList.contains('lite');
   const ov = document.createElement('div');
@@ -50,10 +50,10 @@ export function playReveal(lib, o) {
   let done;
   const finished = new Promise(r => { done = r; });
 
-  let renderer = null, composer = null, raf = 0, gone = false;
+  let renderer = null, composer = null, raf = 0, gone = false, pmremDispose = null;
   const close = () => {
     ov.classList.add('is-out');
-    setTimeout(() => { gone = true; cancelAnimationFrame(raf); renderer?.dispose(); ov.remove(); done(); }, 380);
+    setTimeout(() => { gone = true; cancelAnimationFrame(raf); pmremDispose?.(); renderer?.dispose(); ov.remove(); done(); }, 380);
   };
   ok.addEventListener('click', close);
   ov.addEventListener('keydown', e => { if (e.key === 'Escape' && !card.hidden) close(); if (e.key === 'Tab') { e.preventDefault(); ok.focus(); } });
@@ -72,6 +72,8 @@ export function playReveal(lib, o) {
   ov.prepend(renderer.domElement); renderer.domElement.className = 'adx-canvas';
   const scene = new T.Scene(), col = new T.Color(o.colour);
   scene.background = new T.Color('#05070d');
+  // reflections, so the box, chest and package look as solid here as in the locker
+  const pmrem = new T.PMREMGenerator(renderer); scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture; pmremDispose = () => pmrem.dispose();
   const camera = new T.PerspectiveCamera(40, 1, 0.05, 80);
   const size = () => {
     const w = innerWidth, h = innerHeight;
@@ -95,7 +97,7 @@ export function playReveal(lib, o) {
   // the container: a copy with its own materials, so it can glow white
   const box = o.model.clone(true); box.visible = true; box.position.set(0, 0, 0); box.rotation.set(0, -0.35, 0); box.scale.setScalar(1);
   const mats = [];
-  box.traverse(x => { if (x.isMesh) { x.material = x.material.clone(); x.material.emissive = new T.Color('#ffffff'); x.material.emissiveIntensity = 0; mats.push(x.material); } });
+  box.traverse(x => { if (x.isMesh) { x.material = x.material.clone(); x.material.emissive = new T.Color('#ffffff'); x.material.emissiveIntensity = 0; if (x.material.metalness < 0.5) x.material.envMapIntensity = 0.35; mats.push(x.material); } });
   const holder = new T.Group(); holder.add(box); scene.add(holder);
   const bb = new T.Box3().setFromObject(box), boxH = bb.max.y - bb.min.y, mid = (bb.max.y + bb.min.y) / 2;
 

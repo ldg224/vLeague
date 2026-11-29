@@ -71,7 +71,7 @@ export async function mountLockerRoom(host, o) {
   try { renderer = new T.WebGLRenderer({ antialias: !lite, powerPreference: 'high-performance' }); } catch { return null; }
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lite ? 1.5 : 2));
   renderer.outputColorSpace = T.SRGBColorSpace;
-  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9;
+  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = !lite; renderer.shadowMap.type = T.PCFSoftShadowMap;
   const canvas = renderer.domElement; canvas.className = 'ad-3d';
   canvas.setAttribute('aria-hidden', 'true');
@@ -89,21 +89,45 @@ export async function mountLockerRoom(host, o) {
   const wall = new T.Mesh(new T.PlaneGeometry(14, 5), new T.MeshStandardMaterial({ map: wallTex, roughness: 0.3, metalness: 0, envMapIntensity: 0.25 }));
   wall.position.set(0, 2.5, -0.26); wall.receiveShadow = true; scene.add(wall);
   const floorTex = tileTexture(T, { tile: '#262c36', grout: '#151a21', nx: 8, ny: 8, speckle: 2500 }); floorTex.repeat.set(10, 6);
-  const floor = new T.Mesh(new T.PlaneGeometry(14, 8), new T.MeshStandardMaterial({ map: floorTex, roughness: 0.28, metalness: 0.15, envMapIntensity: 0.35 }));
+  const floor = new T.Mesh(new T.PlaneGeometry(14, 8), new T.MeshPhysicalMaterial({ map: floorTex, roughness: 0.22, metalness: 0.1, clearcoat: 0.6, clearcoatRoughness: 0.12, envMapIntensity: 0.3 }));
   floor.rotation.x = -Math.PI / 2; floor.position.set(0, 0, 3.6); floor.receiveShadow = true; scene.add(floor);
   // plinth and top cap of the bank
-  const paint = new T.MeshStandardMaterial({ color: '#1d4fa3', metalness: 0.55, roughness: 0.38 });
+  const paint = new T.MeshPhysicalMaterial({ color: '#1d4fa3', metalness: 0.2, roughness: 0.45, clearcoat: 0.8, clearcoatRoughness: 0.18, envMapIntensity: 0.4 });
   const plinth = new T.Mesh(new T.BoxGeometry(COLS * CELL_W + 0.02, BASE, 0.5), new T.MeshStandardMaterial({ color: '#141a24', roughness: 0.6, metalness: 0.4 }));
   plinth.position.set(0, BASE / 2, 0); plinth.receiveShadow = true; scene.add(plinth);
   const cap = new T.Mesh(new T.BoxGeometry(COLS * CELL_W + 0.06, 0.05, 0.54), paint);
   cap.position.set(0, BASE + ROWS * CELL_H + 0.025, 0); cap.castShadow = true; scene.add(cap);
 
   // ---- lights: soft fill, a key from the ceiling in front, a gold spot on locker 24
-  scene.add(new T.HemisphereLight('#cfe0ff', '#1a1f2a', 0.35));
-  const key = new T.SpotLight('#fff3e0', 14, 12, Math.PI / 5, 0.7, 1.2);
-  key.position.set(0.6, 3.6, 3.2); key.target.position.set(0, 0.9, 0); key.castShadow = !lite;
-  key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0004;
+  // Lit as a modern dressing room (the user: "the lighting doesn't look very good", 29 Nov 2026): no single spotlight, but soft ceiling panels in front
+  // (area lights: broad, even, long highlights on the glossy paint), a warm LED cove along the top of the lockers washing up the wall, a cool
+  // vLeague-blue LED strip along the kickboard glowing on the floor, a faint fill, and one soft shadow-caster for the bench.
+  scene.add(new T.HemisphereLight('#9fb8e6', '#0b0f16', 0.18));
+  const area = (colour, power, w, h, pos, at) => { const l = new T.RectAreaLight(colour, power, w, h); l.position.set(...pos); l.lookAt(...at); scene.add(l); return l; };
+  area('#fff1df', 3.2, 1.6, 0.3, [-1.0, 3.0, 1.5], [-0.8, 1.3, 0]);
+  area('#fff1df', 3.2, 1.6, 0.3, [1.0, 3.0, 1.5], [0.8, 1.3, 0]);
+  const TOP = BASE + ROWS * CELL_H + 0.05;
+  area('#ffb469', 60, COLS * CELL_W, 0.08, [0, TOP + 0.04, 0.0], [0, TOP + 2, -0.5]);          // cove: up the wall
+  area('#4d9dff', 22, COLS * CELL_W, 0.05, [0, 0.06, 0.3], [0, -0.6, 2.2]);                      // kickboard: out over the floor
+  const strip = (colour, w, y, z) => { const m = new T.Mesh(new T.BoxGeometry(w, 0.012, 0.012), new T.MeshBasicMaterial({ color: colour })); m.position.set(0, y, z); scene.add(m); return m; };
+  strip('#ffd9a8', COLS * CELL_W, TOP + 0.005, 0.24);
+  strip('#8cc2ff', COLS * CELL_W, 0.03, 0.26);
+  const key = new T.DirectionalLight('#fff6ea', 1.15);
+  key.position.set(1.4, 4.2, 3.2); key.target.position.set(0, 0.6, 0.6); key.castShadow = !lite;
+  key.shadow.mapSize.set(1024, 1024); key.shadow.bias = -0.0005; key.shadow.radius = 6;
+  Object.assign(key.shadow.camera, { left: -3, right: 3, top: 3, bottom: -1, near: 0.5, far: 10 });
   scene.add(key, key.target);
+  // The room falls away into the dark at its edges and top, and soft contact shadows hold the bench and the bank to the floor.
+  const shade = (w, h, inner, outer, radial = true) => {
+    const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+    const gr = radial ? g.createRadialGradient(128, 128, 0, 128, 128, 128) : g.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, inner); gr.addColorStop(1, outer); g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+    const t = new T.CanvasTexture(c);
+    return new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+  };
+  const vignette = shade(9, 5, 'rgba(5,8,14,0)', 'rgba(5,8,14,.92)'); vignette.position.set(0, 1.4, -0.25); vignette.renderOrder = 1; scene.add(vignette);
+  const benchShadow = shade(2.2, 0.75, 'rgba(0,0,0,.55)', 'rgba(0,0,0,0)'); benchShadow.rotation.x = -Math.PI / 2; benchShadow.position.set(0.35, 0.002, 1.25); scene.add(benchShadow);
+  const bankShadow = shade(COLS * CELL_W + 0.6, 0.9, 'rgba(0,0,0,.6)', 'rgba(0,0,0,0)', false); bankShadow.rotation.x = -Math.PI / 2; bankShadow.position.set(0, 0.002, 0.65); scene.add(bankShadow);
   const goldSpot = new T.SpotLight('#ffcf70', 9, 5, Math.PI / 14, 0.5, 1.2);
   const p24 = cellPos(24); goldSpot.position.set(p24.x + 0.2, 2.6, 1.4); goldSpot.target.position.set(p24.x, p24.y, 0.25);
   scene.add(goldSpot, goldSpot.target);
@@ -143,7 +167,7 @@ export async function mountLockerRoom(host, o) {
     const cell = M('cell').clone(); cell.position.add(new T.Vector3(p.x, p.y, 0));
     const door = M('door').clone(true); door.position.add(new T.Vector3(p.x, p.y, 0));
     const tint = new T.Color(gold ? '#d9a93a' : '#1d4fa3').offsetHSL(0, 0, (Math.random() - 0.5) * 0.03);
-    const doorPaint = new T.MeshStandardMaterial({ color: tint, metalness: gold ? 0.9 : 0.55, roughness: gold ? 0.22 : 0.36 + Math.random() * 0.06, envMapIntensity: 0.55 });
+    const doorPaint = new T.MeshPhysicalMaterial({ color: tint, metalness: gold ? 0.95 : 0.2, roughness: gold ? 0.28 : 0.42 + Math.random() * 0.08, clearcoat: gold ? 0.4 : 0.85, clearcoatRoughness: 0.16 + Math.random() * 0.06, envMapIntensity: gold ? 0.9 : 0.4 });
     door.traverse(x => {
       if (!x.isMesh) return;
       const n = x.name || x.parent?.name || '';

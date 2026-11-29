@@ -10,7 +10,8 @@ export function loadThree() {
     import('three/addons/postprocessing/RenderPass.js'),
     import('three/addons/postprocessing/UnrealBloomPass.js'),
     import('three/addons/postprocessing/OutputPass.js'),
-  ]).then(([T, a, b, c, d, e, f]) => ({ T, GLTFLoader: a.GLTFLoader, RoomEnvironment: b.RoomEnvironment, EffectComposer: c.EffectComposer, RenderPass: d.RenderPass, UnrealBloomPass: e.UnrealBloomPass, OutputPass: f.OutputPass }));
+    import('three/addons/lights/RectAreaLightUniformsLib.js'),
+  ]).then(([T, a, b, c, d, e, f, g]) => { g.RectAreaLightUniformsLib.init(); return { T, GLTFLoader: a.GLTFLoader, RoomEnvironment: b.RoomEnvironment, EffectComposer: c.EffectComposer, RenderPass: d.RenderPass, UnrealBloomPass: e.UnrealBloomPass, OutputPass: f.OutputPass }; });
   once.catch(() => { once = null; });
   return once;
 }
