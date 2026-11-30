@@ -8,7 +8,14 @@ const data = await (await fetch(q.get('file') || 'match.json')).json();
 // on phones the control bar covers the bottom 90 px: shots are framed above it
 // ?kits=demo: made-up kit designs (home stripes, away hoops, in each club's colour) to see the real-kit wrapping without the live kits
 const demoKit = (main, pattern, gk) => ({ main, design: { v: 1, pattern, colours: [main, '#ffffff', '#111111'], text: { name: '', number: '', colour: '' }, crest: { show: false, pos: 'left' }, logo: { x: 0.5, y: 0.4, scale: 0 } }, imgs: {} });
-const kits = q.get('kits') === 'demo' ? { home: { field: demoKit(data.teams.home.colour, 'stripes') }, away: { field: demoKit(data.teams.away.colour, 'hoops') } } : null;
+// ?kitfile=<json>: real kits for a check, { home: { field: { main, design, artUrl, crestUrl } }, away: ... }, the images loaded as the match page does
+const img = url => new Promise(res => { if (!url) return res(null); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => res(null); i.src = url; });
+async function kitFile(url) {
+  const f = await (await fetch(url)).json();
+  for (const side of Object.values(f)) for (const k of Object.values(side)) k.imgs = { art: await img(k.artUrl), crest: await img(k.crestUrl), logo: await img(k.logoUrl) };
+  return f;
+}
+const kits = q.get('kitfile') ? await kitFile(q.get('kitfile')) : q.get('kits') === 'demo' ? { home: { field: demoKit(data.teams.home.colour, 'stripes') }, away: { field: demoKit(data.teams.away.colour, 'hoops') } } : null;
 const m3 = await createMatch3D({ data, parent: document.getElementById('stage'), params: q, safeBottom: w => (w <= 600 ? 90 : 0), kits });
 const { T0, T1, stats } = m3;
 

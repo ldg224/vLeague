@@ -685,7 +685,8 @@ function setFov(f) { if (Math.abs(cam.fov - f) > 1e-3) { cam.fov = f; cam.update
 // Returns the shot for match time t: { sceneT, label, kind }. Test views (?demo, ?close) override the camera but keep the live scene.
 function camera(t, dtReal) {
   if (DEMO && q.has('side')) { cam.position.set(14, 1.6, -4); cam.lookAt(0.3, 0.9, -4); setFov(55); return { sceneT: t, label: '', kind: 'test' }; }
-  if (DEMO) { cam.position.set(-8.5 + 8.8, 3.2, -4 + 12); cam.lookAt(-8.5 + 8.8, 0.9, -4); setFov(50); return { sceneT: t, label: '', kind: 'test' }; }
+  if (DEMO && q.has('near')) { const k = Number(q.get('near')) || 0, x = 44 + k * 2.2 - 52.5, b = q.has('back') ? -1 : 1; cam.position.set(x + 0.4 * b, 1.35, -4 + 3.6 * b); cam.lookAt(x, 1.05, -4); setFov(40); return { sceneT: t, label: '', kind: 'test' }; }   // ?demo&near=<k>(&back): one figure close up, front or back
+  if (DEMO) { const b = q.has('back') ? -1 : 1; cam.position.set(-8.5 + 8.8, 3.2, -4 + 12 * b); cam.lookAt(-8.5 + 8.8, 0.9, -4); setFov(50); return { sceneT: t, label: '', kind: 'test' }; }
   if (q.has('close')) {   // a close look at one player (?close=<index>), to judge the figures
     const [px, py] = sample(t, 6 + (Number(q.get('close')) || 0) * 2), [fx, fz] = W(px, py);   // where the match file has him (off-screen figures aren't posed)
     cam.position.set(fx + 4.5, 2.2, fz + 5.5); cam.lookAt(fx, 1.0, fz); setFov(40); return { sceneT: t, label: '', kind: 'test' };
