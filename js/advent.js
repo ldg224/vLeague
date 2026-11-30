@@ -171,6 +171,7 @@ export function itemsCardHtml(items, { calendarLink = false, uses = null } = {})
   const list = myItems(items, uses);
   const status = g => g.item === 'boost_plus' ? '<span class="ad-st is-on">On your team sheet</span>'
     : g.item === 'santa_hats' ? (Date.now() < HATS_OFF ? '<span class="ad-st is-on">On in match videos</span>' : '<span class="ad-st">Over</span>')
+    : g.item === 'kit_slot' ? '<a class="ad-st is-on" href="kits.html">Unlocked on Kits</a>'   // the fourth special kit, added on the Kits page (0106)
     : ITEMS[g.item].kind === 'sheet' ? `<span class="ad-st">${g.count - g.used ? `${g.count - g.used} to use` : 'All used'}</span>` : '<span class="ad-st">Coming soon</span>';
   const rows = list.map(g => `<li class="ad-item">${svg(g.item, 'ad-item-pic')}<div class="ad-item-t"><b>${esc(ITEMS[g.item].name)}${g.count > 1 ? ` <span class="ad-x">×${g.count}</span>` : ''}</b><span>${esc(ITEMS[g.item].does)}</span></div>${status(g)}</li>`).join('');
   const body = rows ? `<ul class="ad-items">${rows}</ul>` : '<div class="sc-empty"><b>No items yet</b><span>Open today’s door in the Advent calendar to get your first one.</span></div>';

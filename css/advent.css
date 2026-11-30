@@ -152,6 +152,8 @@
 .ad-x { color: var(--muted); font-weight: 700; font-variant-numeric: tabular-nums; }
 .ad-st { flex: none; align-self: center; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); font: 600 var(--fs-xs) var(--font); white-space: nowrap; }
 .ad-st.is-on { border-color: color-mix(in oklab, var(--brand) 55%, transparent); color: var(--brand); }
+a.ad-st { text-decoration: none; }   /* +1 kit unlock: a link to the Kits page */
+@media (hover: hover) { a.ad-st:hover { background: color-mix(in oklab, var(--brand) 10%, transparent); } }
 .ad-note { margin: 12px 0 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font: 400 var(--fs-s)/1.45 var(--font); }
 
 /* ---------- How it works ---------- */
