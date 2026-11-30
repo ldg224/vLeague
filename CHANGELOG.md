@@ -3,6 +3,15 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.53.0 (2026-12-01)
+
+Headlines: Santa hats in the match video | Editor > Advent
+
+**Added:** Santa hats (S-53, Advent door 4). Players of clubs that opened door 4 wear Santa hats in the match video (broadcast, highlights and the matchday show) until Boxing Day. The Items card on the club page shows them as "On in match videos" instead of "Coming soon".
+**Added:** Editor > Advent (S-53). One row per door with its item and how many clubs opened it ("7 of 11"); a row opens to list who opened it, and when, and who didn't. Shown through December.
+
+Database change: migration 0105 (santa_hat_clubs, already applied).
+
 ## 1.52.2 (2026-12-01)
 
 Headlines: Reduced motion removed
