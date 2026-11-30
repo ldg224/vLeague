@@ -121,7 +121,7 @@ export class MatchPlayer {
     if (this.m3 || this._m3load || !this.use3d) return;
     const box = this.$('#mp-3d');
     this._m3load = import(new URL('../../v2/match3d-core.js', import.meta.url).href)
-      .then(({ createMatch3D }) => { box.hidden = false; return createMatch3D({ data: this.data, parent: box }); })
+      .then(({ createMatch3D }) => { box.hidden = false; return createMatch3D({ data: this.data, parent: box, kits: this.kitArt }); })
       .then(m3 => {
         if (!this.el.isConnected || !this.use3d) return m3.destroy();
         this.m3 = m3; this.slow3d = 0;

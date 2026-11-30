@@ -8,8 +8,11 @@ import * as THREE from 'three';
 import { GLTFLoader } from './vendor/loaders/GLTFLoader.js';
 import * as SkeletonUtils from './vendor/utils/SkeletonUtils.js';
 import { makeDirector } from './director.js';
+import { drawKit, TEX_W, TEX_H } from '../js/kit.js';
 
-export async function createMatch3D({ data, parent, params = new URLSearchParams(), safeBottom = null }) {
+// kits (optional): each side's real kit as the match page has it (js/viewer/player.js buildKitArt): { home: { field, gk }, away: {...} },
+// each { main, design, imgs }. Without it the players wear plain shirts in the club colour.
+export async function createMatch3D({ data, parent, params = new URLSearchParams(), safeBottom = null, kits = null }) {
 const q = params;
 const FR = data.frames, SC = FR.scale, ROWS = FR.data;
 const NH = data.teams.home.lineup.length, NP = NH + data.teams.away.lineup.length;
@@ -173,7 +176,7 @@ function crowdTexture() {
 // ---------- players: a jointed figure built from shapes, in the club's kit ----------
 const hex = c => new THREE.Color(/^#[0-9a-f]{6}$/i.test(c || '') ? c : '#888888');
 function kitColours(side) {
-  const team = side ? data.teams.away : data.teams.home, shirt = hex(team.colour);
+  const team = side ? data.teams.away : data.teams.home, shirt = hex(kits?.[side ? 'away' : 'home']?.field?.main || team.colour);
   const lum = 0.299 * shirt.r + 0.587 * shirt.g + 0.114 * shirt.b;
   const shorts = lum > 0.55 ? new THREE.Color(0x1b2233) : new THREE.Color(0xf2f2f2);
   return { shirt, shorts, socks: shirt.clone() };
@@ -326,6 +329,40 @@ function contactShift(L, act, clip) {
   if (Math.hypot(dx, dz) <= 1.2) act.shift = [dx, dz];
   return act.shift;
 }
+// Real kits (the user: V2 can't go out without them): the club's shirt design (pattern, colours, crest, logo, or its own painted art) drawn
+// once per side and role with the kit editor's drawKit, and wrapped round the footballer's shirt in the shader. The model's own UVs don't
+// follow the editor's unrolled shirt, so the shirt is projected from the rest pose: round the body like the editor's cylinder (front in the
+// middle, the same way round), down it by height; the sleeves take the shirt's sides. The rest pose is used, so the design moves with the body.
+const kitTex = new Map();
+function kitTexture(side, gk) {
+  const k = kits?.[side ? 'away' : 'home']?.[gk ? 'gk' : 'field'];
+  if (!k?.design) return null;
+  const key = `${side}${gk ? 'g' : 'f'}`;
+  if (!kitTex.has(key)) {
+    const c = document.createElement('canvas'); c.width = LOW ? 512 : 1024; c.height = Math.round(c.width * TEX_H / TEX_W);
+    try { drawKit(c.getContext('2d'), k.design, c.width, c.height, k.imgs || {}); } catch (e) { console.warn('kit', e); kitTex.set(key, null); return null; }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4;
+    kitTex.set(key, t);
+  }
+  return kitTex.get(key);
+}
+function wearKit(m, tex) {
+  m.color = new THREE.Color(1.5, 1.5, 1.5);   // the grey fold texture times the kit, lifted back to full strength
+  m.onBeforeCompile = sh => {
+    sh.uniforms.kitMap = { value: tex };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vKitUv;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      {
+        vec3 P = position; float ax = abs(P.x), v;
+        float u = atan(P.x, P.z) / 6.2831853 + 0.5;
+        if (ax < 0.24) v = 0.12 + clamp((1.53 - P.y) / 0.63, 0.0, 1.0) * 0.68;
+        else { u = (P.x > 0.0 ? 0.75 : 0.25) + atan(P.z, P.y - 1.40) / 6.2831853 * 0.2; v = 0.16 + clamp((ax - 0.24) / 0.5, 0.0, 1.0) * 0.22; }
+        vKitUv = vec2(u, 1.0 - v);
+      }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D kitMap; varying vec2 vKitUv;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= texture2D(kitMap, vKitUv).rgb;');
+  };
+  m.customProgramCacheKey = () => 'kit';
+}
 function mocapFigure(p) {
   const h = hash(p.id), gk = p.slot === 'GK';
   const root = new THREE.Group(), body = SkeletonUtils.clone(mocap.scene);
@@ -343,6 +380,8 @@ function mocapFigure(p) {
     m.color = col.clone().multiplyScalar(n === 'hair' ? 1.2 : 1.5);
     if (n === 'hair') { m.alphaTest = 0.4; m.transparent = false; }
     m.roughness = n === 'shirt' ? 0.7 : 0.85; m.metalness = 0;
+    const tex = n === 'shirt' && kitTexture(p.side, gk);
+    if (tex) wearKit(m, tex);
     o.material = m;
   });
   let hipsBone = null; body.traverse(o => { if (o.isBone && !hipsBone && /Hips$/.test(o.name)) hipsBone = o; });
