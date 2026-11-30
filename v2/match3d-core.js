@@ -423,6 +423,60 @@ const ball = (() => {
   const m = new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 14), new THREE.MeshStandardMaterial({ map: t, roughness: 0.45 }));
   m.castShadow = true; scene.add(m); return m;
 })();
+// V2-3: a ball you can follow. Its shadow sits straight under it on every level (it shrinks and fades as the ball rises, so a ball in the air
+// reads as in the air); a hard shot leaves a short trail; at broadcast distance it is drawn a little bigger than life, never under ~5 px across.
+const ballShadow = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(0,0,0,.6)'); gr.addColorStop(0.5, 'rgba(0,0,0,.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+  const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false }));
+  m.renderOrder = 1; scene.add(m); return m;
+})();
+const TRAIL_N = 14, TRAIL_FAST = 17, TRAIL_SECS = 0.18;   // a trail behind a ball faster than 17 m/s, over its last 0.18 s
+const trail = (() => {
+  // one tapered streak, made of short tubes from each recent position to the next
+  const m = new THREE.InstancedMesh(new THREE.CylinderGeometry(1, 1, 1, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false }), TRAIL_N);
+  m.frustumCulled = false; m.count = 0; m.renderOrder = 2; scene.add(m); return m;
+})();
+const _spinAxis = new THREE.Vector3(1, 0, 0), _spinQ = new THREE.Quaternion(), _bp = new THREE.Vector3();
+const _ta = new THREE.Vector3(), _tb = new THREE.Vector3(), _tq = new THREE.Quaternion(), _ts = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+let spinRate = 0;
+function placeBall(B, bx, bz, st, dtReal, speed) {
+  const z = Math.max(0, B.z), sp = Math.hypot(B.vx, B.vy);
+  // size: never under about 5 css px across at this distance and zoom (at most 2.6 x life size)
+  _bp.set(bx, 0.11 + z, bz);
+  const d = cam.position.distanceTo(_bp), hPx = renderer.domElement.clientHeight || 600;
+  const px = 2 * 0.11 / (2 * d * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2)) * hPx;
+  const s = Math.min(2.6, Math.max(1, 5 / Math.max(0.01, px)));
+  ball.scale.setScalar(s);
+  ball.position.set(bx, 0.11 * s + z, bz);
+  // spin: on the ground it rolls the way it travels (turn = distance / radius); in the air it keeps the spin it left with, slowly fading
+  const dt = Math.min(0.1, dtReal * speed);
+  if (z < 0.05 && sp > 0.3) { _spinAxis.set(B.vy, 0, -B.vx).normalize(); spinRate = sp / 0.11; }
+  else if (z >= 0.05 && sp > 0.3 && spinRate === 0) { _spinAxis.set(B.vy, 0, -B.vx).normalize(); spinRate = sp / 0.11 * 0.6; }
+  else spinRate *= z < 0.05 ? 0.85 : 0.995;
+  if (spinRate > 0.01) ball.quaternion.premultiply(_spinQ.setFromAxisAngle(_spinAxis, spinRate * dt));
+  // shadow straight under the ball: smaller and fainter the higher it is
+  const k = 1 / (1 + z * 0.35);
+  ballShadow.position.set(bx, 0.021, bz); ballShadow.scale.setScalar((0.42 + 0.1 * (s - 1)) * (0.6 + 0.4 * k)); ballShadow.material.opacity = 0.25 + 0.75 * k;
+  ballShadow.visible = !LOW;   // the low level draws its own blob under the ball
+  // trail: the last 0.18 s of a hard-hit ball, sampled from the match file (smooth at any frame rate, and right in replays)
+  let n = 0, prev = null;
+  for (let k = 0; k <= TRAIL_N; k++) {
+    const tk = st - (k / TRAIL_N) * TRAIL_SECS, P = k ? ballAt(tk) : B;
+    if (Math.hypot(P.vx, P.vy) < TRAIL_FAST) break;   // the trail starts where the ball was hit
+    const [px, pz] = W(P.x, P.y), cur = _tb.set(px, 0.11 * s + Math.max(0, P.z), pz).clone();
+    if (prev) {
+      const len = prev.distanceTo(cur), r = 0.11 * s * Math.max(0.12, 0.8 * (1 - k / TRAIL_N));
+      if (len > 0.01 && len < 6) {
+        _tq.setFromUnitVectors(_up, _ta.copy(cur).sub(prev).normalize());
+        _m.compose(_ta.copy(prev).add(cur).multiplyScalar(0.5), _tq, _ts.set(r, len, r)); trail.setMatrixAt(n++, _m);
+      }
+    }
+    prev = cur;
+  }
+  trail.count = n; trail.instanceMatrix.needsUpdate = true;
+}
 
 // ---------- reading the match file ----------
 function rowAt(t) {   // index of the last frame at or before t
@@ -628,8 +682,7 @@ function draw(t, dtReal, speed = 1) {
   if (jumped) figs.forEach(f => (f.last = null));
   lastScene = st; lastKind = shot.kind;
   const B = ballAt(st), [bx, bz] = W(B.x, B.y);
-  ball.position.set(bx, 0.11 + Math.max(0, B.z), bz);
-  ball.rotation.x += B.vy * dtReal * speed / 0.11 * 0.5; ball.rotation.z -= B.vx * dtReal * speed / 0.11 * 0.5;
+  placeBall(B, bx, bz, st, dtReal, speed);
   if (DEMO) { demo(performance.now() / 1000, dtReal); if (LOW) scene.updateMatrixWorld(); }
   else {
     // only players in the picture are animated and drawn (the skinned meshes can't cull themselves: their bounds don't follow the animation)
