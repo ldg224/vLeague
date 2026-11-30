@@ -1,12 +1,11 @@
-// Editor -> Advent (S-53): how many clubs opened each door of the Advent calendar, and which ones. One row per door: the item behind it,
+// Editor -> Advent (S-53): how many clubs opened each door of the Advent calendar, and which ones. One row per door (no items shown, the user 1 Dec 2026):
 // "7 of 11" opened, and whether it's today's, gone or still to come; a row opens to list the clubs that opened it (with when) and the
 // ones that didn't. Reads advent_state() (the office sees every door's item) and advent_opens (the office reads every club's rows, 0103).
 //   adventEdView() -> the tab's shell;  mountAdventEd({ db, esc, explain, clubs, crest }) -> fills it in
-import { ITEMS, adventDay, dayName } from './advent.js';
+import { adventDay, dayName } from './advent.js';
 
 export const adventEdView = () => '<h1>Advent</h1><div id="ae-root"><p class="quiet">Loading…</p></div>';
 
-const itemLabel = (item, amount) => item === 'coins' ? `${Number(amount || 0).toLocaleString('en-AU')} Coins` : ITEMS[item]?.name || item || '';
 const at = t => new Date(t).toLocaleString('en-AU', { timeZone: 'Australia/Melbourne', weekday: 'short', hour: 'numeric', minute: '2-digit' });
 
 // The doors with their counts: [{ day, item, amount, opened: [{ club, opened_at }] }]. Clubs no longer in the league are left out.
@@ -29,7 +28,7 @@ export async function mountAdventEd({ db, esc, explain, clubs, crest }) {
   const row = d => {
     const k = d.opened.length, open = new Set(d.opened.map(o => o.club));
     const when = d.day === today ? 'Today' : d.day < today ? 'Closed' : `Opens ${dayName(d.day).slice(0, 3)} ${d.day} Dec`;
-    const head = `<summary><span class="ae-door"><b>Door ${d.day}</b> <span>${esc(dayName(d.day).slice(0, 3))} ${d.day} Dec · ${esc(itemLabel(d.item, d.amount))}</span></span>
+    const head = `<summary><span class="ae-door"><b>Door ${d.day}</b> <span>${esc(dayName(d.day).slice(0, 3))} ${d.day} Dec</span></span>
       <span class="ae-count${d.day === today ? ' is-today' : ''}"><b>${d.day > today ? '–' : `${k} of ${n}`}</b> <span>${when}</span></span></summary>`;
     if (d.day > today) return `<details class="dr-team ae-row">${head}<p class="ed-hint ae-body">Not open yet.</p></details>`;
     const missed = live.filter(cl => !open.has(cl.code)).map(cl => `<li>${who(cl.code)}</li>`).join('');
@@ -40,7 +39,7 @@ export async function mountAdventEd({ db, esc, explain, clubs, crest }) {
 
   const t = rows.find(d => d.day === today);
   const lead = today < 1 ? 'The calendar opens on 1 December.' : today > 25 ? 'The calendar has finished.'
-    : t ? `Today is door ${today} (${esc(itemLabel(t.item, t.amount))}): ${t.opened.length} of ${n} clubs have opened it. A door can only be opened on its own day.` : `Today is ${today} December: no door today.`;
+    : t ? `Today is door ${today}: ${t.opened.length} of ${n} clubs have opened it. A door can only be opened on its own day.` : `Today is ${today} December: no door today.`;
   const past = rows.filter(d => d.day < today && d.day <= 24), total = past.reduce((s, d) => s + d.opened.length, 0);
   root.innerHTML = `<p class="ed-hint">${lead}${past.length ? ` Doors so far: ${total} of ${past.length * n} opened.` : ''}</p>
     <section class="ae-doors">${rows.map(row).join('')}</section>`;
