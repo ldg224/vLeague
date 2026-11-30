@@ -104,7 +104,7 @@ export const ITEMS = {
   boost_plus: { name: '+1 Boosted Captain', does: 'One more Boosted Captain use this season. It’s on your team sheet now.', kind: 'now' },
   goal_graphic: { name: 'Festive goal graphic', does: 'A snowy GOAL with your crest when you score, until Boxing Day.', kind: 'look' },
   kit_slot: { name: '+1 kit unlock', does: 'A fourth special kit to design and wear, for good.', kind: 'look' },
-  golden_captain: { name: 'Golden Captain', does: 'Your captain plays at +2 attack and defence for one match, and the team never drops. Allowed in any round, preseason included.', kind: 'sheet' },
+  golden_captain: { name: 'Golden Captain', does: 'For one match your captain plays at +2 attack and defence and the rest of your squad at +0.5, and the team never drops. Allowed in any round, finals and preseason included.', kind: 'sheet' },
 };
 // Short names for inside a door, where there's little room.
 const SHORT = { keeper_gloves: 'Gloves', oranges: 'Oranges', deadball_socks: 'Socks', boost_plus: '+1 Boost', goal_graphic: 'Goal graphic', kit_slot: '+1 kit', golden_captain: 'Golden Captain', santa_hats: 'Santa hats', golden_boots: 'Golden boots', sports_drink: 'Sports drink', team_talk: 'Team talk' };

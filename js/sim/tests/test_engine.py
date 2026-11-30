@@ -517,6 +517,11 @@ class AdventItems(unittest.TestCase):
         self.assertIsNone(team.boost)
         self.assertEqual(team.items, {'golden_captain': '0005'})
         self.assertAlmostEqual(self.gain(lg, team, '0005', 'finishing'), TUNING['rating_slope'] * 0.95 * 2, delta=0.2)   # +2 rating
+        self.assertEqual(team.mods.total('0005'), (2.0, 2.0))
+        for p in team.players + team.bench:   # everyone else +0.5, the bench too (so a sub keeps it)
+            if p.id != '0005':
+                self.assertEqual(team.mods.total(p.id), (0.5, 0.5))
+        self.assertAlmostEqual(self.gain(lg, team, '0006', 'finishing'), TUNING['rating_slope'] * 0.95 / 2, delta=0.11)
         lg, team = self.build({'golden_captain': True}, captain='nobody')
         self.assertEqual(team.items, {})
 

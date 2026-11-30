@@ -7,7 +7,8 @@ item that couldn't play is not spent.
     sports_drink     one player +0.5 offence and defence, all match
     keeper_gloves    the keeper in goal at kick-off +1 defence, all match
     golden_boots     one forward or midfielder +1 offence, all match
-    golden_captain   the captain +2 offence and defence, all match; never the Boosted Captain's drop (it replaces a boost on the same sheet)
+    golden_captain   the captain +2 offence and defence and everyone else in the squad +0.5, all match (the finale, the user 1 Dec 2026);
+                     never the Boosted Captain's drop (it replaces a boost on the same sheet)
     oranges          the whole team +0.2 offence and defence in the second half
     team_talk        the whole team +0.3 offence and defence from the 75th minute while losing
     deadball_socks   penalties and direct free kicks hit as if the taker had +1 offence (Match._shoot)
@@ -25,6 +26,8 @@ ORANGES = 0.2
 TALK = 0.3
 TALK_FROM_MINUTE = 75
 BOOST_DROP = -0.5
+GOLDEN_CAPTAIN = 2.0
+GOLDEN_TEAM = 0.5   # everyone but the captain, bench included (1 Dec 2026: 110-match test, wins 52 -> 67% v an equal side; the old +2 alone was worth no more than a boost)
 DEADBALL_FINISHING = 0.0475   # what +1 offence adds to finishing (ratings.derive: 0.95 x 5 points per rating point), as a fraction
 
 
@@ -126,7 +129,9 @@ def setup(team, squad, attributes, form, boosted, picks):
     used = {}
     m = Mods(team, squad, attributes, form)
     if 'golden_captain' in picks and cap:
-        m.add(cap.id, 2.0, 2.0)
+        for p in team.players + team.bench:
+            up = GOLDEN_CAPTAIN if p is cap else GOLDEN_TEAM
+            m.add(p.id, up, up)
         used['golden_captain'] = str(cap.id)
         boosted = False                       # the Golden Captain is the better boost and never drops the team
     if boosted and cap:
