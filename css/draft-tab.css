@@ -229,7 +229,6 @@
   .lg-draft .dr-p { grid-template-columns: 36px minmax(0, 1fr) auto; }
   .lg-draft .dr-p .rts { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .dr-fit input, .dr-fit input::after, .lg-draft .dr-team summary > .ic { transition: none; } }
 
 /* ---------- the roster colours (user, 11 Oct 2026): goalkeeper yellow, defence red, midfield purple, attack blue ---------- */
 .lg-draft, .dr-dialog { --pos-gk: #f4c430; --pos-def: #ef5350; --pos-mid: #ba68c8; --pos-fwd: #42a5f5; }

@@ -40,7 +40,6 @@ body.mp-fs-open :has(.mp-screen.mp-fs) { transform: none !important; filter: non
 .mp-screen.mp-fs.mp-idle .mp-controls { opacity: 0; pointer-events: none; }
 .mp-screen.mp-fs.mp-idle { cursor: none; }
 body.mp-fs-open { overflow: hidden; }
-@media (prefers-reduced-motion: reduce) { .mp-screen.mp-fs .mp-controls { transition: none; } }
 .mp-big { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 76px; height: 76px; border-radius: 50%; border: 0; background: rgba(10,15,25,.72); color: #fff; font-size: 2rem; cursor: pointer; box-shadow: 0 0 0 3px rgba(255,255,255,.85), 0 10px 30px rgba(0,0,0,.5); backdrop-filter: blur(4px); }
 .mp-big:hover { background: rgba(10,15,25,.9); }
 .mp-big .ic { width: 1em; height: 1em; vertical-align: middle; fill: currentColor; }
@@ -66,7 +65,6 @@ body.mp-fs-open { overflow: hidden; }
 /* vLeague additions */
 .mp-pill { display: inline-flex; align-items: center; gap: 6px; margin-left: 10px; padding: 2px 10px; border-radius: 999px; background: var(--live-bg, #3a1010); color: var(--live-fg, #ff5252); font: 700 .72rem var(--font); letter-spacing: .08em; text-transform: uppercase; vertical-align: middle; }
 .mp-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: pulse 1.6s ease-in-out infinite; }
-.reduce-motion .mp-pill .dot { animation: none; }
 .mp-head .card-title { font-size: 1.05rem; }
 /* A live match can be rewound, paused and played, and jumped back to live; there is no speed control and the big play button is off. */
 .mp-live .mp-big { display: none !important; }

@@ -32,6 +32,6 @@ export function weekBarArrow(main, e) {
   const arrow = e.target.closest('.wk-arrow');
   if (!arrow) return false;
   const tabs = main.querySelector('.weektabs');
-  tabs?.scrollBy({ left: Number(arrow.dataset.wk) * tabs.clientWidth * 0.7, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  tabs?.scrollBy({ left: Number(arrow.dataset.wk) * tabs.clientWidth * 0.7, behavior: 'smooth' });
   return true;
 }

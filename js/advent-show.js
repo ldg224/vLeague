@@ -1,6 +1,6 @@
 // The Advent cutscene (S-53, the user's design, 29 Nov 2026): the container from the locker shakes harder and harder while it pulses white faster
 // and faster (as a Pokémon evolving), a moment's freeze, a flash, and it smashes; the prize shoots up into a starry sky, bursts, and comes back as a card
-// with an OK button. About five seconds; a tap skips to the card. With reduced motion only the card shows.
+// with an OK button. About five seconds; a tap skips to the card.
 //   playReveal(lib, { model, tier, colour, day, name, does, iconSvg, sound }) -> Promise (resolves when OK is pressed)
 // Timeline (seconds): 0 fade in · 0.15 drop in · 0.9 to 3.3 hops and pulses, faster · 3.3 freeze · 3.44 flash and smash · 3.56 launch · 4.7 burst · 4.85 the card.
 import { glowTexture } from './advent-3d.js';
@@ -36,7 +36,7 @@ function ringTexture(T) {
 
 export function playReveal(lib, o) {
   const { T, EffectComposer, RenderPass, UnrealBloomPass, OutputPass, RoomEnvironment } = lib;
-  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('reduce-motion');
+  const calm = false;
   const lite = document.documentElement.classList.contains('lite');
   const ov = document.createElement('div');
   ov.className = `adx adx-${o.tier}${calm ? ' is-calm' : ''}`; ov.style.setProperty('--adx', o.colour);

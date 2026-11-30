@@ -65,7 +65,7 @@ canvas.lg-prop { filter: none; }
 @media (max-width: 767px) { .lg-props { --prop: .5; } }
 
 /* ---------- the clubs' band ---------- */
-/* The two washes drift a little, each at its own slow pace (registered properties so the gradient centres can animate); still when reduced motion is on. */
+/* The two washes drift a little, each at its own slow pace (registered properties so the gradient centres can animate). */
 @property --hx { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
 @property --hy { syntax: "<percentage>"; inherits: false; initial-value: 55%; }
 @property --ax { syntax: "<percentage>"; inherits: false; initial-value: 100%; }
@@ -172,7 +172,6 @@ canvas.lg-prop { filter: none; }
   .mh-scorers .is-home, .mh-scorers .is-away { padding-inline: 0; }
   .mh-tabs { padding: 0 6px; }
 }
-@media (prefers-reduced-motion: reduce) { .mh * { transition: none; animation: none; } .mh-band::before, .mh-band::after { animation: none; } }
 
 /* The match viewer (WR-41), right under the header: the old Game centre's player (css/viewer.css) set into a league-page card */
 #mh-player:not(:empty) { margin-bottom: 16px; }
@@ -191,5 +190,5 @@ canvas.lg-prop { filter: none; }
    Paused, not removed, so nothing jumps. (B-33: they used to stop as soon as the player was on the page, playing or not; they are cheap now, so they move until you press play.) */
 .mp-playing .mh-band::before, .mp-playing .mh-band::after, .mp-playing .lg-card::after, .mp-playing .lg::before, .mp-playing .lg-card,.mp-playing .lg-card::before, .mp-playing .lg-tabs::before, .mp-playing .lg-backbar::before { animation-play-state: paused !important; }
 
-/* Lite mode and reduced motion: the header's glow stays where it is (moving it restyled the page every frame). */
-.lite .mh-band::before, .lite .mh-band::after, .reduce-motion .mh-band::before, .reduce-motion .mh-band::after { animation: none; }
+/* Lite mode: the header's glow stays where it is (moving it restyled the page every frame). */
+.lite .mh-band::before, .lite .mh-band::after { animation: none; }

@@ -73,7 +73,6 @@
 .dots.drag .thumb { transition: none; cursor: grabbing; box-shadow: 0 0 0 7px color-mix(in oklab, var(--club, var(--brand)) 30%, transparent); }
 .dots:has(button:focus-visible) .thumb { outline: 2px solid var(--text); outline-offset: 3px; }
 .tac-ends { display: flex; justify-content: space-between; color: var(--faint); font: 400 var(--fs-xs) var(--font); }
-@media (prefers-reduced-motion: reduce) { .thumb { transition: none; } }
 
 /* ---------- phones ---------- */
 @media (max-width: 767px) {

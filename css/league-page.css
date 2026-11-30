@@ -125,8 +125,6 @@
   .lg-season-btn:hover { border-color: color-mix(in oklab, var(--line), var(--text) 25%); }
   .lg-season-menu [data-season]:hover, .lg-season-all:hover { background: var(--surface-hover); }
 }
-@media (prefers-reduced-motion: reduce) { .lg-season-btn > .ic { transition: none; } }
-.reduce-motion .lg-season-btn > .ic { transition: none; }
 
 .lg-tools { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .lg-tool {
@@ -154,8 +152,7 @@
   background: var(--tab-accent);
   transition: transform .25s cubic-bezier(.3, .7, .2, 1), width .25s cubic-bezier(.3, .7, .2, 1);
 }
-.lg-bar.still, .reduce-motion .lg-bar { transition: none; }
-@media (prefers-reduced-motion: reduce) { .lg-bar { transition: none; } }
+.lg-bar.still { transition: none; }
 .lg-live {
   padding: 1px 6px; border-radius: 999px; background: var(--res-l); color: #fff;
   font: 700 var(--fs-xs)/1.4 var(--font); font-style: normal; letter-spacing: .02em;
@@ -261,8 +258,6 @@
   .lg-bottom a:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r-sm); }
   .lg-live-dot { position: absolute; top: 3px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--res-l); box-shadow: 0 0 0 2px var(--surface); }
 }
-@media (prefers-reduced-motion: reduce) { .lg-bi { transition: none; } }
-.reduce-motion .lg-bi { transition: none; }
 
 @media (max-width: 767px) {
   .lg { padding: 12px 12px max(20px, env(safe-area-inset-bottom)); gap: 12px; }
@@ -290,7 +285,7 @@
 @media (min-width: 992px) and (max-width: 1179px) { .lg-trio .lg-card { padding-inline: 16px; } }
 
 /* Topographic lines behind everything (user, 11 Oct 2026): the white contour tile, very faint, drifting and breathing slowly.
-   The layer is larger than the screen and the tile repeats, so no edge ever shows; it sits under the cards. Still when reduced motion is on. */
+   The layer is larger than the screen and the tile repeats, so no edge ever shows; it sits under the cards. */
 .lg { position: relative; isolation: isolate; }
 .lg::before {
   content: ""; position: fixed; inset: -12%; z-index: -1; pointer-events: none;
@@ -305,12 +300,11 @@
    repainted the whole screen every frame. The layer reaches 700 px further left and 350 px further up to cover the slide. Same path, same speed. */
 @keyframes lg-topo-drift { from { translate: 0 0; } to { translate: 700px 350px; } }
 .lg::before { inset: calc(-12% - 350px) -12% -12% calc(-12% - 700px); }
-@media (prefers-reduced-motion: reduce) { .lg::before { animation: none; } .lg::before { transition: none; } }
 
 /* White silk in every dark card (user, 11 Oct 2026): the picture is a bit bigger than the card and slowly slides the opposite way to the
    contour lines (up and to the left, where they drift down and to the right), breathing the opposite way too. Each card starts at its own
    point of the slide and may be flipped (js/league.js sets --fph, --fph2, --fsx, --fsy, --fdl), so no two look alike. It fades in once the
-   picture is loaded (the same moment as the contour lines), so loading never looks odd. Still when reduced motion is on. */
+   picture is loaded (the same moment as the contour lines), so loading never looks odd. */
 .lg-card::before {
   content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
   background: var(--fabric) 100% 100% / 135% 135% no-repeat;
@@ -357,7 +351,6 @@
   animation: lg-silk-in 2.6s cubic-bezier(.22, .61, .36, 1) backwards, lg-silk-drift 56s ease-in-out -20s infinite alternate, lg-silk-swell 24s ease-in-out -8s infinite alternate-reverse;
 }
 :root:not([data-theme="light"]) .lg.topo-ready.silk-seen .lg-tabs::before, :root:not([data-theme="light"]) .lg.topo-ready.silk-seen .lg-backbar::before { animation: lg-silk-drift 56s ease-in-out -20s infinite alternate, lg-silk-swell 24s ease-in-out -8s infinite alternate-reverse; }
-@media (prefers-reduced-motion: reduce) { .lg.topo-ready .lg-card::before, :root .lg.topo-ready .lg-card::before { animation: none; background-position: 50% 50%; } :root:not([data-theme="light"]) .lg-card::after { animation: none; translate: calc((var(--gx0, 20%) - 50%) / 3) calc((var(--gy0, 20%) - 50%) / 3); } }
 
 /* ---------- The pages behind the header buttons (WR-26): My club, Settings, Kits ----------
    The same header card; the page's name sits under the wordmark, the button of the page you are on is marked, and a back row replaces the tabs. */
@@ -396,14 +389,11 @@
   animation: lg-due-ping 1.6s ease-out infinite;
 }
 @keyframes lg-due-ping { from { transform: scale(1); opacity: .7; } to { transform: scale(2.4); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .lg-due::after { animation: none; } }
 
 /* S-05: the flashing dot on the Vote tab while this manager has not voted (js/frame.js, js/gotw-html.js): the Club button's pulse, inline in the tab row and on the icon in the phone bar */
 .lg-need { position: relative; display: inline-block; flex: none; width: 9px; height: 9px; margin-left: 6px; border-radius: 50%; background: var(--amber); vertical-align: 2px; }
 .lg-need::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--amber); animation: lg-due-ping 1.6s ease-out infinite; }
 .lg-bi .lg-need { position: absolute; top: 2px; right: 10px; margin: 0; box-shadow: 0 0 0 2px var(--surface); }
-@media (prefers-reduced-motion: reduce) { .lg-need::after { animation: none; } }
-.reduce-motion .lg-need::after { animation: none; }
 
 /* The "Line-ups due shortly" pop-up (js/lineup-due.js): a darkened page, and a card of moving red and orange silk in the display type. */
 .lu-pop {
@@ -432,9 +422,8 @@
 .lu-go { background: #fff; color: #7a0d0d; border: 0; }
 .lu-later { background: transparent; color: #fff; border: 1px solid rgba(255, 255, 255, .5); }
 .lu-pop :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .lu-silk { animation: none; } }
 
-/* Neon glow round the pop-up: a bright orange edge with a red halo that breathes. Still when reduced motion is on. */
+/* Neon glow round the pop-up: a bright orange edge with a red halo that breathes. */
 .lu-pop {
   border-color: #ffb066;
   box-shadow: 0 0 6px 1px #ff9a1f, 0 0 22px 4px rgba(255, 90, 31, .65), 0 0 60px 12px rgba(229, 59, 31, .4), 0 24px 80px rgba(0, 0, 0, .6);
@@ -446,7 +435,6 @@
     box-shadow: 0 0 10px 2px #ffb347, 0 0 36px 9px rgba(255, 90, 31, .85), 0 0 100px 26px rgba(229, 59, 31, .55), 0 24px 80px rgba(0, 0, 0, .6);
   }
 }
-@media (prefers-reduced-motion: reduce) { .lu-pop { animation: none; } }
 
 /* Lite mode (B-33, Settings > Display > Lite mode; on by itself on phones, tablets and slower computers: the `lite` class on <html>). The slow effects
    behind the page kept a phone's processor busy all the time, even with nobody touching it (85 to 99% on the league page and My club): the light drifting
@@ -454,11 +442,9 @@
    and the silk and the light stay where they are, so the cards look the same, just still. "Reduced motion" now stills them too (it only followed the
    device's own setting before). */
 .lite .lg::before { display: none; }
-.reduce-motion .lg::before { animation: none; transition: none; }
-.lite .lg-card, .reduce-motion .lg-card { animation: none !important; --gx: var(--gx0, 20%); --gy: var(--gy0, 20%); }
-.lite .lg-card::after, .reduce-motion .lg-card::after { animation: none !important; translate: calc((var(--gx0, 20%) - 50%) / 3) calc((var(--gy0, 20%) - 50%) / 3); }
-:root.lite .lg-card::before, :root.lite .lg-tabs::before, :root.lite .lg-backbar::before, .lite .lu-silk,
-:root.reduce-motion .lg-card::before, :root.reduce-motion .lg-tabs::before, :root.reduce-motion .lg-backbar::before, .reduce-motion .lu-silk { animation: none !important; }
+.lite .lg-card { animation: none !important; --gx: var(--gx0, 20%); --gy: var(--gy0, 20%); }
+.lite .lg-card::after { animation: none !important; translate: calc((var(--gx0, 20%) - 50%) / 3) calc((var(--gy0, 20%) - 50%) / 3); }
+:root.lite .lg-card::before, :root.lite .lg-tabs::before, :root.lite .lg-backbar::before, .lite .lu-silk { animation: none !important; }
 
 /* The Advent tab (S-53, the user, 29 Nov 2026): a festive pill that stands out in December. Christmas red with a gold edge, a gold
    snowflake and a light dusting of snow; on hover a glint runs across it. The phone bar's icon sits in the same red pill. */
@@ -484,8 +470,6 @@
 @media (hover: hover) and (pointer: fine) {
   .lg-tabs a.lg-tab-xmas:hover .lg-xmas::after { opacity: 1; transform: translateX(560%) skewX(-20deg); transition: transform .7s ease, opacity .1s; }
 }
-@media (prefers-reduced-motion: reduce) { .lg-tabs a.lg-tab-xmas:hover .lg-xmas::after { transition: none; opacity: 0; } }
-.reduce-motion .lg-xmas::after { display: none; }
 @media (max-width: 767px) {
   .lg-bottom a[data-tab="advent"] .lg-bi, .lg-bottom a[data-tab="advent"][aria-current="page"] .lg-bi {
     background: radial-gradient(circle at 24% 30%, rgba(255, 255, 255, .65) 0 .8px, transparent 1.4px), radial-gradient(circle at 76% 70%, rgba(255, 255, 255, .55) 0 .8px, transparent 1.4px),

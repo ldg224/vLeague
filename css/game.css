@@ -70,8 +70,6 @@
 
 /* Jump bar: the page is one long scroll, so Stats, Line-ups and Timeline are one tap away (0.40.1) */
 html { scroll-behavior: smooth; }
-.reduce-motion { scroll-behavior: auto; }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 .gc-jump { position: sticky; top: 0; z-index: 20; display: flex; gap: 6px; padding: 8px 0; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); }
 .gc-jump a { padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); font: 600 .85rem var(--font); text-decoration: none; }
 .gc-jump a:hover, .gc-jump a:focus-visible { color: var(--text); border-color: var(--hc, var(--blue-400)); }

@@ -187,11 +187,11 @@ export function tableCard(rows, ctx, { filter = 'all', filters = true, hiddenCou
 // ---------- the reshuffle (browser only) ----------
 // When a filter changes the rows jump to their new places, as on FotMob: note where every row was (`rowTops` before the card is
 // redrawn), then `reshuffle` slides each moved row from its old place to its new one. Cells move rather than the <tr> (Safari is
-// unreliable with transforms on table rows), and a moving row is painted over the ones it passes. Skipped for reduced motion.
+// unreliable with transforms on table rows), and a moving row is painted over the ones it passes..
 export const rowTops = card => new Map([...card.querySelectorAll('tbody tr[data-code]')].map(tr => [tr.dataset.code, tr.getBoundingClientRect().top]));
 
 export function reshuffle(card, before) {
-  if (!before?.size || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (!before?.size) return;
   for (const tr of card.querySelectorAll('tbody tr[data-code]')) {
     const from = before.get(tr.dataset.code), dy = from == null ? 0 : from - tr.getBoundingClientRect().top;
     if (Math.abs(dy) < 2) continue;

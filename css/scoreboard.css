@@ -62,8 +62,6 @@
 .sb:not([data-look="classic"]):not([data-look="finals"]):not([data-look="grand_final"]):not([data-look="christmas"]):not([data-look="derby"]):not([data-themed]) .sb-board { background: var(--card); border: 2px solid var(--look); }
 
 @media (max-width: 640px) { .sb-board { padding: 14px 12px; gap: 8px; } .sb-plate { padding: 6px 12px; } }
-@media (prefers-reduced-motion: reduce) { .sb-board::after { animation: none !important; } }
-.reduce-motion .sb-board::after { animation: none !important; }
 
 /* Themed looks (1.17): the colours come from the look's theme (--t-*, set by js/looks.js), the decoration from its effects layer (.sb-fx).
    A new look needs no CSS here: add it to PRESETS in js/looks.js (docs/LOOKS.md). */
@@ -97,8 +95,6 @@
 @keyframes sb-bulb { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 @keyframes sb-twinkle { 0%, 100% { opacity: .15; transform: scale(.6); } 50% { opacity: 1; transform: scale(1); } }
 .sb[data-themed] .sb-team, .sb[data-themed] .sb-mid { z-index: 1; }
-@media (prefers-reduced-motion: reduce) { .sb-fx .fx, .sb-fx i { animation: none !important; } }
-.reduce-motion .sb-fx .fx, .reduce-motion .sb-fx i { animation: none !important; }
 
 /* A kick-off time (not a score) is smaller, so it clears the state label and any divider (0.40.1) */
 .sb .sb-mid strong.ko { font-size: clamp(1.7rem, 6vw, 2.5rem); }

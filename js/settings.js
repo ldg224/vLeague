@@ -2,7 +2,7 @@
 // the address), cards whose rows are split by grey strips like the Fixtures day strips, rows that open a menu or flip a switch (css/menus.css,
 // shared with My club), and beside them "Your vLeague": your last and next match drawn by the Fixtures tab's own row, so hiding results or
 // changing the clock shows straight away what it does. Synced settings go to Supabase through prefs.js; the device ones (theme, text size,
-// motion) stay in this browser and apply at once.
+// lite mode) stay in this browser and apply at once.
 import { enterPlace, styleCards } from './shell.js';
 import { esc, crestUrl } from './member.js';
 import { db, signOut } from './auth.js';
@@ -19,11 +19,10 @@ const CHOICES = {
   'email.draft': [['both', 'Your turn, and a warning'], ['turn', 'Your turn only'], ['off', 'Off']],
   theme: [['dark', 'Dark'], ['light', 'Light'], ['system', 'Same as this device']],
   text: [['100', 'Default'], ['112', 'Large'], ['125', 'Larger'], ['140', 'Largest']],
-  motion: [['system', 'Same as this device'], ['reduce', 'Reduced']],
   lite: [['auto', 'Automatic', 'On for phones, tablets and slower computers'], ['on', 'On', 'Still backgrounds and a lighter match video'], ['off', 'Off', 'Every effect, on any device']],
   clock: [['12', '12-hour'], ['24', '24-hour']],
 };
-const DEVICE_KEYS = new Set(['theme', 'text', 'motion', 'lite']);
+const DEVICE_KEYS = new Set(['theme', 'text', 'lite']);
 const labelOf = (key, v) => (CHOICES[key].find(([k]) => k === String(v)) || CHOICES[key][0])[1];
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -97,7 +96,6 @@ if (ctx) {
         strip('This device', 'Only here'),
         { kind: 'menu', id: 'theme', label: 'Theme', value: labelOf('theme', dev.theme) },
         { kind: 'menu', id: 'text', label: 'Text size', value: labelOf('text', dev.text) },
-        { kind: 'menu', id: 'motion', label: 'Motion', value: labelOf('motion', dev.motion) },
         { kind: 'menu', id: 'lite', label: 'Lite mode', value: labelOf('lite', dev.lite) },   // B-33: lighter drawing; Automatic = on for phones, tablets and slower computers
         strip('Every device', 'Follows your account'),
         { kind: 'menu', id: 'clock', label: 'Clock', value: labelOf('clock', p.clock) },

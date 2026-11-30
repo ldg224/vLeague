@@ -25,4 +25,3 @@
 .fx-round > summary .lk-btn { margin-left: auto; font-size: var(--fs-m); color: var(--text); }
 .fx-round > summary .lk-btn .lk-name { color: var(--text); }
 .fx-rtop .lk-btn { margin-left: auto; min-height: 32px; }
-@media (prefers-reduced-motion: reduce) { .lk-btn .ic { transition: none; } }

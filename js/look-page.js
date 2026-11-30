@@ -2,7 +2,7 @@
 //   - behind the cards, above the contour lines (.lg::before): what the look spills (confetti, snow...) and any fireworks, in a canvas fixed to the screen
 //   - in the bottom corners, in front of the cards but never in the way of a tap: the look's props (the tree and presents, the kangaroo, the trophy), with the tree's lights flashing
 //   startPageLook(look, theme, { paused }) : paused() says to hold still for now (a video is playing: see .mp-watching in css/match.css).
-// Still when reduced motion is on. Stops drawing by itself while the tab is hidden (requestAnimationFrame does).
+// Stops drawing by itself while the tab is hidden (requestAnimationFrame does).
 import { spillOf, pageSpillInk, SCENES } from './looks.js';
 import { drawPageSpill, drawFireworks } from './viewer/look-canvas.js';
 
@@ -45,7 +45,7 @@ export function startPageLook(look, theme, { paused = () => false } = {}) {
     document.body.append(cv); c = cv.getContext('2d');
   }
   const props = document.querySelector('.lg-props');
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('reduce-motion') || document.documentElement.classList.contains('lite');   // lite mode (B-33): the event's confetti and props hold still
+  const still = document.documentElement.classList.contains('lite');   // lite mode (B-33): the event's confetti and props hold still
   let t = 3, last = 0;
   const draw = () => {
     if (c) {

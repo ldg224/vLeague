@@ -34,8 +34,7 @@
   animation: ad-snow 40s linear infinite;
 }
 @keyframes ad-snow { to { transform: translateY(50%); } }
-.lite .ad-snow, .reduce-motion .ad-snow { animation: none; }
-@media (prefers-reduced-motion: reduce) { .ad-snow { animation: none; } }
+.lite .ad-snow { animation: none; }
 
 .ad-board-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .ad-title { margin: 0; font: 900 var(--fs-xl)/1 var(--font-display); font-stretch: 125%; text-transform: uppercase; letter-spacing: .01em; color: rgb(255 255 255 / .92); }
@@ -167,10 +166,6 @@
   .ad-door { border-radius: 8px; }
   .ad-title { font-size: var(--fs-l); }
 }
-@media (prefers-reduced-motion: reduce) {
-  .ad-door .ad-leaf, .ad-door.is-just .ad-leaf, .ad-door.is-just .ad-in > *, .ad-door.is-just .ad-in::after, .ad-reveal.is-just *, .ad-pill.is-ready::before { animation: none !important; transition: none; }
-}
-.reduce-motion .ad-door .ad-leaf, .reduce-motion .ad-door.is-just .ad-in > *, .reduce-motion .ad-reveal.is-just * { animation: none !important; transition: none; }
 
 /* ---------- The 3D locker room (js/advent-3d.js) ---------- */
 .ad-head-r { display: inline-flex; align-items: center; gap: 8px; }
@@ -228,7 +223,6 @@
 .adx-ok:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 @keyframes adx-ok { 50% { box-shadow: 0 0 0 8px rgb(255 210 122 / 0); } 0% { box-shadow: 0 0 0 0 rgb(255 210 122 / .55); } }
 .adx.is-calm .adx-card, .adx.is-calm .adx-icon, .adx.is-calm .adx-rays, .adx.is-calm .adx-ok { animation: none; }
-@media (prefers-reduced-motion: reduce) { .adx-card, .adx-icon, .adx-rays, .adx-ok, .adx-skip { animation: none; } }
 .adx-canvas { transition: filter .6s ease; }
 .adx.is-card .adx-canvas { filter: brightness(.6) saturate(1.1); }
 
@@ -258,7 +252,6 @@
 @keyframes adx-fall { 0% { opacity: 1; transform: translate3d(0, 0, 0) rotate(0); } 100% { opacity: 1; transform: translate3d(calc(var(--r) / 12), 110vh, 0) rotate(var(--r)); } }
 .adx.is-grand .adx-card { border-color: #ffd56b; box-shadow: 0 0 0 2px rgba(255, 213, 107, .5), 0 0 60px rgba(255, 190, 60, .55); }
 .adx.is-grand.is-card .adx-canvas { filter: brightness(.75); }
-@media (prefers-reduced-motion: reduce) { .adx-finale { display: none; } }
 .adx.is-grand .adx-card { position: relative; z-index: 4; }   /* the card sits over the finale layer */
 
 /* Door 24 in the locker room (S-53): from the tap, the room goes dark, gold spotlights sweep and strobe, the picture shakes; as the door
@@ -281,7 +274,6 @@
 .ad-shake-hard { animation: ad-shake-hard .09s linear 12; }
 @keyframes ad-shake { 25% { transform: translate(1.5px, -1px); } 50% { transform: translate(-1px, 1.5px); } 75% { transform: translate(1px, 1px); } }
 @keyframes ad-shake-hard { 25% { transform: translate(6px, -4px) rotate(.4deg); } 50% { transform: translate(-5px, 5px); } 75% { transform: translate(4px, 3px) rotate(-.4deg); } }
-@media (prefers-reduced-motion: reduce) { .ad-gfx { display: none; } .ad-shake, .ad-shake-hard { animation: none; } }
 .ad-gfx-rim { position: absolute; inset: 0; box-shadow: inset 0 0 0 6px rgba(255, 213, 107, .9), inset 0 0 90px 20px rgba(255, 180, 50, .55); animation: ad-gfx-rim .45s ease-in-out infinite alternate; }
 @keyframes ad-gfx-rim { from { opacity: .35; } to { opacity: 1; } }
 
@@ -313,5 +305,3 @@
 .ad-tz-go:focus-visible { outline: 2px solid #ffd76e; outline-offset: 2px; }
 .ad-tz-later { min-height: 44px; border: 0; background: none; color: var(--muted); font: 600 var(--fs-m) var(--font); cursor: pointer; }
 @media (hover: hover) { .ad-tz-go:hover { filter: brightness(1.08); } .ad-tz-later:hover { color: var(--text); } }
-@media (prefers-reduced-motion: reduce) { .ad-tz-snow { animation: none; } }
-.reduce-motion .ad-tz-snow { animation: none; }

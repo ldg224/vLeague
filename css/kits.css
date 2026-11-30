@@ -195,8 +195,6 @@
   .kt-roles { grid-template-columns: minmax(0, 1fr); }
   .kt-tabs { margin: -12px -16px 4px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 }
-@media (prefers-reduced-motion: reduce) { .kt-help.glow, .kt-stage.revealed .kt-poster span { animation: none; } }
-.reduce-motion .kt-help.glow, .reduce-motion .kt-stage.revealed .kt-poster span { animation: none; }
 /* a phone: the four tabs are words only, so each fits its quarter */
 @media (max-width: 520px) { .kt-tabs { gap: 4px; } .kt-tabs svg { display: none; } .kt-tabs button { padding: 0 4px; } }
 /* the crest checkbox drawn as the site's switch, not the browser's box */
@@ -205,4 +203,3 @@
 .kt-check input:checked { background: var(--tab-accent, var(--brand)); }
 .kt-check input:checked::after { transform: translateX(18px); }
 .kt-check input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .kt-check input, .kt-check input::after { transition: none; } }

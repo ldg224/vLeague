@@ -177,4 +177,3 @@
 .ts-sub-warn { margin: 0; font-size: .88rem; color: var(--amber); }
 .ts-sub-actions { display: flex; align-items: center; gap: 14px; }
 .ts-sub-actions .ts-submit-btn { flex: 1; }
-@media (prefers-reduced-motion: reduce) { .ts-submit-btn { transition: none; } }

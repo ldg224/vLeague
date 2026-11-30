@@ -396,5 +396,3 @@
   .of-move { grid-template-columns: 28px minmax(0, 1fr) auto; }
   .of-move > .crest { display: none; }
 }
-@media (prefers-reduced-motion: reduce) { .of-bar-fill, .of-scale i { transition: none; } }
-.reduce-motion .of-bar-fill, .reduce-motion .of-scale i { transition: none; }

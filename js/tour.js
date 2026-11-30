@@ -3,7 +3,7 @@
 //   step: { target?: selector | [selectors] (omit to centre the card), title, text: string | () => string, tab?: any, tip?: string }
 //   before(step): called before each step is shown (the draft page uses it to switch tab); may be async.
 // The tour re-finds its target every frame, so it survives the page redrawing itself. It remembers it was seen in
-// localStorage ('vleague-tours'). Honours reduced motion (both the in-app setting and the OS one).
+// localStorage ('vleague-tours').
 const SEEN = 'vleague-tours';
 const store = {
   get() { try { return JSON.parse(localStorage.getItem(SEEN) || '{}'); } catch { return {}; } },
@@ -13,7 +13,7 @@ export const tourSeen = key => !!store.get()[key];
 
 const PAD = 8, GAP = 14;
 const el = (tag, cls, html = '') => { const e = document.createElement(tag); e.className = cls; e.innerHTML = html; return e; };
-const reduced = () => document.documentElement.classList.contains('reduce-motion') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const reduced = () => false;
 
 export function startTour(steps, { key, before } = {}) {
   if (document.querySelector('.tour')) return Promise.resolve();

@@ -24,7 +24,7 @@ const OUT = 'cubic-bezier(.16, 1, .3, 1)', BACK = 'cubic-bezier(.34, 1.56, .64, 
 let running = false;
 
 export function playBoostIntro(fixtureId, sides) {
-  if (running || !sides?.length || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if (running || !sides?.length || document.hidden) return;
   const todo = sides.filter(s => !played.has(`${fixtureId}:${s.code}`));
   if (!todo.length) return;
   running = true;

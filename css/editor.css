@@ -463,7 +463,6 @@ span.hi-pic svg { width: 45%; height: 45%; }
 .hi-chev svg { width: 18px; height: 18px; }
 .hi-row[aria-expanded="true"] .hi-chev { transform: rotate(180deg); }
 .hi-season-item.open > .hi-row { background: color-mix(in oklab, var(--brand) 8%, transparent); }
-@media (prefers-reduced-motion: reduce) { .hi-chev { transition: none; } }
 /* The season's form */
 .hi-form { display: grid; gap: 16px; padding: 16px; background: var(--surface-sunk); border-top: 1px solid var(--line); }
 .hi-fields { display: flex; flex-wrap: wrap; gap: 12px 16px; }

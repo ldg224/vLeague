@@ -140,4 +140,3 @@ body:not(.su-edit) .su-cnote { display: none; }
   .su-fx .fx-list { margin-bottom: -16px; }
 }
 @media (max-width: 480px) { .su-colours { grid-template-columns: 1fr; } }
-@media (prefers-reduced-motion: reduce) { .su-field input, .su-drop { transition: none; } }

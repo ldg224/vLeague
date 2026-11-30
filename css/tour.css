@@ -62,7 +62,3 @@
 @keyframes tour-glow { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--club) 35%, transparent); } }
 
 @media (max-width: 640px) { .tour-card { padding: 16px 16px 14px; } .tour-title { font-size: 1.15rem; } }
-html.reduce-motion .tour, html.reduce-motion .tour-spot, html.reduce-motion .tour-card, html.reduce-motion .tour-card.in > *, html.reduce-motion .dr-help.glow { animation: none !important; transition: none !important; }
-@media (prefers-reduced-motion: reduce) {
-  .tour, .tour-spot, .tour-card, .tour-card.in > *, .tour-dots i, .dr-help.glow { animation: none !important; transition: none !important; }
-}

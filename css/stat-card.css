@@ -183,7 +183,6 @@
 }
 :root[data-theme="light"] .is-pinned .sc.has-lead { --ring: var(--cl, var(--line)); box-shadow: 0 0 12px color-mix(in oklab, var(--ring) 30%, transparent); }
 @keyframes sc-shine { to { --ang: 360deg; } }
-@media (prefers-reduced-motion: reduce) { .is-pinned .sc.has-lead { animation: none; --gx: var(--gx0, 20%); --gy: var(--gy0, 20%); } }
 @media (min-width: 1100px) { .is-pinned .sc-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; } }
 
 /* A player's portrait (js/portrait.js) with the club crest on its corner. */
@@ -193,5 +192,5 @@
 .sp-banner .sc-pf { margin-right: 6px; }
 .sp-banner .sc-pfc { background: color-mix(in oklab, var(--c) 85%, #000); box-shadow: 0 0 0 2px var(--c); }
 
-/* Lite mode and reduced motion: the leader card's ring and light hold still. */
-.lite .is-pinned .sc.has-lead, .reduce-motion .is-pinned .sc.has-lead { animation: none; }
+/* Lite mode: the leader card's ring and light hold still. */
+.lite .is-pinned .sc.has-lead { animation: none; }

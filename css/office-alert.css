@@ -26,4 +26,3 @@
 @media (hover: hover) { .oa-x:hover { background: var(--surface-hover); color: var(--text); } .oa-go:hover { filter: brightness(1.06); } }
 @media (max-width: 767px) { .oa { right: 12px; left: 12px; width: auto; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } }
 @keyframes oa-in { from { opacity: 0; transform: translateY(8px); } }
-@media (prefers-reduced-motion: reduce) { .oa { animation: none; } }

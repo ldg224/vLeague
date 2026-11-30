@@ -3,6 +3,14 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.52.2 (2026-12-01)
+
+Headlines: Reduced motion removed
+
+**Removed:** reduced motion, everywhere. The site no longer follows the phone or computer's "reduce motion" setting, and the Motion option is gone from Settings > Display, so every animation (intros, reveals, glows, the advent calendar, the tour, the table moves) plays for everyone. Lite mode still turns the heavy effects off for those who want it.
+
+Database change: none.
+
 ## 1.52.1 (2026-11-30)
 
 Headlines: Keepers stop parrying shots into their own net

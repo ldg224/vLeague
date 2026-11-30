@@ -5,7 +5,7 @@
 //   mountLockerRoom(host, { doors, today, tier(item), iconUrl(item), open(day) -> Promise<{ item, amount }>, reveal(day, got) -> Promise, failed(err) })
 //     -> { update(doors, today), open(day), destroy() } or null when WebGL or three.js can't be had (the flat calendar stays)
 // Phones (narrow boxes) see four lockers across and swipe along the bank; it starts on today's locker. Desktop sees the whole bank and the camera
-// leans a little with the mouse. Lite mode and reduced motion: no shadows, no bloom, no lean, and the walk-up is a cut.
+// leans a little with the mouse. Lite mode: no shadows, no bloom, no lean, and the walk-up is a cut.
 import { loadThree } from './advent-three.js';
 
 const CELL_W = 0.46, CELL_H = 0.56, COLS = 8, ROWS = 3, BASE = 0.15;
@@ -96,7 +96,7 @@ export async function mountLockerRoom(host, o) {
   let lib;
   try { lib = await loadThree(); } catch { return null; }
   const { T, GLTFLoader, RoomEnvironment, EffectComposer, RenderPass, UnrealBloomPass, OutputPass } = lib;
-  const lite = document.documentElement.classList.contains('lite'), calm = matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('reduce-motion');
+  const lite = document.documentElement.classList.contains('lite'), calm = false;
   let renderer;
   try { renderer = new T.WebGLRenderer({ antialias: !lite, powerPreference: 'high-performance' }); } catch { return null; }
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, lite ? 1.5 : 2));

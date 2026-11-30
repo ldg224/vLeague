@@ -63,4 +63,3 @@
 }
 /* the shirt number before the name, quieter than the name */
 .tw-n i { font-style: normal; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
-@media (prefers-reduced-motion: reduce) { .tw-pillbtn .tw-ic { transition: none; } }

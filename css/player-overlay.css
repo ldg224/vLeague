@@ -17,8 +17,6 @@ html.po-open { overflow: hidden; }
 .po .pp .pp-head { padding-right: 68px; }
 .pp-loading { margin: 0; padding: 48px 16px; text-align: center; color: var(--muted); font: 400 var(--fs-m) var(--font); }
 @keyframes po-in { from { opacity: 0; transform: translateY(14px) scale(.985); } }
-@media (prefers-reduced-motion: reduce) { .po[open] { animation: none; } }
-.reduce-motion .po[open] { animation: none; }
 @media (max-width: 640px) {
   .po { width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
   .po-body { padding: 12px; }

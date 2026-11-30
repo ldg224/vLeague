@@ -27,4 +27,3 @@
 .live { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 999px; background: var(--live-bg); color: var(--live-fg); font-family: var(--font-display); font-weight: 700; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; }
 .live .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--live-fg); animation: pulse 1.6s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .25; } }
-@media (prefers-reduced-motion: reduce) { .live .dot { animation: none; } }

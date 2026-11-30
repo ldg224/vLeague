@@ -96,8 +96,6 @@
   .set-name { font-size: var(--fs-l); }
   .set-ghost { font-size: 48px; width: 70%; }
 }
-@media (prefers-reduced-motion: reduce) { .set-switch, .set-switch::after { transition: none; } }
-.reduce-motion .set-switch, .reduce-motion .set-switch::after { transition: none; }
 /* the heading as on the Stats tab (member.css still colours a page's h1 blue and larger) */
 .lg-sub .set-head .sc-title { margin: 0; color: var(--text-strong); font: 700 var(--fs-xl)/1.1 var(--font-display); font-stretch: 125%; letter-spacing: 0; }
 /* the last row runs to the card's foot; the save line, when it has something to say, sits under it */

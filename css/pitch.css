@@ -44,7 +44,6 @@
 .pt-slot.sel .pt-disc { transform: scale(1.12); transform-origin: 50% 100%; background: var(--club); color: var(--navy); box-shadow: 0 0 0 4px color-mix(in srgb, var(--club) 35%, transparent), 0 6px 16px rgba(0,0,0,.4); }
 .pt-slot:focus-visible { outline: none; }
 .pt-slot:focus-visible .pt-disc { outline: 2px solid var(--focus); outline-offset: 3px; }
-@media (prefers-reduced-motion: reduce) { .pt-edit .pt-disc { transition: none; } }
 
 /* Player portraits (js/portrait.js) in the discs: a taller rounded card holds the whole head and shoulders (in the club's real kit when there is one), and the
    slot name is a small tag on its corner. The pitch is dark in both themes, so the portrait gets a lighter backdrop and outline. */

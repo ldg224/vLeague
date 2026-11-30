@@ -151,8 +151,6 @@ html.st-intro-open { overflow: hidden; }
 @keyframes st-glint { from { stroke-dashoffset: 8; opacity: 1; } to { stroke-dashoffset: -100; opacity: 0; } }
 @keyframes st-letter { from { transform: translateY(110%); } }
 @keyframes st-rise { from { opacity: 0; transform: translateY(18px); } }
-@media (prefers-reduced-motion: reduce) { .st-intro, .st-reveal .lg-card { display: none; animation: none; } }
-.reduce-motion .st-intro { display: none; }
 
 /* ---- the score prediction card: both clubs, the two scores with a + and a - under each ---- */
   background: linear-gradient(100deg, color-mix(in oklab, var(--cc) 60%, transparent) 0 49%, color-mix(in oklab, var(--ca) 60%, transparent) 51% 100%); }
@@ -166,8 +164,6 @@ html.st-intro-open { overflow: hidden; }
 .st-sheet .st-chips { justify-content: center; } .st-sheet .st-pays { text-align: center; } .st-sheet .st-go { justify-content: center; }
 .st-btn.primary.is-over { background: var(--brand-grad); }
 @keyframes st-sheet { from { transform: translateY(24px); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .st-sheet { animation: none; } }
-.reduce-motion .st-sheet { animation: none; }
 /* the score card's bottom bar, the same height as the OVER and UNDER buttons so a row lines up */
 
 /* ---- the leaderboard along the top ---- */
@@ -231,7 +227,6 @@ html.st-intro-open { overflow: hidden; }
 .st-rr[disabled].on { opacity: 1; cursor: default; }
 @media (hover: hover) { .st-rr:not([disabled]):not(.on):hover { border-color: color-mix(in oklab, var(--k) 70%, var(--line)); background: color-mix(in oklab, var(--k) 12%, var(--surface)); } }
 .st-rr:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { .st-rr { transition: none; } }
 @media (max-width: 560px) { .st-rr { min-height: 84px; padding: 8px 4px; } .st-rr b { font-size: var(--fs-s); } }
 
 /* A Summer Cup match (S-51): the cup's badge, a gold outline and the stat line in the cup's ink. Same size as every other card, so a round's grid still lines up.

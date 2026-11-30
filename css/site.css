@@ -202,10 +202,6 @@ a { color: var(--brand); }
 .login-foot a { color: var(--faint); text-decoration: none; }
 .login-foot a:hover { color: var(--muted); }
 
-@media (prefers-reduced-motion: reduce) {
-  .pitch .ring, .pitch line { animation: none; stroke-dashoffset: 0; }
-  .float label, .float input { transition: none; }
-}
 @media (max-height: 640px) { .mark { margin-bottom: 10px; } .mark img { width: 48px; height: 62px; } }
 
 .btn {
@@ -228,9 +224,6 @@ a { color: var(--brand); }
 .msg.info { background: var(--tint-bg); border: 1px solid var(--tint-border); color: var(--tint-text); }
 
 /* Settings → Reduce motion (0.7): the same as the system setting, for this device. */
-html.reduce-motion *, html.reduce-motion *::before, html.reduce-motion *::after {
-  animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important;
-}
 
 /* Rating colours (0.11.1): conditional formatting on offense/defense 1 to 10, from red (weak) to green (outstanding).
    A tinted background with normal text, so it reads on both the dark and the light theme. */

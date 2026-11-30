@@ -15,7 +15,7 @@ const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module
 const LOGO_MAX = 384, LOGO_BYTES = 240 * 1024, ART_BYTES = 1400 * 1024;
 const kitLogoUrl = path => (path ? `${SUPABASE_URL}/storage/v1/object/public/kits/${path}` : '');
 const image = url => new Promise(res => { if (!url) return res(null); const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => res(null); i.src = url; });
-const reduceMotion = () => document.documentElement.classList.contains('reduce-motion') || document.documentElement.classList.contains('lite') || matchMedia('(prefers-reduced-motion: reduce)').matches;   // lite mode (B-33) too: the 3D kit doesn't turn by itself
+const reduceMotion = () => document.documentElement.classList.contains('lite');   // lite mode (B-33) too: the 3D kit doesn't turn by itself
 const STATUS = {
   pending: ['wait', 'Saved. It shows everywhere the next time anyone loads a page.'],
   approved: ['ok', 'Your logo is live. Everyone can see it.'],
@@ -229,7 +229,7 @@ async function run(init) {
       view(s) { if (!renderer) return; goAz = s === 'back' ? Math.PI : 0; el = 0.1; spin = false; spinBtn()?.setAttribute('aria-pressed', 'false'); kick(); },
       zoom(f) { dist = Math.min(fit * 1.5, Math.max(fit * 0.5, dist * f)); idleAt = Date.now() + 4000; kick(); },
       toggleSpin() { spin = !spin; idleAt = 0; kick(); return spin; },
-      // Saved: the player turns once all the way round (the one big moment on the page). Not with reduced motion.
+      // Saved: the player turns once all the way round (the one big moment on the page)..
       reveal() { if (!renderer || reduceMotion()) return; reveal = { from: az, at: performance.now() }; kick(); },
     };
   })();
