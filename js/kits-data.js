@@ -1,5 +1,5 @@
 // Kits in the match views (S-23, S-20): load every club's kits and pick what each side wears in a match.
-//   loadKits()                        -> { CODE: { home, away, gk, special, special2, special3 } }, each { design, logoUrl, artUrl } (logo and whole-kit design only once approved)
+//   loadKits()                        -> { CODE: { home, away, gk, special, special2, special3, special4 } }, each { design, logoUrl, artUrl } (logo and whole-kit design only once approved)
 //   matchKits(kits, homeCode, awayCode, clubs) -> { home: { field, gk }, away: { field, gk } }, each a { design, logoUrl, main } or null
 // Rules: the home side wears its home kit. The away side wears its away kit only if it has made one and the two main colours clash
 // (S-20: the manager designs it, nothing is made up for them); otherwise its home kit. If the shirts still clash (no away or special kit made)
@@ -33,7 +33,7 @@ export async function loadFixtureKits(id, home, away) {
 const wrap = k => (k ? { ...k, main: k.design.colours[0] } : null);
 
 // colours: { CODE: '#rrggbb' } the clubs' own colours, used to judge a clash when a side has no kit yet.
-// picks: { CODE: 'home' | 'away' | 'special' | 'special2' | 'special3' } the kit each team wears: the Editor's choice for this match, else the team's locked sheet; no pick (or a kit that no longer exists) = automatic.
+// picks: { CODE: 'home' | 'away' | 'special' | 'special2' | 'special3' | 'special4' } the kit each team wears: the Editor's choice for this match, else the team's locked sheet; no pick (or a kit that no longer exists) = automatic.
 export function matchKits(kits, homeCode, awayCode, colours = {}, picks = {}) {
   const h = kits?.[homeCode] || {}, a = kits?.[awayCode] || {};
   const home = h[picks[homeCode]] || h.home || null;

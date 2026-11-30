@@ -11,7 +11,7 @@ import { tableRows } from './league-table.js';
 import { rating } from './places.js';
 import { suspensions } from './simulate.js';
 import { prefsNow, spoilerHidden } from './prefs.js';
-import { kitSprite, kitChest, cleanDesign, kitName, FIELD_SLOTS } from './kit.js';
+import { kitSprite, kitChest, cleanDesign, kitName, kitUnlocked, FIELD_SLOTS } from './kit.js';
 import { FORMATIONS, TACTICS, STEPS, PRESETS, POS_ORDER, normaliseSheet, benchOf, copySheet } from './pitch.js';
 import { mountXI } from './xi-builder.js';
 import { itemsCardHtml, adventShows, previewState, myItems, itemSvg, ITEMS } from './advent.js';
@@ -320,7 +320,7 @@ async function teamSheet(box, { club, squad, userId, season }) {
 
   // Which kit the team wears (S-23): automatic, or one of the club's own kits, each shown by the name the club gave it.
   function drawKit() {
-    const made = FIELD_SLOTS.filter(s => kitsMade[s]);
+    const made = FIELD_SLOTS.filter(s => kitsMade[s] && (itemRes.error || kitUnlocked(s, itemRes.data)));   // the fourth special only while the club holds the +1 kit unlock (S-53; the database checks it too, 0106)
     $('#kitpick', box).innerHTML = made.length
       ? `<div class="kitpick" role="radiogroup" aria-label="Kit for the match">
           <button type="button" role="radio" data-kit="" aria-checked="${!sheet.kit}"><b>Automatic</b><small>Home kit; the away kit if the colours clash</small></button>
