@@ -16,6 +16,7 @@ from .config import (PITCH_LENGTH, PITCH_WIDTH, GOAL_Y1, GOAL_Y2, GOAL_HEIGHT, B
 from .geometry import clamp, dist, unit, seg_point_dist, sigmoid, rotate
 from .models import Ball
 from . import rating as match_rating
+from . import items as match_items
 
 # Boosted captain (S-33): about how long a match lasts on the clock (for the captain's live rating).
 BOOST_MATCH_SECONDS = 99 * 60
@@ -259,6 +260,9 @@ class Match:
         self.stoppages = 0.0
         self.periods.append({'period': period, 'start_t': round(self.t, 2),
                              'home_attacks': 'right' if self.home.direction == 1 else 'left'})
+        for team in (self.home, self.away):
+            if period == 2 and team.mods and team.mods.oranges and team.mods.set('oranges', (match_items.ORANGES, match_items.ORANGES, frozenset())):
+                team.mods.refresh(team)   # Half-time oranges (S-53): the whole team, the second half
         for p in self.players:
             if period in (2, 3):   # half-time, and the short break before extra time (S-52)
                 p.energy = min(1.0, p.energy + (0.3 if period == 2 else TUNING['et_break_recovery']) * (1 - p.energy))
@@ -372,37 +376,48 @@ class Match:
         if victim is not None:
             self._foul(o, victim, False, force_card=card)
 
-    def _boost_check(self, team):
-        """Boosted captain (S-33), once a match minute: while the captain's live rating is below 6.0, every teammate plays at -0.5.
-        The rating is rating.py's (as js/live-rating.js) without the out-of-position penalty, read only from what has happened so far. Uses no
-        random numbers, so a match without a boost plays exactly as before."""
+    def _mods_check(self, team):
+        """Once a match minute, for a team with the Boosted Captain or a Team talk (S-33, S-53, items.py). Uses no random numbers, so a
+        match without either plays exactly as before.
+        Boosted Captain: while the captain's live rating is below 6.0, every teammate plays at -0.5. The rating is rating.py's (as
+        js/live-rating.js) without the out-of-position penalty, read only from what has happened so far.
+        Team talk: from the 75th minute, while the team is behind, everyone plays at +0.3."""
+        m = team.mods
+        m.next += 60.0
+        changed = False
         b = team.boost
-        b['next'] += 60.0
-        cap = b['captain']
-        # B-48: the same FotMob-style rating as the match file's (rating.py), on the events so far, without the out-of-position penalty.
-        view = {'players': [{'id': p.id, 'team': p.team, 'slot': p.slot, 'position': p.position} for p in self.players],
-                'teams': {side: {'code': t.code, 'formation': t.formation} for side, t in (('home', self.home), ('away', self.away))},
-                'periods': self.periods, 'events': self.events}
-        rating = match_rating.ratings(view, t=self.t, end=BOOST_MATCH_SECONDS, penalty=False)[cap.id]
-        down = round(rating, 1) < 6.0
-        if down:
-            b['low_minutes'] += 1
-        if down != b['down']:
+        if b:
+            cap = b['captain']
+            # B-48: the same FotMob-style rating as the match file's (rating.py), on the events so far, without the out-of-position penalty.
+            view = {'players': [{'id': p.id, 'team': p.team, 'slot': p.slot, 'position': p.position} for p in self.players],
+                    'teams': {side: {'code': t.code, 'formation': t.formation} for side, t in (('home', self.home), ('away', self.away))},
+                    'periods': self.periods, 'events': self.events}
+            rating = match_rating.ratings(view, t=self.t, end=BOOST_MATCH_SECONDS, penalty=False)[cap.id]
+            down = round(rating, 1) < 6.0
+            if down:
+                b['low_minutes'] += 1
             b['down'] = down
-            for p in b['mates']:
-                attrs = dict(b['low' if down else 'normal'][p.id])
-                if p.is_gk and p.position != 'GK':   # an emergency keeper keeps his minimum goalkeeping (_emergency_keeper)
-                    for a in ('reflexes', 'handling', 'gk_positioning', 'diving'):
-                        attrs[a] = max(attrs[a], 25.0)
-                p.attrs = attrs
-                p.setup_physical()
+            changed |= m.set('boost', (match_items.BOOST_DROP, match_items.BOOST_DROP, frozenset({str(cap.id)})) if down else None)
+        if m.talk:
+            on = self._game_minute() >= match_items.TALK_FROM_MINUTE and self.score[team.side] < self.score[1 - team.side]
+            if on:
+                m.talk_minutes += 1
+            changed |= m.set('team_talk', (match_items.TALK, match_items.TALK, frozenset()) if on else None)
+        if changed:
+            m.refresh(team)
+
+    def _game_minute(self):
+        """Minutes played on the match clock (0 to 90; added time counts as 45 or 90)."""
+        if not self.period:
+            return 0.0
+        return ((0 if self.period == 1 else HALF_SECONDS) + min(max(0.0, self.t - self.period_start), HALF_SECONDS)) / 60
 
     def _tick(self):
         self.tick += 1
         self.t = self.tick * TICK
         for team in (self.home, self.away):
-            if team.boost and self.t >= team.boost['next']:
-                self._boost_check(team)
+            if team.mods and (team.boost or team.mods.talk) and self.t >= team.mods.next:
+                self._mods_check(team)
         if self.tick % 10 == 0:
             self._update_mood()
         b = self.ball
@@ -699,6 +714,8 @@ class Match:
         gx = PITCH_LENGTH if T.direction == 1 else 0.0
         finishing = p.a('heading') if header else p.a('finishing')
         penalty = opt.get('subtype') == 'penalty'
+        if T.mods and T.mods.deadball and not header and (penalty or self.restart_kind == 'free_kick'):
+            finishing = min(0.99, finishing + match_items.DEADBALL_FINISHING)   # Dead-ball socks (S-53): a penalty or a direct free kick
         gk = next((q for q in self.other(T).active() if q.is_gk), None)
         forced = self.force_pen if penalty else None
         self.force_pen = None

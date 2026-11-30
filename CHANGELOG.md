@@ -3,6 +3,22 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.51.0 (2026-11-29)
+
+Headlines: The Advent calendar | Match items on the team sheet
+
+**Added:**
+- The Advent calendar (S-53): an Advent tab, a 3D locker room with 24 lockers. One door opens each day from 1 to 24 December at midnight, Melbourne time, and only on its own day: miss it and it's gone. Every club finds the same thing behind the same door, and door 24 is the gold grand prize. The tab shows from 29 November (counting down to Tuesday) to Christmas Day, and has a dot while today's door is still shut.
+- Behind the doors: Coins for Stakes (straight into your wallet), +1 Boosted Captain (straight onto your team sheet), match items (Sports drink, Keeper's gloves, Half-time oranges, Golden boots, Dead-ball socks, Team talk, Golden Captain) and looks (Santa hats, a festive goal graphic, a fourth special kit; these come in a later update).
+- Match items on the team sheet: a new Item row lets you use one item a match, picked per round (a player for the Sports drink and Golden boots). Every item works in finals; only the Golden Captain works in preseason, and it replaces the Boosted Captain. An item is only used up if it plays. The match engine plays them, and the match page shows the item on its player.
+- An Items card on your club page: what your club has and how many are left to use.
+- A festive Advent tab, and a popup on 29 and 30 November saying when the calendar opens.
+
+**Changed:**
+- The Boosted Captain counter counts any extra uses from the calendar.
+
+Database change: yes, migrations 0103 (the calendar, club items, the extra Boosted Captain uses) and 0104 (items on team sheets: checks on submit, copied at the lock, uses counted). Both already applied.
+
 ## 1.50.3 (2026-11-29)
 
 **Fixed:**

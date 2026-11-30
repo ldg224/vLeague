@@ -351,7 +351,7 @@ class BoostedCaptain(unittest.TestCase):
         lg['tactics']['AAA'] = {'captain': '0005', 'captain_boost': boost}
         return lg
 
-    def test_captain_gets_plus_one_and_mates_are_ready_at_minus_half(self):
+    def test_captain_gets_plus_one_and_mates_drop_half_only_when_down(self):
         lg = self.league()
         team = teams.build_team(lg, 'AAA')
         cap = next(p for p in team.players if p.id == '0005')
@@ -360,12 +360,14 @@ class BoostedCaptain(unittest.TestCase):
         point = TUNING['rating_slope'] * 0.95   # one rating point in finishing (4.75 at the old slope of 5)
         self.assertAlmostEqual(cap.attrs['finishing'] - plain['finishing'], point, delta=0.11)
         mate = next(p for p in team.players if p.id == '0006')
-        low = team.boost['low']['0006']
+        self.assertEqual(mate.attrs, ratings.derive(lg['players']['0006']))
+        low = team.mods.attrs_for('0006', (-0.5, -0.5))
         self.assertAlmostEqual(mate.attrs['finishing'] - low['finishing'], point / 2, delta=0.11)
         self.assertNotIn('captain_boost', team.tactics)
 
     def test_no_boost_without_the_captain_in_the_xi_or_the_switch(self):
         self.assertIsNone(teams.build_team(self.league(False), 'AAA').boost)
+        self.assertIsNone(teams.build_team(self.league(False), 'AAA').mods)
         lg = self.league()
         lg['tactics']['AAA']['captain'] = 'nobody'
         self.assertIsNone(teams.build_team(lg, 'AAA').boost)
@@ -381,22 +383,23 @@ class BoostedCaptain(unittest.TestCase):
         home, away = teams.build_team(lg, 'AAA'), teams.build_team(lg, 'BBB')
         m = Match(home, away, seed=7)
         b = home.boost
-        cap, mate = b['captain'], b['mates'][1]
-        fast, cap_attrs = mate.vmax_base, cap.attrs
+        cap = b['captain']
+        mate = next(p for p in home.players if p.id == '0006')
+        normal, fast, cap_attrs = dict(mate.attrs), mate.vmax_base, dict(cap.attrs)
         m.t = 60.0
         m.ev('card', cap, card='yellow')
         m.ev('card', cap, card='red')       # a yellow and a red take him below 6.0
-        m._boost_check(home)
+        m._mods_check(home)
         self.assertTrue(b['down'])
-        self.assertEqual(mate.attrs, b['low'][mate.id])
+        self.assertEqual(mate.attrs, home.mods.attrs_for('0006', (-0.5, -0.5)))
         self.assertLess(mate.vmax_base, fast)
-        self.assertIs(cap.attrs, cap_attrs)
+        self.assertEqual(cap.attrs, cap_attrs)
         for _ in range(3):                   # a hat-trick: back above 6.0
             m.ev('goal', team=home, scorer=cap.id, own_goal=False, assist=None, score=[0, 0], shot=None)
         m.t = 120.0
-        m._boost_check(home)
+        m._mods_check(home)
         self.assertFalse(b['down'])
-        self.assertEqual(mate.attrs, b['normal'][mate.id])
+        self.assertEqual(mate.attrs, normal)
         self.assertEqual(mate.vmax_base, fast)
 
     def test_a_full_match_records_the_boost_and_a_plain_one_is_unchanged(self):
@@ -409,6 +412,7 @@ class BoostedCaptain(unittest.TestCase):
         plain = synthetic_league()
         one = simulate(plain, 'AAA', 'BBB', seed=3, include_frames=False)
         self.assertNotIn('captain_boost', one['teams']['home'])
+        self.assertNotIn('items', one['teams']['home'])
         self.assertEqual(one['result'], simulate(synthetic_league(), 'AAA', 'BBB', seed=3, include_frames=False)['result'])
 
 
@@ -464,6 +468,113 @@ class Knockout(unittest.TestCase):
             self.skipTest('this seed is a draw')
         b = simulate(synthetic_league(), 'AAA', 'BBB', seed=11, info={'stage': 'GF'}, include_frames=False)
         self.assertEqual(a['result'], b['result'])
+
+
+class AdventItems(unittest.TestCase):
+    """S-53: the match items from the Advent calendar (hcl_sim/items.py)."""
+
+    def build(self, items, **tac):
+        lg = synthetic_league()
+        lg['tactics']['AAA'] = {'captain': '0005', 'items': items, **tac}
+        return lg, teams.build_team(lg, 'AAA')
+
+    def gain(self, lg, team, pid, attr):
+        p = next(x for x in team.players + team.bench if x.id == pid)
+        return p.attrs[attr] - ratings.derive(lg['players'][pid])[attr]
+
+    def test_sports_drink_lifts_one_player_both_ways(self):
+        lg, team = self.build({'sports_drink': '0006'})
+        self.assertAlmostEqual(self.gain(lg, team, '0006', 'finishing'), TUNING['rating_slope'] * 0.95 / 2, delta=0.11)   # +0.5 rating
+        self.assertGreater(self.gain(lg, team, '0006', 'tackling'), 0)
+        self.assertEqual(self.gain(lg, team, '0007', 'finishing'), 0)
+        self.assertEqual(team.items, {'sports_drink': '0006'})
+
+    def test_golden_boots_only_for_a_forward_or_midfielder_and_only_attack(self):
+        lg, team = self.build({'golden_boots': '0009'})
+        self.assertAlmostEqual(self.gain(lg, team, '0009', 'finishing'), TUNING['rating_slope'] * 0.95, delta=0.11)   # +1 rating
+        self.assertEqual(self.gain(lg, team, '0009', 'tackling'), 0)
+        lg, team = self.build({'golden_boots': '0002'})   # a defender: not used, not spent
+        self.assertEqual(team.items, {})
+        self.assertIsNone(team.mods)
+
+    def test_keeper_gloves_go_to_the_keeper_in_goal(self):
+        lg, team = self.build({'keeper_gloves': True})
+        self.assertEqual(team.items, {'keeper_gloves': '0000'})
+        self.assertGreater(self.gain(lg, team, '0000', 'reflexes'), 0)
+        self.assertEqual(team.mods.total('0000'), (0.0, 1.0))   # defence only
+
+    def test_an_item_whose_player_is_not_in_the_xi_is_not_spent(self):
+        lg, team = self.build({'sports_drink': 'nobody', 'oranges': True})
+        self.assertEqual(team.items, {'oranges': True})
+
+    def test_unknown_items_and_bad_targets_are_ignored(self):
+        lg, team = self.build({'magic_beans': True, 'oranges': 'yes', 'sports_drink': True})
+        self.assertEqual(team.items, {})
+        self.assertIsNone(team.mods)
+
+    def test_golden_captain_is_plus_two_and_replaces_a_boost(self):
+        lg, team = self.build({'golden_captain': True}, captain_boost=True)
+        self.assertIsNone(team.boost)
+        self.assertEqual(team.items, {'golden_captain': '0005'})
+        self.assertAlmostEqual(self.gain(lg, team, '0005', 'finishing'), 9.5, delta=0.2)
+        lg, team = self.build({'golden_captain': True}, captain='nobody')
+        self.assertEqual(team.items, {})
+
+    def test_changes_add_up(self):
+        lg, team = self.build({'sports_drink': '0005', 'golden_boots': '0005'}, captain_boost=True)
+        self.assertEqual(team.mods.total('0005'), (2.5, 1.5))
+
+    def test_oranges_lift_everyone_in_the_second_half_only(self):
+        lg = synthetic_league()
+        lg['tactics']['AAA'] = {'items': {'oranges': True}}
+        home, away = teams.build_team(lg, 'AAA'), teams.build_team(lg, 'BBB')
+        m = Match(home, away, seed=2)
+        before = {p.id: dict(p.attrs) for p in home.players}
+        m._start_period(1, home)
+        self.assertEqual({p.id: p.attrs for p in home.players}, before)
+        m._start_period(2, away)
+        for p in home.players:
+            self.assertEqual(p.attrs, home.mods.attrs_for(str(p.id), (0.2, 0.2)))
+        self.assertIsNone(away.mods)
+
+    def test_team_talk_only_late_and_only_while_losing(self):
+        lg = synthetic_league()
+        lg['tactics']['AAA'] = {'items': {'team_talk': True}}
+        home, away = teams.build_team(lg, 'AAA'), teams.build_team(lg, 'BBB')
+        m = Match(home, away, seed=2)
+        p = home.players[3]
+        plain = dict(p.attrs)
+        m.period, m.period_start = 2, 0.0
+        m.t = 20 * 60.0                       # the 65th minute, losing: not yet
+        m.score = [0, 1]
+        m._mods_check(home)
+        self.assertEqual(p.attrs, plain)
+        m.t = 32 * 60.0                       # the 77th minute, losing: on
+        m._mods_check(home)
+        self.assertEqual(p.attrs, home.mods.attrs_for(str(p.id), (0.3, 0.3)))
+        self.assertEqual(home.mods.talk_minutes, 1)
+        m.score = [1, 1]                      # level again: off
+        m._mods_check(home)
+        self.assertEqual(p.attrs, plain)
+
+    def test_deadball_socks_are_set_up(self):
+        lg = synthetic_league()
+        lg['tactics']['AAA'] = {'items': {'deadball_socks': True}}
+        home = teams.build_team(lg, 'AAA')
+        self.assertTrue(home.mods.deadball)
+        self.assertEqual(home.items, {'deadball_socks': True})
+
+    def test_full_matches_with_every_item_are_valid_and_record_what_played(self):
+        lg = synthetic_league()
+        lg['tactics']['AAA'] = {'captain': '0005', 'items': {'sports_drink': '0006', 'golden_boots': '0009', 'keeper_gloves': True,
+                                                              'oranges': True, 'team_talk': True, 'deadball_socks': True}}
+        lg['tactics']['BBB'] = {'captain': '0016', 'items': {'golden_captain': True}}
+        for seed in (1, 4):
+            data = simulate(lg, 'AAA', 'BBB', seed=seed)
+            self.assertTrue(validate(data)['ok'])
+            self.assertEqual(set(data['teams']['home']['items']), {'sports_drink', 'golden_boots', 'keeper_gloves', 'oranges', 'team_talk', 'deadball_socks'})
+            self.assertIn('team_talk_minutes', data['teams']['home'])
+            self.assertEqual(data['teams']['away']['items'], {'golden_captain': '0016'})
 
 
 class Ratings48(unittest.TestCase):
