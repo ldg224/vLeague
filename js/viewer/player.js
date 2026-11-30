@@ -7,6 +7,7 @@ import { logoUrl } from '../dashboard-data.js';
 import { liveSimTime, liveSpeed, liveShow, clockAt, addedAt } from './data.js';
 import { esc, statusPill } from './ui.js';
 import { Replay } from './replay.js';
+import { lookSides } from './advent-looks.js';
 import { icon } from '../icons.js';
 
 const W = 1920, H = 1080;
@@ -69,15 +70,16 @@ export async function buildKitArt(wear, crests) {
   return art;
 }
 
-// S-53 Advent door 4: which sides wear Santa hats in this match (their club opened door 4; only until Boxing Day, the database decides).
-// No hats if it can't be asked (a preview with no sign-in, or the network): never stops the video.
-async function santaHats(FX) {
+// S-53 Advent look items: which sides wear Santa hats (door 4) and which get the festive goal graphic (door 13) in this match, as
+// { hats: { home, away }, festive: { home, away } }. Only until Boxing Day: the database decides (advent_look_clubs, 0107).
+// Nothing if it can't be asked (a preview with no sign-in, or the network): never stops the video.
+export async function adventLooks(FX) {
   try {
     const { db } = await import('../auth.js');
-    const { data, error } = await (await db()).rpc('santa_hat_clubs');
-    if (error || !Array.isArray(data) || !data.length) return null;
-    return { home: data.includes(FX.home), away: data.includes(FX.away) };
-  } catch { return null; }
+    const { data, error } = await (await db()).rpc('advent_look_clubs');
+    if (error || !Array.isArray(data)) return {};
+    return lookSides(data, FX);
+  } catch { return {}; }
 }
 
 export class MatchPlayer {
@@ -106,7 +108,7 @@ export class MatchPlayer {
       const teams = this.S.teams.filter(t => t.code === this.FX.home || t.code === this.FX.away);
       this.assets = await this.hl.loadAssets(teams);
       this.kitArt = await buildKitArt(this.kits, { home: logoUrl(this.FX.home), away: logoUrl(this.FX.away) });
-      this.hats = await santaHats(this.FX);
+      this.looks = await adventLooks(this.FX);
     } catch (e) {
       this.hl = null;   // no graphics: tactical view still works
       console.warn('Match graphics unavailable', e);
@@ -126,7 +128,7 @@ export class MatchPlayer {
   renderer(view) {
     const have = this.r[view];
     if (have) { have.setScale(this.scale); return have; }   // a quality change only resizes the picture, it never rebuilds the camera plans
-    const opts = { season: this.S, fixture: this.FX, assets: this.assets, scale: this.scale, kitArt: this.kitArt, hats: this.hats };
+    const opts = { season: this.S, fixture: this.FX, assets: this.assets, scale: this.scale, kitArt: this.kitArt, hats: this.looks?.hats, festive: this.looks?.festive };
     if (view === 'highlights') { const h = new this.hl.HighlightsRenderer(this.data, opts); h.setLite?.(this.lite()); return (this.r[view] = h); }
     const r = new this.bc.BroadcastRenderer(this.data, opts);
     r.fxClock = () => performance.now() / 1000;   // the score bug's effects run on real time, whatever speed the match is playing at

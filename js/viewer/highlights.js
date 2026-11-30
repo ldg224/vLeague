@@ -14,6 +14,8 @@ import { kitSprite, cleanDesign, drawPrint, TURNS, turnIndex } from '../kit.js';
 import { possPair } from '../possession.js';
 
 export const W = 1920, H = 1080, FPS = 30;
+const FESTIVE_HOLD = 2.6;   // seconds the festive goal graphic (S-53) covers the screen before the usual banner shows
+const flake = (i, salt) => { const v = Math.sin((i + 1) * (12.9898 + salt * 7.233)) * 43758.5453; return v - Math.floor(v); };
 const MIN_PLAYER = 110;   // px at 1920 x 1080: how tall a player where the camera is looking is drawn on a wide shot (highlights were showing tiny players on high and wide shots)
 const MAX_BOOST = 1.8;    // the most a shot enlarges its figures to get there
 const MIN_FIGURE = 40;    // px at 1920 x 1080: the smallest anyone is drawn, however far away
@@ -388,9 +390,10 @@ function buildTimeline(d, clips) {
 // frame(T) returns a canvas of W*scale × H*scale. Everything is drawn in W×H units on a scaled
 // context, so a smaller scale (e.g. 0.5 on phones) just renders fewer pixels. Export uses scale 1.
 export class HighlightsRenderer {
-  constructor(data, { season, fixture, assets, scale = 1, kitArt = null, hats = null }) {
+  constructor(data, { season, fixture, assets, scale = 1, kitArt = null, hats = null, festive = null }) {
     this.kitArt = kitArt;
     this.hats = hats;   // S-53 Advent door 4: { home, away } true for a side whose club wears Santa hats this December
+    this.festive = festive;   // S-53 Advent door 13: { home, away } true for a side whose goals get the festive full-screen GOAL
     this.d = data; this.fr = new Frames(data); this.efx = buildEffects(data, this.fr); this.season = season; this.fx = fixture; this.A = assets;
     this.home = data.teams.home; this.away = data.teams.away;
     this.hc = safeColour(kitArt?.home?.field?.main || this.home.colour); this.ac = safeColour(kitArt?.away?.field?.main || this.away.colour);   // the shirt each side wears in this match; a club with no kit uses its colour
@@ -1534,6 +1537,42 @@ export class HighlightsRenderer {
     this.text(`${name.toUpperCase()}${ev.own_goal ? '  (OG)' : ''}`, 740, y + 88, { size: 50, weight: 900, colour: tc, italic: true });
     this.text(`${ev.minute}'${ev.assist ? `   ·   ASSIST ${lastName(this.names[ev.assist]).toUpperCase()}` : ''}   ·   ${this.home.code} ${sc[0]}-${sc[1]} ${this.away.code}`,
       742, y + 140, { size: 30, weight: 800, colour: tc, alpha: 0.9 });
+    c.restore();
+    if (this.festive?.[team === this.home ? 'home' : 'away'] && t < FESTIVE_HOLD) this.festiveGoal(ev, team, t);
+  }
+
+  // The festive goal graphic (S-53, Advent door 13): for a club that has it, the first moments of its goal are a full-screen winter night
+  // with snow falling, the club's crest on a white disc and a big snow-capped GOAL!, then it fades to the usual banner underneath.
+  festiveGoal(ev, team, t) {
+    const c = this.c, col = safeColour(team.colour);
+    const a = easeOut(t / 0.3) * (1 - seg01(t, FESTIVE_HOLD - 0.5, FESTIVE_HOLD));
+    if (a <= 0) return;
+    c.save(); c.globalAlpha = a;
+    const sky = c.createRadialGradient(W / 2, H * 0.42, 60, W / 2, H * 0.5, W * 0.7);
+    sky.addColorStop(0, shade(col, 0.55)); sky.addColorStop(0.55, '#0b1d3a'); sky.addColorStop(1, '#040a17');
+    c.fillStyle = sky; c.fillRect(0, 0, W, H);
+    // Snow: three layers, far ones small and slow, near ones big and quick, each flake swaying; placed by its index so it never jumps.
+    for (let i = 0; i < 260; i++) {
+      const r1 = flake(i, 1), r2 = flake(i, 2), r3 = flake(i, 3), near = i % 3, size = [2.5, 4.5, 8][near] * (0.7 + 0.6 * r3), speed = [70, 120, 210][near];
+      const x = (r1 * (W + 120) - 60 + Math.sin(t * (0.8 + r2) + i) * 24 * (near + 1)) % (W + 60), yy = ((r2 * (H + 80)) + t * speed) % (H + 80) - 40;
+      c.globalAlpha = a * (0.45 + 0.2 * near); c.fillStyle = '#ffffff'; c.beginPath(); c.arc(x, yy, size, 0, Math.PI * 2); c.fill();
+    }
+    c.globalAlpha = a;
+    // The crest on a white disc, with a ring of the club's colour; it drops in with a little bounce.
+    const drop = 1 - easeOut(Math.min(1, t / 0.55)), cy = H * 0.36 - drop * 120, R = 150;
+    c.fillStyle = col; c.beginPath(); c.arc(W / 2, cy, R + 14, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#ffffff'; c.beginPath(); c.arc(W / 2, cy, R, 0, Math.PI * 2); c.fill();
+    this.logoAt(team, W / 2, cy, R * 1.45);
+    // GOAL! with snow settled along the top of the letters.
+    const pop = 1 + 0.18 * Math.max(0, 1 - (t - 0.2) / 0.35), gy = H * 0.74;
+    c.save(); c.translate(W / 2, gy); c.scale(pop, pop);
+    c.font = `italic 900 230px ${FONT}`; const gw = c.measureText('GOAL!').width;
+    this.text('GOAL!', 0, 0, { size: 230, weight: 900, italic: true, align: 'center', colour: '#ffffff', shadow: 28 });
+    c.fillStyle = '#ffffff';
+    for (let k = 0; k < 14; k++) { const px = -gw / 2 + 50 + k * (gw - 40) / 13, w = 26 + flake(k, 7) * 30; c.beginPath(); c.ellipse(px, -160 + flake(k, 8) * 8, w, 13 + flake(k, 9) * 6, 0, 0, Math.PI * 2); c.fill(); }
+    c.restore();
+    const name = this.names[ev.scorer] || '';
+    this.text(`${name.toUpperCase()}${ev.own_goal ? '  (OG)' : ''}  ·  ${ev.minute}'`, W / 2, gy + 90, { size: 48, weight: 900, italic: true, align: 'center', colour: '#ffffff', shadow: 12 });
     c.restore();
   }
 
