@@ -516,7 +516,7 @@ class AdventItems(unittest.TestCase):
         lg, team = self.build({'golden_captain': True}, captain_boost=True)
         self.assertIsNone(team.boost)
         self.assertEqual(team.items, {'golden_captain': '0005'})
-        self.assertAlmostEqual(self.gain(lg, team, '0005', 'finishing'), 9.5, delta=0.2)
+        self.assertAlmostEqual(self.gain(lg, team, '0005', 'finishing'), TUNING['rating_slope'] * 0.95 * 2, delta=0.2)   # +2 rating
         lg, team = self.build({'golden_captain': True}, captain='nobody')
         self.assertEqual(team.items, {})
 
