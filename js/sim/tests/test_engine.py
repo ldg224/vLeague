@@ -448,9 +448,9 @@ class Knockout(unittest.TestCase):
         self.assertTrue(all(91 <= m <= 120 for m in mins), (min(mins), max(mins)))
 
     def test_knockout_match_file_is_valid(self):
-        # Seed 33 is 1-1 after 90 and 120 minutes, in normal play (engine 0.5.0; it was seed 21 before S-40 changed the engine). Exact-score
+        # Seed 3 is 1-1 after extra time, in normal play (engine 0.5.1; it was seed 33 in 0.5.0 and seed 21 before S-40). Exact-score
         # test matches have their own, older keeper-speed glitch, so self.ko is not used here.
-        d = simulate(synthetic_league(), 'AAA', 'BBB', seed=33, info={'stage': 'SF'})
+        d = simulate(synthetic_league(), 'AAA', 'BBB', seed=3, info={'stage': 'SF'})
         self.assertTrue(d['result']['extra_time'])
         self.assertIn('pens', d['result'])
         self.assertTrue(validate(d)['ok'], validate(d)['problems'][:3])

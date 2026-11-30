@@ -3,6 +3,14 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.52.1 (2026-11-30)
+
+Headlines: Keepers stop parrying shots into their own net
+
+**Fixed:** match engine 0.5.1. When a keeper pushed a shot wide, the ball was sent back along his goal line, so a keeper saving from the middle of his goal often knocked it in himself. It happened about once every 5 matches (1 parry in 17, about 7% of all goals), and the goal counted as the keeper's own goal. A parry pushed wide now goes outside the post, usually for a corner. In 120 test matches, keeper own goals dropped from 23 to 3; shots, xG and saves are unchanged, and goals go from about 2.85 to 2.78 a match.
+
+Database change: none.
+
 ## 1.52.0 (2026-11-30)
 
 Headlines: Realistic scores (match engine 0.5.0) | Extra time and penalties | Offside free kicks fixed

@@ -1193,10 +1193,18 @@ class Match:
                 T = self.team_of(gk)
                 away = 1 if T.direction == 1 else -1
                 if rng.random() < TUNING['gk_parry_wide']:
-                    # Pushed wide / around the post / over the bar: usually ends up a corner.
-                    side = 1 if b.y > 34 else -1
-                    b.vx = -away * rng.uniform(3, 8)
-                    b.vy = side * rng.uniform(6, 12)
+                    # Pushed wide / around the post: usually ends up a corner. Aimed at a point on his goal line outside the near post,
+                    # so a keeper parrying from the middle of his goal can't push it along the line and in (it was going in about
+                    # one parry in 17 as a keeper's own goal: 0.19 a game).
+                    side = 1 if b.y > PITCH_WIDTH / 2 else -1
+                    line_x = 0.0 if T.direction == 1 else PITCH_LENGTH
+                    ty = (GOAL_Y2 if side > 0 else GOAL_Y1) + side * rng.uniform(1.0, 4.0)
+                    dx = line_x - b.x
+                    if abs(dx) < 0.5:
+                        dx = -away * 0.5
+                    ux, uy, _ = unit(dx, ty - b.y)
+                    sp = rng.uniform(7, 13)
+                    b.vx, b.vy = ux * sp, uy * sp
                 else:
                     # Parried back out: scattered sideways, rarely straight back to the shooter.
                     b.vx = abs(b.vx) * rng.uniform(0.1, 0.3) * away
