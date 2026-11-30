@@ -102,8 +102,9 @@ function events(fx, file, ctx) {
     } else if (e.type === 'card') {
       const red = e.card !== 'yellow';
       list.push({ t: e.t, minute: e.minute, side: e.team === fx.home ? 'home' : 'away', icon: red ? 'red' : 'yellow', pid: e.player, who: nameOf(file, e.player), sub: e.card === 'second_yellow' ? 'Second yellow card' : red ? 'Red card' : 'Yellow card' });
-    } else if (e.type === 'substitution') {   // the backup keeper on when the keeper is sent off
-      list.push({ t: e.t, minute: e.minute, side: e.team === fx.home ? 'home' : 'away', icon: 'sub', pid: e.player, who: nameOf(file, e.player), sub: `On for ${surname(nameOf(file, e.off))} (keeper sent off)` });
+    } else if (e.type === 'substitution') {   // the backup keeper on when the keeper is sent off, or fresh legs before extra time (S-52)
+      const why = e.reason === 'keeper_sent_off' ? ' (keeper sent off)' : '';
+      list.push({ t: e.t, minute: e.minute, side: e.team === fx.home ? 'home' : 'away', icon: 'sub', pid: e.player, who: nameOf(file, e.player), sub: `On for ${surname(nameOf(file, e.off))}${why}` });
     } else if (e.type === 'woodwork') {
       list.push({ t: e.t, minute: e.minute, side: e.team === fx.home ? 'home' : 'away', icon: 'wood', pid: e.player, who: nameOf(file, e.player), sub: e.part === 'bar' ? 'Hit the crossbar' : 'Hit the post' });
     } else if (e.type === 'added_time') {

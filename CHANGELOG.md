@@ -19,6 +19,22 @@ Headlines: The Advent calendar | Match items on the team sheet
 
 Database change: yes, migrations 0103 (the calendar, club items, the extra Boosted Captain uses) and 0104 (items on team sheets: checks on submit, copied at the lock, uses counted). Both already applied.
 
+## Unreleased (planned 1.52.0): match engine 0.5.0, extra time and penalties
+
+**Changed:** match engine 0.5.0 (S-40). Scores are now close to real football:
+- About 2.8 goals a match, down from about 4.1, and about 1.4 xG a team, down from 2.3. A team scores 6 or more in fewer than 1 match in 100, down from 3 in 100.
+- Crosses no longer fly into the net from near halfway. The keeper now watches every ball that could drop under the bar, backpedals and catches or tips it. These goals had won goal of the week for three weeks.
+- Defenders guard the box better: they drop and tighten when the ball is near, track runners, challenge for crosses and block more shots. Wing-backs drop into a back five when the team is defending.
+- Volleys and first-time shots off a fast or awkward ball are harder to place, and the xG of each chance follows how often such chances really go in.
+- Stronger teams win a little more often (about 49%, up from 45%) and lose less (about 23%, down from 27%). Player ratings get a bigger update in v2.
+
+**Added:** extra time and penalty shootouts for knockout matches (S-52). A knockout level after 90 minutes plays 2 x 15 minutes of extra time (each side brings on fresh legs), then a shootout of 5 kicks each, then sudden death. The match page shows "After extra time", the shootout score under the result (e.g. "4-2 on penalties") and every kick in the events list. Stakes settle on the score after extra time; penalty shootout goals don't count as goals.
+
+**Fixed:**
+- On an offside free kick, the defending team no longer keeps everyone back: only the taker, the keeper and the two central defenders stay behind the ball, and the rest push up (B-43).
+
+Database change: none.
+
 ## 1.50.3 (2026-11-29)
 
 **Fixed:**

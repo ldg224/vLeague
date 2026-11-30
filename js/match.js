@@ -108,10 +108,12 @@ try {
   if (!fx) main.innerHTML = '<div class="mh"><section class="lg-card"><p class="empty">That match couldn’t be found. <a href="league.html#fixtures">See all matches</a></p></section></div>';
   else {
     // Localhost preview only: ?file=_t/match.json lays a real engine match file (clubs AAA and BBB) over this demo match, to look at the match viewer.
-    if (preview && q.get('file') && fx) { const txt = (await (await fetch(q.get('file'))).text()).replaceAll('"AAA"', JSON.stringify(fx.home)).replaceAll('"BBB"', JSON.stringify(fx.away)); fx.demoFile = prepareMatchFile(JSON.parse(txt));
-      // the header shows the same match as the file (its score and scorers), not the made-up result
-      const d = fx.demoFile, nm = Object.fromEntries((d.players || []).map(p => [p.id, p.name])), pens = new Set(d.events.filter(e => e.type === 'shot' && e.subtype === 'penalty').map(e => e.id));
-      if (fx.result && d.result) fx.result = { ...fx.result, home: d.result.home, away: d.result.away, goals: d.events.filter(e => e.type === 'goal').map(e => ({ t: e.t, minute: e.minute, team: e.team, scorer: e.scorer, scorer_name: nm[e.scorer] ?? null, own_goal: !!e.own_goal, pen: pens.has(e.shot) })) };
+    if (preview && q.get('file') && fx) { const txt = (await (await fetch(q.get('file'))).text()).replaceAll('"AAA"', JSON.stringify(fx.home)).replaceAll('"BBB"', JSON.stringify(fx.away));
+      // the header shows the same match as the file, not the made-up result: built by summariseMatch, as a saved result is (score, scorers,
+      // and for a knockout extra time and the shootout, S-52)
+      const { summariseMatch } = await import('./simulate.js');
+      if (fx.result) fx.result = { ...fx.result, ...summariseMatch(JSON.parse(txt)) };
+      fx.demoFile = prepareMatchFile(JSON.parse(txt));
     }
     start();
   }
