@@ -679,3 +679,18 @@ span.hi-pic svg { width: 45%; height: 45%; }
 .ed-pay-total { border-bottom: 0; }
 .ed-pay-total > span { color: var(--faint); }
 .ed-pay-form input[name="amount"] { min-width: 8em; flex: 0 1 10em; }
+
+/* Editor > Advent (S-53): a row per door with how many clubs opened it; it opens to list who did and who didn't. */
+.ae-row summary { align-items: center; min-height: 48px; }
+.ae-door b, .ae-count b { color: var(--text); font-variant-numeric: tabular-nums; }
+.ae-door span, .ae-count span { font-size: var(--fs-s); }
+.ae-count { text-align: right; white-space: nowrap; }
+.ae-count.is-today b { color: var(--brand); }
+.ae-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 24px; padding: 4px 14px 14px; margin: 0; }
+.ae-body h3 { margin: 0 0 6px; font-size: var(--fs-s); color: var(--muted); }
+.ae-list { list-style: none; margin: 0; padding: 0; }
+.ae-list li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: var(--fs-m); }
+.ae-list li:first-child { border-top: 0; }
+.ae-list time { margin-left: auto; color: var(--faint); font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
+.ae-crest { width: 22px; height: 22px; object-fit: contain; flex: none; }
+span.ae-crest { display: inline-grid; place-items: center; font-size: 9px; }
