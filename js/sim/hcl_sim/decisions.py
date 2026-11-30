@@ -52,6 +52,10 @@ def expected_goals(ax, ay, header=False, pressure=0.0, blockers=0, penalty=False
         logit += TUNING['xg_clear_bonus'] * clamp((20.0 - d) / 8.0, 0.0, 1.0) * (1.0 - clamp(pressure, 0.0, 1.0))
     if header:
         logit -= 0.9
+    if rate:
+        # S-40 (30 Nov 2026): the recorded figure is calibrated to how often the engine's shots actually score (fitted on 88 matches,
+        # Plans/vLeague/tools/engine/xg_calib.py: 335 xG for 238 goals before). Decisions keep the plain model.
+        logit = TUNING['xg_rate_a'] + TUNING['xg_rate_b'] * logit
     return sigmoid(logit)
 
 

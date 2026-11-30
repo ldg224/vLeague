@@ -40,11 +40,15 @@ CONTROL_DISTANCE = 1.5     # a held ball is never further than this from its hol
 # Tuning knobs. Each is a real-world quantity or a weight; `calibrate` reports how the
 # resulting match statistics compare with real football so these can be adjusted.
 TUNING = {
+    # S-40 tuning search (30 Nov 2026, Plans/vLeague/tools/engine/tune_search.py): 22 settings below were set together by an automatic
+    # search against real-football targets (goals 4.11 -> 3.15 a match on 176 matches, same seeds; team 6+ 3.1% -> 1.7%).
     # S-40 round 2: tactics that reach the pitch (25 Nov 2026). Pressing sets how far up the pitch the nearest man closes the carrier down
     # (carrier's x in our attacking coords below press_zone_lo + (hi - lo) * pressing; beyond it he holds his place in the shape), and when a
     # second man joins in. Tempo scales how long a player takes on the ball; directness weights forward passes up and square/back ones down;
     # width spreads the shape. A setting of 0.5 plays as before for tempo and width.
     'volley_error_extra': 5.0,    # degrees added to a first-time volley's direction error
+    'ft_turn_err': 8.0,           # S-40: degrees added to a volley per 90 degrees he turns the ball toward goal (x (1.3 - finishing))
+    'ft_pace_err': 4.0,           # and per 10 m/s of the ball's pace above 8 m/s
     'volley_xg_mult': 1.5, 'volley_max': 0.5,   # a low cross reaching a teammate in the box: first-time finish chance = xg x mult, 0.15..max
     'box_run_from': 68.0,         # S-40: a teammate wide (y < 18 or > 50) this far up: forwards attack the near post, far post and spot
     'cross_zone_near': 5.0,       # a cross counts a teammate as attacking a zone only within this many metres of it, or running to it
@@ -58,15 +62,15 @@ TUNING = {
     'width_in_lo': 0.875, 'width_in_span': 0.3,   # in possession: lateral spread 0.875 (narrow) to 1.175 (wide), 1.025 at 0.5 as before
     'width_out_lo': 0.55, 'width_out_span': 0.14, # out of possession: 0.55 to 0.69, 0.62 at 0.5 as before
     # Passing execution error (degrees of direction error, 1 standard deviation)
-    'pass_error_base': 1.4,
+    'pass_error_base': 1.34,
     'pass_error_skill': 4.0,      # added for a 0-rated passer, scaled down by skill
     'pass_error_pressure': 2.5,   # added at full pressure
     'pass_power_error': 0.07,     # fraction of intended speed, 1 sd, for a 50-rated passer
     'loft_error': 0.09,           # landing error as a fraction of distance, 1 sd
 
     # Shooting execution error (degrees, 1 sd)
-    'shot_error_base': 6.0,    # S-40 step 2c: was 5.5
-    'shot_error_skill': 12.0,
+    'shot_error_base': 6.06,    # S-40 step 2c: was 5.5
+    'shot_error_skill': 12.6,
     'shot_error_pressure': 7.0,
     'header_error_extra': 4.0,
     'shot_error_height': 0.3,     # vertical error of a shot, as a fraction of its sideways error (it was 0.7, which kept most shots on the ground or over the bar)
@@ -88,7 +92,7 @@ TUNING = {
     'choose_by_kind': True,          # B-45: pick what to do (best of each kind), then which; False = one softmax over every option (engine 0.3.2)
     'choose_by_kind_from': 60.0,     # only with the ball this far up (metres from his own goal line): the attacking half, where the back passes were
     'carry_penalty': 0.0,            # taken off holding and dribbling (tried in tuning B-45; 0 keeps them as in 0.3.2)
-    'shot_appetite': 0.60,
+    'shot_appetite': 0.68,
     # S-40: more shots, from closer. Shots within shot_close_range metres get shot_close_appetite times the appetite; beyond
     # shot_tight_free metres no shot is taken when the goal mouth looks narrower than shot_min_angle radians (by the corner flag,
     # along the byline); and from beyond 20 m a shot needs at least shot_min_xg_far.
@@ -97,11 +101,13 @@ TUNING = {
     'shot_tight_free': 6.0,
     'shot_min_angle': 0.25,
     'shot_min_xg_far': 0.03,
-    'threat_close': 0.40,         # S-40: how much the spots near goal are worth in the pitch value model (higher: teams work the ball into the box more)
+    'threat_close': 0.28,         # S-40: how much the spots near goal are worth in the pitch value model (higher: teams work the ball into the box more)
     'long_shot_appetite': 0.68,   # appetite multiplier beyond 18 m is this + long_shot_skill x long shots (step 2 had 0.62 + 0.6 x; original 0.7 + 0.7 x)
     'long_shot_skill': 0.7,       # S-40: and this x long shots on top
     'carry_in_value': 0.6,        # B-45: a drive toward goal with nobody in the way is worth this share of the shot from the end of it
-    'xg_clear_bonus': 0.85,       # B-45: xG logit added for a clean sight of goal (no blockers, no pressure), full at 12 m, none from 20 m
+    'xg_rate_a': -0.556,          # S-40: recorded xG = sigmoid(a + b x logit(model xG)), calibrated to the engine's goals (xg_calib.py)
+    'xg_rate_b': 0.924,
+    'xg_clear_bonus': 0.86,       # B-45: xG logit added for a clean sight of goal (no blockers, no pressure), full at 12 m, none from 20 m
     'shot_calm_range': 18.0,      # B-45: metres from goal within which an unpressured shot counts as calm (step 2: 16)
     'shot_calm_inset': 0.45,      # B-45: metres further inside the post a calm finisher aims (safer placement)
     'shot_clear_calm': 0.45,      # B-45: shot error cut for an unhurried shot close in (no pressure, under 16 m)
@@ -112,21 +118,21 @@ TUNING = {
     'free_kick_min_xg': 0.02,
 
     # Defending runs in behind (B-45)
-    'track_run_range': 26.0,      # metres from his own spot within which a defender picks up a runner
-    'track_run_weight': 0.95,      # how fully he goes with the runner (scaled by marking, plus positioning)
-    'def_danger_range': 34.0,     # B-45: a carrier this close to our goal is closed down from the goal side, and a second man drops into the shooting lane
-    'def_close_goalside': 1.2,    # metres goal-side of the carrier the presser aims for
-    'def_lane_depth': 3.5,        # metres goal-side of the carrier the second man takes up, in the lane to goal
-    'def_compact_range': 42.0,    # B-45: ball this close to our goal (metres along the pitch): the back line narrows
-    'def_compact': 0.4,           # B-45: share of the way each defender moves toward a narrow line (full at 15 m nearer than the range)
+    'track_run_range': 33.2,      # metres from his own spot within which a defender picks up a runner
+    'track_run_weight': 1.02,      # how fully he goes with the runner (scaled by marking, plus positioning)
+    'def_danger_range': 37.3,     # B-45: a carrier this close to our goal is closed down from the goal side, and a second man drops into the shooting lane
+    'def_close_goalside': 1.52,    # metres goal-side of the carrier the presser aims for
+    'def_lane_depth': 3.61,        # metres goal-side of the carrier the second man takes up, in the lane to goal
+    'def_compact_range': 37.7,    # B-45: ball this close to our goal (metres along the pitch): the back line narrows
+    'def_compact': 0.42,           # B-45: share of the way each defender moves toward a narrow line (full at 15 m nearer than the range)
     'shot_block_turn': 25.0,      # degrees a blocked shot is at least turned off its line
-    'shot_block_reach': 0.2,      # metres added to an outfield player's reach for a shot (a block is a lunge, not a controlled touch)
+    'shot_block_reach': 0.25,      # metres added to an outfield player's reach for a shot (a block is a lunge, not a controlled touch)
 
     # Duels
     'tackle_rate': 0.075,          # tackle attempts per second when in range
     # S-40 tackles/blocks (25 Nov 2026; was success 0.42, foul 0.10, behind 0.18, beaten foul 0.10, all lines 1.0, pass block 0.08):
     # about 65% of clean challenges now win the ball (real ~60-65%, was ~32%), defenders win the most tackles, fouls ~10 a team.
-    'tackle_base_success': 0.66,
+    'tackle_base_success': 0.69,
     'foul_base': 0.22,
     'tackle_skill_weight': 0.9,    # how much tackling v dribbling moves the win chance
     'tackle_behind_penalty': 0.12, # win chance lost tackling from behind
@@ -142,7 +148,7 @@ TUNING = {
     'booked_foul_factor': 0.6,     # and he goes in less hard, so he fouls less
 
     # Goalkeeping
-    'gk_reaction': 0.30,          # seconds for a 100-rated keeper; up to +0.15 for poor ones
+    'gk_reaction': 0.31,          # seconds for a 100-rated keeper; up to +0.15 for poor ones
     # S-40 (25 Nov 2026; was save 3.7, dive 4.8, read 0.30): real clubs scored ~4.4 a match, keepers conceded 46% of shots on target.
     'gk_save_base': 6.0,
     'gk_catch_base': 0.95,        # S-40: chance to hold a save at his body (handling 0.5, up to 16 m/s); keepers fumbled about half their saves
@@ -152,22 +158,24 @@ TUNING = {
     'gk_high_delay': 0.12,        # extra seconds before he moves for a ball going into the top corner (it takes a keeper about a second to get there)
     'gk_read_error': 0.22,        # metres, 1 sd, in where he reads a shot will cross the line (more for a poorer positioner and a harder-hit shot)
     'gk_reach_stand': 1.0,        # metres from his body he can get a hand to without moving: about half an arm span
-    'gk_reach_dive': 1.9,         # and at full stretch
+    'gk_reach_high': 3.0,         # S-40: highest ball (metres) a keeper can get his hands to, jumping (was a fixed 2.65: lobbed crosses dropped in over him)
+    'gk_reach_dive': 1.83,         # and at full stretch
 
     # Ratings (ratings._scale): sheet rating -> attribute baseline
-    'rating_slope': 5.0,          # attribute points per rating point (0.3.x: 5)
+    'rating_slope': 6.5,          # attribute points per rating point (0.3.x: 5; S-40 30 Nov 2026: 6.5, the stronger XI won 41% and drew 36%)
     'rating_centre': 7.0,         # the league's average rating; a player here gets rating_centre_value whatever the slope
     'rating_centre_value': 75.0,  # = 40 + 5 x 7, as before
 
     # Control
     'first_touch_base': 3.8,
     'mood_from_min': 50,         # 0.4.0: from this minute the score starts to lean on a team's settings (Match._update_mood), fully by 90
-    'mood_protect': 0.6,         # a team ahead leans this much (as a fraction of a full -1) toward protecting the lead
+    'mood_protect': 0.3,         # a team ahead leans this much (as a fraction of a full -1) toward protecting the lead (S-40, 30 Nov 2026: was 0.6;
+                                 # 1-0 up they sat so deep that 2-0 came half as often as it should, and draws were 34%)
     'chase_shot': 1.0,
     'cross_overshoot': 4.5,      # 0.4.0: metres past the target zone a cross comes down, so it is at head height there
     'clear_max_x': 26.0,         # S-40: metres from his own goal line beyond which a defender never chooses to clear
-    'offside_hold': 2.2,         # S-40: metres an attacker means to stay onside of the line (each misjudges it by up to about a metre, less with positioning)
-    'run_start_gap': 1.5,        # S-40: a run in behind starts only from at least this far onside
+    'offside_hold': 2.38,         # S-40: metres an attacker means to stay onside of the line (each misjudges it by up to about a metre, less with positioning)
+    'run_start_gap': 2.69,        # S-40: a run in behind starts only from at least this far onside
     'et_subs': 2,                # S-52: fresh players each team brings on before extra time (like for like, from the bench)
     'et_sub_energy': 0.97,       # only for an outfield player more tired than this (players are at about 0.88-0.98 after 90 minutes)
     'et_break_recovery': 0.1,    # share of lost energy back in the short break before extra time (half-time gives 0.3)
@@ -180,10 +188,12 @@ TUNING = {
     'behind_miscue': 0.55,       # and a defender's mis-hit of a cross, corner or shot there
     # S-40 box defence (30 Nov 2026, after VVS 2-8 DTP: 5 of the 8 were crosses trapped in a box with 1-3 defenders in it). Live 0.4.1 scored
     # with 6.5% of open-play crosses (real about 1-1.5%), because a defender only got to a cross that passed within half a metre of him.
-    'cross_contest_r': 2.6,      # metres: a defender this close to the attacker meeting a cross or corner in the box challenges for it (0 = off; 2.6 since 30 Nov 2026)
-    'cross_def_base': 0.5,       # chance an even defender wins that challenge (each one near enough gets his own go)
+    'cross_contest_r': 3.15,      # metres: a defender this close to the attacker meeting a cross or corner in the box challenges for it (0 = off; 2.6 since 30 Nov 2026)
+    'cross_def_base': 0.76,       # chance an even defender wins that challenge (each one near enough gets his own go)
     'cross_def_skill': 0.6,      # plus this x (defender's heading/marking/strength - the attacker's)
     'box_drop': 0.8,             # 0..1: with the ball wide in a crossing spot near our goal, how far the back line drops into the box (0 = off; 0.8 since 30 Nov 2026)
-    'box_drop_x': 7.0,           # the line it drops to: metres from our goal line
+    'wb_drop': 0.9,              # S-40: with three or fewer at the back, how far the widest midfielder each side drops into a back five (tactics.wing_backs)
+    'wb_y': 27.0,                # where he stands across: metres from the middle before the width factor (a full-back's spot)
+    'box_drop_x': 7.0,          # the line it drops to: metres from our goal line
     'box_mid_x': 15.0,           # and the far-side central midfielders come back to the edge of the box (same share)
 }

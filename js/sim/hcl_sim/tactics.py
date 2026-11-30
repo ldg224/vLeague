@@ -226,6 +226,28 @@ def offside_line(team, opponents):
     return max(second_last, PITCH_LENGTH / 2)
 
 
+def wing_backs(team):
+    """S-40 (30 Nov 2026): with three or fewer at the back, the widest midfielder (or attacking midfielder) on each side, who drops into the back
+    line out of possession so the team defends with a back five, as every real back-three side does. Without it a 3-3-3-1 defended the whole width
+    with three men 18 m apart and conceded crosses from wide all match (VVS 0-8 LAU in testing, VVS 2-8 DTP live). A set of slot names."""
+    key = (team.formation, id(team.spots))
+    cached = getattr(team, '_wb_cache', None)
+    if cached is not None and cached[0] == key:
+        return cached[1]
+    slots = team.spots or FORMATIONS.get(team.formation) or FORMATIONS['4-3-3']
+    out = set()
+    if sum(1 for v in slots.values() if v[0] == 'DEF') <= 3:
+        wide = [(v[1], s) for s, v in slots.items() if v[0] in ('MID', 'AM')]
+        left = [w for w in wide if w[0] <= 16]
+        right = [w for w in wide if w[0] >= 52]
+        if left:
+            out.add(min(left)[1])
+        if right:
+            out.add(max(right)[1])
+    team._wb_cache = (key, out)
+    return out
+
+
 def shape_target(p, team, bx, by, in_possession, off_line):
     """Where this player wants to be in open play, given the ball at (bx, by) in attacking coords."""
     line, y_base, x_adj, _ = slot_spec(team, p.slot)
@@ -254,7 +276,18 @@ def shape_target(p, team, bx, by, in_possession, off_line):
             x += 6 + 8 * width
         if line in ('FWD', 'AM'):
             x = min(x, off_line)
+    elif p.slot in wing_backs(team):
+        # S-40: a back three's wide man drops into a back five: fully with the ball in our 50 m, not at all from 75 m out (he presses there).
+        k = TUNING['wb_drop'] * clamp((75.0 - bx) / 25.0, 0.0, 1.0)
+        wx = lines['DEF'] + 1.0
+        wy = 34 + (TUNING['wb_y'] if y_base > 34 else -TUNING['wb_y']) * wf + (by - 34) * shift
+        x, y = x + (wx - x) * k, y + (wy - y) * k
     return clamp(x, 2.0, PITCH_LENGTH - 2.0), clamp(y, 1.5, PITCH_WIDTH - 1.5)
+
+
+def back_line(p, team):
+    """S-40: defends as part of the back line: a defender, or a back three's wing-back (wing_backs)."""
+    return p.line == 'DEF' or p.slot in wing_backs(team)
 
 
 def gk_target(bx, by, in_possession):

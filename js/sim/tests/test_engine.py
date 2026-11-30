@@ -11,6 +11,7 @@ import tempfile
 import unittest
 
 from hcl_sim import physics, ratings, teams
+from hcl_sim.config import TUNING
 from hcl_sim.engine import Match
 from hcl_sim.run import simulate
 from hcl_sim.validate import validate
@@ -356,10 +357,11 @@ class BoostedCaptain(unittest.TestCase):
         cap = next(p for p in team.players if p.id == '0005')
         self.assertIs(team.boost['captain'], cap)
         plain = ratings.derive(lg['players']['0005'])
-        self.assertAlmostEqual(cap.attrs['finishing'] - plain['finishing'], 4.75, delta=0.11)
+        point = TUNING['rating_slope'] * 0.95   # one rating point in finishing (4.75 at the old slope of 5)
+        self.assertAlmostEqual(cap.attrs['finishing'] - plain['finishing'], point, delta=0.11)
         mate = next(p for p in team.players if p.id == '0006')
         low = team.boost['low']['0006']
-        self.assertAlmostEqual(mate.attrs['finishing'] - low['finishing'], 2.375, delta=0.11)
+        self.assertAlmostEqual(mate.attrs['finishing'] - low['finishing'], point / 2, delta=0.11)
         self.assertNotIn('captain_boost', team.tactics)
 
     def test_no_boost_without_the_captain_in_the_xi_or_the_switch(self):
@@ -442,9 +444,9 @@ class Knockout(unittest.TestCase):
         self.assertTrue(all(91 <= m <= 120 for m in mins), (min(mins), max(mins)))
 
     def test_knockout_match_file_is_valid(self):
-        # Seed 21 is 1-1 after 90 and 120 minutes, in normal play. (Exact-score test matches have their own, older keeper-speed
-        # glitch, so self.ko is not used here.)
-        d = simulate(synthetic_league(), 'AAA', 'BBB', seed=21, info={'stage': 'SF'})
+        # Seed 33 is 1-1 after 90 and 120 minutes, in normal play (engine 0.5.0; it was seed 21 before S-40 changed the engine). Exact-score
+        # test matches have their own, older keeper-speed glitch, so self.ko is not used here.
+        d = simulate(synthetic_league(), 'AAA', 'BBB', seed=33, info={'stage': 'SF'})
         self.assertTrue(d['result']['extra_time'])
         self.assertIn('pens', d['result'])
         self.assertTrue(validate(d)['ok'], validate(d)['problems'][:3])

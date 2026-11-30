@@ -568,6 +568,50 @@ class Match:
         self.sure_next = False
         p.touch_ready_at = self.t + 0.4
         self.restart_kind = None
+        if kind != 'shoot':
+            self._gk_watch_flight(T)
+
+    def _gk_watch_flight(self, T):
+        """S-40 (30 Nov 2026): a cross, long ball or clearance by T that is on its way into the other side's goal is read and gone for by the
+        keeper as he would a shot. Only shots used to set his dive, so he stood and watched an overhit cross drop in under the bar (about one
+        match in twelve had a goal 'from a cross' struck from 30-80 m out, and they won Goal of the week week after week)."""
+        b = self.ball
+        gk = next((q for q in self.other(T).active() if q.is_gk), None)
+        if gk is None:
+            return
+        gx = PITCH_LENGTH if T.direction == 1 else 0.0
+        path = physics.predict(b.x, b.y, b.z, b.vx, b.vy, b.vz, 5.0, every=0.1)
+        cross = None
+        for tt, x, y, z, _ in path:
+            if (T.direction == 1 and x >= PITCH_LENGTH) or (T.direction == -1 and x <= 0):
+                cross = (tt, y, z)
+                break
+        if cross is None or not (GOAL_Y1 - 0.5 < cross[1] < GOAL_Y2 + 0.5 and cross[2] < GOAL_HEIGHT + 0.3):
+            return
+        reaction = self._gk_reaction(gk, cross[2])
+        pl = self._plane_point([(0.0, b.x, b.y, b.z)] + [(tt, x, y, z) for tt, x, y, z, _ in path], gk.x, gx)
+        err = self.rng.gauss(0, TUNING['gk_read_error'] + 0.9 * (1.0 - gk.a('gk_positioning')))
+        read_y = (pl[1] if pl else cross[1]) + err
+        plan = {'at': self.t + reaction, 'y': clamp(read_y, GOAL_Y1 - 0.5, GOAL_Y2 + 0.5), 'until': self.t + max(reaction + 1.4, cross[0] + 0.8)}
+        # A dropping ball: he gets back toward his line to meet it where it comes down within his reach (the first point on its path,
+        # in front of the line, low enough for his hands and that he can get to in time), instead of watching it loop over his head.
+        met = False
+        for tt, x, y, z, _ in path:
+            if tt >= cross[0] - 0.05:
+                break
+            if tt < reaction or z > TUNING['gk_reach_high'] - 0.2 or abs(x - gx) > 6.0:
+                continue
+            ty = clamp(y + err, GOAL_Y1 - 0.5, GOAL_Y2 + 0.5) if abs(x - gx) < 2.5 else y + err   # out from his line a diagonal ball is still wide of the post
+            if reaction + math.hypot(x - gk.x, ty - gk.y) / (TUNING['gk_dive_speed'] * 0.9) <= tt:
+                plan['x'], plan['y'] = x, ty
+                plan['until'] = self.t + max(plan['until'] - self.t, tt + 0.8)
+                met = True
+                break
+        if not met:
+            # No such point he is sure to reach: he backpedals toward where it crosses his line anyway, to tip it over or meet it there.
+            plan['x'] = gx - (0.8 if gx == PITCH_LENGTH else -0.8)
+            plan['y'] = clamp(cross[1] + err, GOAL_Y1 - 0.5, GOAL_Y2 + 0.5)
+        self.gk_dive[gk.idx] = plan
 
     @staticmethod
     def _plane_point(pts, kx, gx):
@@ -674,7 +718,9 @@ class Match:
         opps_out = [(*T.to_att(o.x, o.y), 0, o) for o in self.other(T).active() if not o.is_gk]
         press_out = decisions.pressure_on(*T.to_att(p.x, p.y), opps_out)
         # B-45: time and space close in, with a clear sight of goal (nobody in the way): a one on one, not a shot through a crowd.
-        clear = not header and not penalty and d_goal < TUNING['shot_calm_range'] and decisions.blockers_in_cone(*T.to_att(b.x, b.y), opps_out) == 0
+        # S-40: a first-time volley is never an unhurried, placed finish, however much space he has.
+        clear = not header and not penalty and opt.get('subtype') != 'volley' and d_goal < TUNING['shot_calm_range'] \
+            and decisions.blockers_in_cone(*T.to_att(b.x, b.y), opps_out) == 0
         calm = clear * (1.0 - clamp(press_out, 0.0, 1.0))
         inset += TUNING['shot_calm_inset'] * calm   # B-45: with time he picks a spot inside the post and passes it there, not at the post
         if gk and rng.random() < 0.75 + 0.2 * calm:
@@ -731,6 +777,13 @@ class Match:
             sigma += TUNING['header_error_extra']
         if opt.get('subtype') == 'volley':
             sigma += TUNING['volley_error_extra']   # S-40: hitting a cross first time is harder to place (volleys went in 65% of the time)
+            # S-40 (30 Nov 2026): how hard a first-time volley is depends on the ball coming in: its pace and how far he has to turn it toward
+            # goal (a square cross is turned about 90 degrees). Volleys from crosses scored 30% and from corners 47% (real about 10-15%).
+            s_in = math.hypot(b.vx, b.vy)
+            if s_in > 1.0 and d > 0.1:
+                turn = math.degrees(math.acos(clamp((b.vx * dx + b.vy * dy) / (s_in * d), -1.0, 1.0))) / 90.0
+                pace = max(0.0, s_in - 8.0) / 10.0
+                sigma += (TUNING['ft_turn_err'] * min(turn, 2.0) + TUNING['ft_pace_err'] * pace) * (1.3 - finishing)
         if penalty:
             sigma *= 0.55
         elif aim_z > 1.5 and not header:
@@ -812,7 +865,7 @@ class Match:
         if hands:
             dive = self.gk_dive.get(q.idx)
             ext = TUNING['gk_reach_dive'] if dive and self.t >= dive['at'] else TUNING['gk_reach_stand']
-            return ext if z < 2.65 else 0.0
+            return ext if z < TUNING['gk_reach_high'] else 0.0
         # B-45: a defender throws himself in front of a shot (a stretched leg or the body), so he gets to more of them than a pass.
         # Only for a man already goal-side of the shooter (in the line of it); one coming across from the side cannot throw himself into it.
         f = self.ball.flight or {}
@@ -858,7 +911,7 @@ class Match:
             dh, tp = seg_point_dist(px, py, b.x, b.y, q.x, q.y)
             if dh > 2.0:
                 continue
-            if tp <= 0.0 and (b.vx - q.vx) * (q.x - px) + (b.vy - q.vy) * (q.y - py) <= 0.0:
+            if tp <= 0.0 and (b.vx - q.vx) * (q.x - px) + (b.vy - q.vy) * (q.y - py) <= 0.0 and not (q.is_gk and self._gk_hands_allowed(q)):
                 # The ball is already past him (or beside him) and moving away faster than he is: he can't get a foot to it. Without
                 # this a presser standing next to the passer touched almost every pass struck away from him (0.4.0).
                 continue
@@ -1410,7 +1463,7 @@ class Match:
         x0, y0 = (pp['x'], pp['y']) if pp else (scorer.x, scorer.y)
         ax, ay = team.to_att(x0, y0)
         header = bool(pp and pp.get('header'))
-        xg = round(decisions.expected_goals(ax, ay, header=header), 3)
+        xg = round(decisions.expected_goals(ax, ay, header=header, rate=True), 3)
         if pp:
             sub = pp.get('subtype')
             for k in ('outcome', 'receiver_intended', 'expected_success', 'height', 'end_x', 'end_y', 'header'):
@@ -1782,7 +1835,7 @@ class Match:
             if k > 0 and crosser is not None and crosser.side != p.side:
                 hx, hy = team.to_att(crosser.x, crosser.y)
                 if hx < 32 and (hy < 20 or hy > 48):
-                    if p.line == 'DEF':
+                    if tactics.back_line(p, team):
                         ax += (min(ax, TUNING['box_drop_x']) - ax) * k
                         ay += (34 + (ay - 34) * 0.55 - ay) * k
                         urgency = 2
@@ -1801,7 +1854,7 @@ class Match:
                 d = dist(oax, oay, ax, ay)
                 # B-45: a defender (or holding midfielder) picks up a runner in behind further from his own spot and goes with him, instead of
                 # letting him go once he has run more than a few metres out of the zone; a better reader of the game picks the run up more often.
-                run = o.run_until > t and (p.line == 'DEF' or p.slot in ('CDM', 'LDM', 'RDM')) and oax < pax + 6 and d < TUNING['track_run_range']
+                run = o.run_until > t and (tactics.back_line(p, team) or p.slot in ('CDM', 'LDM', 'RDM')) and oax < pax + 6 and d < TUNING['track_run_range']
                 key = d - (6.0 if run else 0.0)
                 if (d < 11 or run) and (best is None or key < best[0]):
                     best = (key, oax, oay, run, o)
