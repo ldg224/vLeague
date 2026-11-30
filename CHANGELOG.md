@@ -3,6 +3,14 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.53.1 (2026-12-01)
+
+Headlines: Editor > Advent without the items
+
+**Changed:** Editor > Advent no longer shows what is behind each door: just the door, its date and how many clubs opened it (S-53).
+
+Database change: none.
+
 ## 1.53.0 (2026-12-01)
 
 Headlines: Santa hats in the match video | Editor > Advent
