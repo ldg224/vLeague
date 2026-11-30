@@ -69,6 +69,17 @@ export async function buildKitArt(wear, crests) {
   return art;
 }
 
+// S-53 Advent door 4: which sides wear Santa hats in this match (their club opened door 4; only until Boxing Day, the database decides).
+// No hats if it can't be asked (a preview with no sign-in, or the network): never stops the video.
+async function santaHats(FX) {
+  try {
+    const { db } = await import('../auth.js');
+    const { data, error } = await (await db()).rpc('santa_hat_clubs');
+    if (error || !Array.isArray(data) || !data.length) return null;
+    return { home: data.includes(FX.home), away: data.includes(FX.away) };
+  } catch { return null; }
+}
+
 export class MatchPlayer {
   // ctx: { S, FX, st, data (the match file), timeline (element whose .tl-row[data-t] rows jump the video) }
   constructor(ctx) {
@@ -95,6 +106,7 @@ export class MatchPlayer {
       const teams = this.S.teams.filter(t => t.code === this.FX.home || t.code === this.FX.away);
       this.assets = await this.hl.loadAssets(teams);
       this.kitArt = await buildKitArt(this.kits, { home: logoUrl(this.FX.home), away: logoUrl(this.FX.away) });
+      this.hats = await santaHats(this.FX);
     } catch (e) {
       this.hl = null;   // no graphics: tactical view still works
       console.warn('Match graphics unavailable', e);
@@ -114,7 +126,7 @@ export class MatchPlayer {
   renderer(view) {
     const have = this.r[view];
     if (have) { have.setScale(this.scale); return have; }   // a quality change only resizes the picture, it never rebuilds the camera plans
-    const opts = { season: this.S, fixture: this.FX, assets: this.assets, scale: this.scale, kitArt: this.kitArt };
+    const opts = { season: this.S, fixture: this.FX, assets: this.assets, scale: this.scale, kitArt: this.kitArt, hats: this.hats };
     if (view === 'highlights') { const h = new this.hl.HighlightsRenderer(this.data, opts); h.setLite?.(this.lite()); return (this.r[view] = h); }
     const r = new this.bc.BroadcastRenderer(this.data, opts);
     r.fxClock = () => performance.now() / 1000;   // the score bug's effects run on real time, whatever speed the match is playing at

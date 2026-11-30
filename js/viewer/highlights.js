@@ -388,8 +388,9 @@ function buildTimeline(d, clips) {
 // frame(T) returns a canvas of W*scale × H*scale. Everything is drawn in W×H units on a scaled
 // context, so a smaller scale (e.g. 0.5 on phones) just renders fewer pixels. Export uses scale 1.
 export class HighlightsRenderer {
-  constructor(data, { season, fixture, assets, scale = 1, kitArt = null }) {
+  constructor(data, { season, fixture, assets, scale = 1, kitArt = null, hats = null }) {
     this.kitArt = kitArt;
+    this.hats = hats;   // S-53 Advent door 4: { home, away } true for a side whose club wears Santa hats this December
     this.d = data; this.fr = new Frames(data); this.efx = buildEffects(data, this.fr); this.season = season; this.fx = fixture; this.A = assets;
     this.home = data.teams.home; this.away = data.teams.away;
     this.hc = safeColour(kitArt?.home?.field?.main || this.home.colour); this.ac = safeColour(kitArt?.away?.field?.main || this.away.colour);   // the shirt each side wears in this match; a club with no kit uses its colour
@@ -1361,6 +1362,7 @@ export class HighlightsRenderer {
     // the small chest number at the front, his surname and big number at the back.
     c.drawImage(this.bodyOf(it, kit, col, turn), bx - bw / 2, top + bh * 0.28, bw, bh * 0.72);   // already cut to shape (bodyOf)
     this.drawHead(bx, top + bh * 0.16, bw * 0.34, TURNS[turn]);
+    if (this.hats?.[side ? 'away' : 'home']) this.drawSantaHat(bx, top + bh * 0.16, bw * 0.34, TURNS[turn]);
     if (holder) { c.lineWidth = 3; c.strokeStyle = '#fff'; c.beginPath(); c.ellipse(p[0], p[1], r * 1.5, r * 0.6, 0, 0, Math.PI * 2); c.stroke(); }
     const pl = this.d.players[it.i];
     if (tilt) c.restore();
@@ -1424,6 +1426,23 @@ export class HighlightsRenderer {
       }
       if (cs > 0.3) { c.strokeStyle = '#7a4a3a'; c.lineWidth = Math.max(1, R * 0.08); c.beginPath(); c.arc(cx + R * 0.9 * sn, cy + R * 0.42, R * 0.28 * cs, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke(); }
     }
+  }
+
+  // A Santa hat on the head (S-53, Advent door 4): a red cone sitting on a white fur band, flopping over towards the back of his head, with a
+  // white bobble on the tip. Drawn after the head, so the band covers the hairline.
+  drawSantaHat(cx, cy, R, theta) {
+    const c = this.c, sn = Math.sin(theta), cs = Math.cos(theta);
+    const flop = (Math.abs(sn) > 0.2 ? -Math.sign(sn) : 1) * (0.5 + 0.5 * Math.abs(sn)) * (cs < -0.3 ? 0.6 : 1);   // the tip hangs away from where he faces
+    const by = cy - R * 0.45, tipX = cx + flop * R * 1.25, tipY = by - R * 0.95;
+    c.fillStyle = '#d42a2a';
+    c.beginPath(); c.moveTo(cx - R * 0.95, by);
+    c.quadraticCurveTo(cx - R * 0.55, by - R * 1.35, tipX, tipY);
+    c.quadraticCurveTo(cx + R * 0.35, by - R * 0.75, cx + R * 0.95, by); c.closePath(); c.fill();
+    c.fillStyle = 'rgba(0,0,0,0.18)';   // a little shade down the far side of the cone
+    c.beginPath(); c.moveTo(cx + R * 0.2, by); c.quadraticCurveTo(cx + R * 0.35, by - R * 0.75, tipX, tipY); c.quadraticCurveTo(cx + R * 0.55, by - R * 0.5, cx + R * 0.95, by); c.closePath(); c.fill();
+    c.fillStyle = '#ffffff';
+    c.beginPath(); c.roundRect(cx - R * 1.08, by - R * 0.22, R * 2.16, R * 0.5, R * 0.25); c.fill();
+    c.beginPath(); c.arc(tipX, tipY, Math.max(1.5, R * 0.3), 0, Math.PI * 2); c.fill();
   }
 
   drawBall(cam, st) {
