@@ -117,6 +117,42 @@ What changed (all in `TUNING` or `models.MOOD_PROTECT`; setting each new knob to
 Through-on-goal spells are unchanged: most come from through balls (about 40%) and loose balls (about 20%). Tracking runners harder
 and narrowing the back line (`track_run_weight` 1.25, `def_compact` 0.6, `def_danger_range` 42) did not move it (3.5 a team).
 
+## Engine 0.5.4 off-ball: shape and tactics (S-40, 1 Dec 2026)
+
+Real league squads, two seed sets (1000 and 7000) of the same 176-match batch; 0.5.3 against 0.5.4 off-ball on the matches both runs
+finished before the time limit (59 and 65 matches; the runs were cut short, so these are noisier than usual). Shape measures from the
+frames (`offb/tools/shape.py` in the engine temp folder; 24 matches, seed 1000), out of possession, per team per match.
+
+| Measure | 0.5.3 | 0.5.4 | Real |
+|---|---|---|---|
+| Back-line height (m from own goal), line height setting 0 / 0.5 / 1 | 39.8 / 40.3 / 42.4 | 33.9 / 39.8 / 45.3 | clearly apart (low block ~30-35, high line ~45) |
+| Back line: depth spread front to back (m), share of time over 8 m | 5.3, 25% | 5.6-5.8, 26% | about 3-6 (estimate) |
+| PPDA | 11.5 / 11.1 | 10.4 / 9.8 | 8-15 |
+| Shots | 13.3 / 13.6 | 14.6 / 15.5 | 11.5-14 |
+| xG | 1.32 / 1.30 | 1.34 / 1.41 | 1.3-1.65 |
+| Goals per match | 2.64 / 2.95 | 2.42 / 2.91 | 2.6-3.3 |
+| Offsides | 1.54 / 1.76 | 2.36 / 2.15 | 1.5-2.2 |
+| Through-on-goal spells | 3.5 / 3.5 | 3.5 / 3.4 | 1-2.5 (estimate) |
+| Draws | 31% / 35% | 27% / 38% | 21-28% |
+| Possession when trailing (from 75') | 58% / 62% | 59% / 58% | 55-65% |
+
+What changed (new `TUNING` block "Engine 0.5.4 off-ball (S-40)"; each knob's off value is in its comment):
+
+* **Line height reaches the pitch (`lh_span_out`, `lh_span_in`, `lh_cap_span`).** The setting moved the block only 8 m (10 m in
+  possession) from 0 to 1, and the line's highest point was the same for everyone, so on average a high line stood 2.6 m higher than a
+  deep one. Now 18 m / 16 m with the cap moving too: about 11 m apart on average. A setting of 0.5 stands where it did.
+* **The back line holds its depth (`line_hold_drop`, `line_hold_step`).** Marking a man near his zone moves a defender across freely
+  but only 1.5 m deeper / 2.5 m higher than the line, unless he is tracking a runner in behind.
+* **Each player shifts on his own timing (`shape_lag_def`, `shape_lag_other`).** His place in the shape follows the ball with his own
+  lag (back line 0.25-0.7 s, others 0.4-1.6 s, shorter for better positioning), so the team shifts over a second or three.
+* **Open ball, the line drops (`open_ball_dist`, `open_ball_drop`).** When their carrier has nobody within 5 m and is within 40 m of
+  our line, the back line drops 4 m; when he is closed down it steps back up. On 24 matches this took back most of the extra xG and
+  shots the wider line-height range gave (xG 1.51 -> 1.24, shots 15.7 -> 14.3).
+
+Still open: shots are about 1.5 a team above the real range and offsides at the top of it (from the wider line-height range: deep lines
+concede more shots, high lines more offsides); the back line's depth spread did not tighten measurably (the spread comes mostly from the
+presser, the second man and runner tracking, not from marking), and through-on-goal spells are unchanged.
+
 ## Known gaps / next tuning targets
 
 * **Offsides a little high, corners a little low.** Both are tuned by players' timing and
