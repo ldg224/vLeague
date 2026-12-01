@@ -70,7 +70,7 @@ export async function buildKitArt(wear, crests) {
   return art;
 }
 
-// S-53 Advent look items: which sides wear Santa hats (door 4) and which get the festive goal graphic (door 13) in this match, as
+// S-53 Advent look items: which sides wear Santa hats and which get the festive goal graphic in this match, as
 // { hats: { home, away }, festive: { home, away } }. Only until Boxing Day: the database decides (advent_look_clubs, 0107).
 // Nothing if it can't be asked (a preview with no sign-in, or the network): never stops the video.
 export async function adventLooks(FX) {

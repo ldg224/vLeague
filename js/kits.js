@@ -70,7 +70,7 @@ async function run(init) {
 
   async function load() {
     const [{ data }, held] = await Promise.all([c.from('club_kits').select('*').eq('club', club.code),
-      c.from('club_items').select('item').eq('club', club.code).eq('item', 'kit_slot').limit(1).then(r => r.data || [], () => [])]);   // the +1 kit unlock (S-53, Advent door 18): its own club and the office can read club_items
+      c.from('club_items').select('item').eq('club', club.code).eq('item', 'kit_slot').limit(1).then(r => r.data || [], () => [])]);   // the +1 kit unlock (S-53, Advent): its own club and the office can read club_items
     items = held; kits = {}; logoBlob = null; logoPreview = ''; artBlob = null; artPreview = '';
     for (const r of data || []) { const k = { design: cleanDesign(r.design), logo_path: r.logo_path, logo_status: r.logo_status, art_path: r.art_path || null, art_status: r.art_status || 'none', made: true }; k.saved = dj(k); kits[r.slot] = k; }
     imgs.crest = await image(crestUrl(club.crest_path));

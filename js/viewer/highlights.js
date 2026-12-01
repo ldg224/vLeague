@@ -392,8 +392,8 @@ function buildTimeline(d, clips) {
 export class HighlightsRenderer {
   constructor(data, { season, fixture, assets, scale = 1, kitArt = null, hats = null, festive = null }) {
     this.kitArt = kitArt;
-    this.hats = hats;   // S-53 Advent door 4: { home, away } true for a side whose club wears Santa hats this December
-    this.festive = festive;   // S-53 Advent door 13: { home, away } true for a side whose goals get the festive full-screen GOAL
+    this.hats = hats;   // S-53 Advent Santa hats: { home, away } true for a side whose club wears Santa hats this December
+    this.festive = festive;   // S-53 Advent goal graphic: { home, away } true for a side whose goals get the festive full-screen GOAL
     this.d = data; this.fr = new Frames(data); this.efx = buildEffects(data, this.fr); this.season = season; this.fx = fixture; this.A = assets;
     this.home = data.teams.home; this.away = data.teams.away;
     this.hc = safeColour(kitArt?.home?.field?.main || this.home.colour); this.ac = safeColour(kitArt?.away?.field?.main || this.away.colour);   // the shirt each side wears in this match; a club with no kit uses its colour
@@ -1431,7 +1431,7 @@ export class HighlightsRenderer {
     }
   }
 
-  // A Santa hat on the head (S-53, Advent door 4): a red cone sitting on a white fur band, flopping over towards the back of his head, with a
+  // A Santa hat on the head (S-53, Advent): a red cone sitting on a white fur band, flopping over towards the back of his head, with a
   // white bobble on the tip. Drawn after the head, so the band covers the hairline.
   drawSantaHat(cx, cy, R, theta) {
     const c = this.c, sn = Math.sin(theta), cs = Math.cos(theta);
@@ -1541,7 +1541,7 @@ export class HighlightsRenderer {
     if (this.festive?.[team === this.home ? 'home' : 'away'] && t < FESTIVE_HOLD) this.festiveGoal(ev, team, t);
   }
 
-  // The festive goal graphic (S-53, Advent door 13): for a club that has it, the first moments of its goal are a full-screen winter night
+  // The festive goal graphic (S-53, Advent): for a club that has it, the first moments of its goal are a full-screen winter night
   // with snow falling, the club's crest on a white disc and a big snow-capped GOAL!, then it fades to the usual banner underneath.
   festiveGoal(ev, team, t) {
     const c = this.c, col = safeColour(team.colour);

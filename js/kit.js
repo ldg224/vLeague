@@ -15,7 +15,7 @@ import { isHex, onColour } from './club-colour.js';
 
 export const SLOTS = [['home', 'Home'], ['away', 'Away'], ['gk', 'Goalkeeper'], ['special', 'Special'], ['special2', 'Special 2'], ['special3', 'Special 3'], ['special4', 'Special 4']];
 export const SPECIALS = ['special', 'special2', 'special3', 'special4'];   // up to three special kits for every club, the second and third added on request (S-35); the fourth only with the +1 kit unlock
-// A kit slot that only a club holding this item can make and wear (S-53, Advent door 18: the +1 kit unlock, club_items.item 'kit_slot'). The database checks it too (0106).
+// A kit slot that only a club holding this item can make and wear (S-53, Advent: the +1 kit unlock, club_items.item 'kit_slot'). The database checks it too (0106).
 export const SLOT_ITEM = { special4: 'kit_slot' };
 // Whether a club can use a slot. items: the club's club_items rows ({ item }) or item codes; a slot with no unlock is always open.
 export const kitUnlocked = (slot, items = []) => !SLOT_ITEM[slot] || (items || []).some(r => (r?.item ?? r) === SLOT_ITEM[slot]);
