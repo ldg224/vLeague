@@ -231,4 +231,27 @@ TUNING = {
     'fk_deliver_min_p': 0.3,     # ...only to a spot a teammate is this likely to win (chance it is struck there x chance he wins it)
     'fk_deliver_bonus': 0.02,    # utility added to a free-kick delivery into the box (0 = off)
     'fk_block_mult': 0.55,       # x the block chance of a direct free kick reaching a wall player (1 = off)
+    # Engine 0.5.5 shots (realism). OFF by default: every knob below is at its off value, so the engine plays exactly as 0.5.4.
+    # The tested values (in each comment) cut the shot spread (team shots sd 8.2 -> 6.6, shots over 26 in a team-match 22% -> 9%, shot
+    # runaways 15% -> 6%) but on the same 165 matches the stronger XI won 39% instead of 51% and dead games rose 3.0% -> 6.7%, so they are
+    # not switched on (docs/CALIBRATION.md, "Engine 0.5.5 shots").
+    # Shot selection follows the run of play (decisions._shot_selection).
+    'sel_window': 600.0,         # seconds: a side's shots in this window count toward its recent shooting
+    'sel_free': 1,               # shots in the window that change nothing
+    'sel_damp': 0.0,             # each one more divides a poor chance's shot appetite by (1 + this) (0 = off; tested 1.0)
+    'sel_big': 0.35,             # a chance this good (decision xG) is taken whatever the recent shooting
+    'dry_from': 600.0,           # seconds without a shot after which a side starts to back itself more
+    'dry_span': 900.0,           # ...fully this many seconds later
+    'dry_boost': 0.0,            # at most (1 + this) x the shot appetite, not while protecting a lead (0 = off; tested 1.5)
+    # A short (low directness) side with time on the ball in the final third still plays forward: the directness weight against a forward
+    # pass is cut by this share x (1 - pressure on the passer) beyond free_fwd_x metres from his own goal line (0 = off; tested 0.5).
+    'free_fwd': 0.0,
+    'free_fwd_x': 70.0,
+    # A side well on top (more than top_from shots in the last sel_window seconds, fully top_span more) stops rushing: its tempo and
+    # directness settings drop by up to these amounts while it lasts (Match._update_mood, Team.tactic). top_from 99 = off (tested 3).
+    # This is the part that cost the stronger side its wins.
+    'top_from': 99,
+    'top_span': 3,
+    'top_tempo': 0.4,
+    'top_directness': 0.3,
 }

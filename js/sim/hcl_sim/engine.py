@@ -63,6 +63,7 @@ class Match:
         self.pending_shot = None
         self.loose_shot = None   # B-55: a shot on target just blocked or parried, until someone controls the ball or it goes dead
         self._box_roles = {}
+        self._shot_t = {0: [], 1: []}   # Engine 0.5.5 shots: per side, match times of its shots (decisions._shot_selection)
         self._open_ball = {0: False, 1: False}   # S-40 (0.5.4): per side, the other team's carrier has time on the ball (Match._update_targets)
         self.offside_flags = set()
         self._held = {}                 # player id -> [spell start, last seen carrying]
@@ -102,6 +103,16 @@ class Match:
         for team in (self.home, self.away):
             d = self.score[team.side] - self.score[1 - team.side]
             team.mood = late * (1.0 if d < 0 else -TUNING['mood_protect'] if d > 0 else 0.0)
+        # Engine 0.5.5 shots: a side well on top (many shots in the last few minutes) settles into patient possession (Team.tactic).
+        if TUNING['top_from'] < 99:
+            for team in (self.home, self.away):
+                ts = self._shot_t[team.side]
+                recent = 0
+                for t in reversed(ts):
+                    if self.t - t > TUNING['sel_window']:
+                        break
+                    recent += 1
+                team.on_top = clamp((recent - TUNING['top_from']) / TUNING['top_span'], 0.0, 1.0)
 
     def offside_x(self, team):
         return tactics.offside_line(team, self.other(team).players)
@@ -129,6 +140,8 @@ class Match:
         e['y'] = round(p.y if y is None and p is not None else (y if y is not None else self.ball.y), 1)
         e['poss'] = self.poss_id
         e.update(fields)
+        if kind == 'shot' and e.get('team') in (self.home.code, self.away.code):
+            self._shot_t[0 if e['team'] == self.home.code else 1].append(self.t)
         self.events.append(e)
         return e
 
