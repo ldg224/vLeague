@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 
-from .config import PITCH_LENGTH, PITCH_WIDTH
+from .config import PITCH_LENGTH, PITCH_WIDTH, TUNING
 
 # How far the match situation moves a team's settings at full mood (Team.mood +1 = chasing the game late on, -1 = protecting a lead):
 # chasing, a team plays quicker and more direct, pushes up and presses; protecting a lead, it slows down and drops off (0.4.0).
@@ -100,6 +100,7 @@ class Team:
     spots: dict = None      # S-49: the manager's own shape, {slot: (line, across, x_adjust, want)} (tactics.shape_slots); None = the formation's
     form: float = 0.0       # per-match skill modifier applied in teams.build_team (fraction, +/- 0.05)
     mood: float = 0.0       # -1 protecting a lead late on .. +1 chasing the game late on (0.4.0, set by Match._update_mood)
+    on_top: float = 0.0     # 0 .. 1, how far a side is on top by its recent shots (Engine 0.5.5 shots, set by Match._update_mood)
     side: int = 0
     direction: int = 1       # +1 attacks toward x = 105, -1 toward x = 0
 
@@ -121,6 +122,8 @@ class Team:
         push = MOOD_PUSH if self.mood > 0 else MOOD_PROTECT
         if self.mood and name in push:
             v += self.mood * push[name]   # the match situation leans on the manager's settings (0.4.0, Match._update_mood)
+        if self.on_top and name in ('tempo', 'directness'):
+            v -= self.on_top * TUNING['top_' + name]   # Engine 0.5.5 shots: well on top, a side stops rushing (Match._update_mood)
         return max(0.0, min(1.0, v))
 
 

@@ -228,6 +228,10 @@ def _pass_option(c, r, loft_angle=0.0, subtype=None, z0=0.0, max_speed=None):
     # S-40: direct sides value balls forward, short sides keep it and play square or back.
     fwd = clamp((tx - c.ax) / 30.0, -1.0, 1.0)
     lean = 2 * (c.team.tactic('directness') - 0.5) * fwd
+    if lean < 0 and fwd > 0 and c.ax > TUNING['free_fwd_x']:
+        # Engine 0.5.5 shots: a short side still looks forward in the final third when nobody is on the ball: with time on the ball a
+        # forward pass into the box is not a risk to be weighed down (0.5.4 played it square and back until two patient sides had 3 shots).
+        lean *= 1.0 - TUNING['free_fwd'] * (1.0 - clamp(c.pressure, 0.0, 1.0))
     value *= 1.0 + TUNING['direct_gain'] * lean
     loss_x, loss_y = (worst[1], worst[2]) if worst else (tx, ty)
     danger = threat(PITCH_LENGTH - loss_x, PITCH_WIDTH - loss_y)
@@ -275,8 +279,33 @@ def _shot_option(c, penalty=False, header=False, force=False, free_kick=False):
         utility *= 1 + TUNING['chase_shot'] * mood   # chasing the game late on: have a go (0.4.0)
     elif mood < 0 and not penalty:
         utility *= max(0.0, 1 + TUNING['protect_shot'] * mood)   # S-40 (0.5.3): protecting a lead, only a good chance is worth giving the ball away
+    if utility > 0 and not penalty and not free_kick and not force:
+        utility *= _shot_selection(c, xg)
     return {'kind': 'shoot', 'xg': xg, 'utility': utility, 'windup': 0.3 if not penalty else 1.0,
             'target': c.to_pitch(PITCH_LENGTH, 34), 'receiver': None, 'p': xg, 'subtype': 'penalty' if penalty else 'open'}
+
+
+def _shot_selection(c, xg):
+    """Engine 0.5.5 shots (realism): how a side's recent shooting shapes its shot selection. After a spell of efforts (more than sel_free
+    in the last sel_window seconds) the players wait for a clearer opening rather than another snatched shot into a set defence: a shot's
+    utility is divided by (1 + sel_damp x the excess), fully for a poor chance and not at all for one of sel_big xG or more. A side that has
+    gone a long time without a shot (from dry_from seconds, fully dry_span later) and is not protecting a lead backs itself more: up to (1 + dry_boost) x."""
+    ts = getattr(c.m, '_shot_t', {}).get(c.team.side, ())
+    now = c.m.t
+    f = 1.0
+    if TUNING['sel_damp'] > 0:
+        recent = 0
+        for t in reversed(ts):
+            if now - t > TUNING['sel_window']:
+                break
+            recent += 1
+        excess = recent - TUNING['sel_free']
+        if excess > 0:
+            f /= (1.0 + TUNING['sel_damp'] * excess) ** (1.0 - clamp(xg / TUNING['sel_big'], 0.0, 1.0))
+    if TUNING['dry_boost'] > 0 and getattr(c.team, 'mood', 0.0) >= 0:   # not a side sitting on a lead
+        dry = now - (ts[-1] if ts else 0.0)
+        f *= 1.0 + TUNING['dry_boost'] * clamp((dry - TUNING['dry_from']) / TUNING['dry_span'], 0.0, 1.0)
+    return f
 
 
 def _urgency(c):
@@ -488,7 +517,8 @@ def options_for(m, p):
             cl = None   # B-54 (0.5.4): outside his box with a safe pass on, a defender keeps the ball
         if cl:
             opts.append(cl)
-        opts.append({'kind': 'hold', 'utility': threat(c.ax, c.ay) * 0.96 - 0.006 * c.pressure - 0.002 * c.team.tactic('tempo') - TUNING['tempo_hold'] * (c.team.tactic('tempo') - 0.5) - _urgency(c) - TUNING['carry_penalty'],
+        opts.append({'kind': 'hold', 'utility': threat(c.ax, c.ay) * 0.96 - 0.006 * c.pressure - 0.002 * c.team.tactic('tempo') - TUNING['tempo_hold'] * (c.team.tactic('tempo') - 0.5) - _urgency(c) - TUNING['carry_penalty']
+                     - (TUNING['duel_hold_penalty'] if _nearest(c.ax, c.ay, c.opps) < TUNING['duel_r'] else 0.0),
                      'receiver': None, 'target': (p.x, p.y), 'p': 1.0, 'windup': 0.0})
     return c, [o for o in opts if o]
 

@@ -224,11 +224,47 @@ TUNING = {
     # Engine 0.5.4 on-ball (B-54): fewer needless clearances, free kicks delivered into the box, fewer hopeless passes.
     'clear_keep_x': 16.5,        # beyond this many metres from his own goal line a defender with a safe ground pass on keeps the ball (999 = off)
     'clear_keep_pass_p': 0.7,    # ...a ground pass this likely to arrive counts as safe
-    'clear_out_pressure': 0.8,   # beyond clear_keep_x a defender chooses to clear only under at least this pressure (0.6 = clear_min_pressure = off)
+    'clear_out_pressure': 0.7,   # (0.5.5: was 0.8, the clearance low tail) beyond clear_keep_x a defender chooses to clear only under at least this pressure (0.6 = clear_min_pressure = off)
     'header_pass_x': 16.5,       # a header in his own half beyond this (metres from own goal line) goes to a teammate when one is free (999 = off)
     'fk_min_pass_p': 0.3,        # a free kick is never a pass less likely than this to arrive (deliveries into the box excepted; 0 = off)
     'fk_deliver_x': 60.0,        # free kicks from beyond this (metres from own goal line) can be delivered into the box (999 = off)
     'fk_deliver_min_p': 0.3,     # ...only to a spot a teammate is this likely to win (chance it is struck there x chance he wins it)
     'fk_deliver_bonus': 0.02,    # utility added to a free-kick delivery into the box (0 = off)
     'fk_block_mult': 0.55,       # x the block chance of a direct free kick reaching a wall player (1 = off)
+    # Engine 0.5.5 duels (realism). A carrier with an opponent right on him and a defender closing him down stood toe to toe for
+    # seconds (about 50 such stand-offs per team per match, median 2.6 s) until a rushed pass was cut out; offsides and the clearance
+    # low tail are tidied up here too.
+    'duel_r': 1.6,               # metres: an opponent this close has the carrier in a duel
+    'shield_turn': True,         # in a duel, a carrier who keeps the ball turns away from his man and shields it on the move (False = off: he stands)
+    'shield_step': 3.0,          # ...metres he carries it away from the pressure
+    'duel_rethink': (0.15, 0.3), # seconds before a carrier in a duel looks again (None = off: the usual 0.3-0.6 s)
+    'duel_hold_penalty': 0.004,  # utility taken off keeping the ball in a duel, so he lays it off or goes past sooner (0 = off)
+    'jockey_dist': 0.0,          # (tried 1.8: fewer turnovers but clearances fell to 14 a team and passing went over 85%) outside the danger zone the presser holds this far goal-side of the carrier instead of running onto him (0 = off)
+    'tackle_reach': 1.4,         # metres: a jockeying defender can commit to a tackle from this far (1.4 = off)
+    'offside_recover': True,     # an attacker on or past the line gets back onside at a run, and his lag in the shape never carries him past it (False = off)
+    'header_pass_free_r': 3.0,   # a header outside the box goes to a teammate only with no opponent within this many metres of the header (0 = off)
+    # Engine 0.5.5 shots (realism). sel_damp 1.0 and dry_boost 1.5 are ON (1 Dec 2026, with the duels block: 220 matches, flagged 55% -> 48%,
+    # team shots over 26 22% -> 14%, runaways 16% -> 7%, stronger XI 56% wins / 19% losses); top_* and free_fwd stay off.
+    # The tested values (in each comment) cut the shot spread (team shots sd 8.2 -> 6.6, shots over 26 in a team-match 22% -> 9%, shot
+    # runaways 15% -> 6%) but on the same 165 matches the stronger XI won 39% instead of 51% and dead games rose 3.0% -> 6.7%, so they are
+    # not switched on (docs/CALIBRATION.md, "Engine 0.5.5 shots").
+    # Shot selection follows the run of play (decisions._shot_selection).
+    'sel_window': 600.0,         # seconds: a side's shots in this window count toward its recent shooting
+    'sel_free': 1,               # shots in the window that change nothing
+    'sel_damp': 1.0,             # each one more divides a poor chance's shot appetite by (1 + this) (0 = off; tested 1.0)
+    'sel_big': 0.35,             # a chance this good (decision xG) is taken whatever the recent shooting
+    'dry_from': 600.0,           # seconds without a shot after which a side starts to back itself more
+    'dry_span': 900.0,           # ...fully this many seconds later
+    'dry_boost': 1.5,            # at most (1 + this) x the shot appetite, not while protecting a lead (0 = off; tested 1.5)
+    # A short (low directness) side with time on the ball in the final third still plays forward: the directness weight against a forward
+    # pass is cut by this share x (1 - pressure on the passer) beyond free_fwd_x metres from his own goal line (0 = off; tested 0.5).
+    'free_fwd': 0.0,
+    'free_fwd_x': 70.0,
+    # A side well on top (more than top_from shots in the last sel_window seconds, fully top_span more) stops rushing: its tempo and
+    # directness settings drop by up to these amounts while it lasts (Match._update_mood, Team.tactic). top_from 99 = off (tested 3).
+    # This is the part that cost the stronger side its wins.
+    'top_from': 99,
+    'top_span': 3,
+    'top_tempo': 0.4,
+    'top_directness': 0.3,
 }

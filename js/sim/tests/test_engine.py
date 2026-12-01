@@ -448,9 +448,9 @@ class Knockout(unittest.TestCase):
         self.assertTrue(all(91 <= m <= 120 for m in mins), (min(mins), max(mins)))
 
     def test_knockout_match_file_is_valid(self):
-        # Seed 46 is 1-1 after extra time, in normal play (engine 0.5.4; it was 17 in the off-ball branch, seed 8 in 0.5.3, 3 in 0.5.1, 33 in 0.5.0 and 21 before
+        # Seed 52 goes to extra time and penalties, in normal play (engine 0.5.5; 46 in 0.5.4, 17 in the off-ball branch, seed 8 in 0.5.3, 3 in 0.5.1, 33 in 0.5.0 and 21 before
         # S-40). Exact-score test matches have their own, older keeper-speed glitch, so self.ko is not used here.
-        d = simulate(synthetic_league(), 'AAA', 'BBB', seed=46, info={'stage': 'SF'})
+        d = simulate(synthetic_league(), 'AAA', 'BBB', seed=52, info={'stage': 'SF'})
         self.assertTrue(d['result']['extra_time'])
         self.assertIn('pens', d['result'])
         self.assertTrue(validate(d)['ok'], validate(d)['problems'][:3])
@@ -789,7 +789,7 @@ class OnBall054(unittest.TestCase):
         opp = m.away.players
         for i, q in enumerate(opp):
             q.x, q.y = 80.0, 5.0 + 5 * i
-        opp[1].x, opp[1].y = 21.0, 34.0   # one presser a metre from him
+        opp[1].x, opp[1].y = 20.5, 34.0   # one presser 1.5 m from him (pressure 0.67: over clear_min_pressure, under clear_out_pressure)
         m.ball.holder = dfn
         m.restart_kind = None
         c, opts = decisions.options_for(m, dfn)
@@ -847,6 +847,118 @@ class OnBall054(unittest.TestCase):
         self.assertIsNone(m._header_mate(q, T))
 
 
+class Duels055(unittest.TestCase):
+    """Engine 0.5.5: a pressed carrier shields and turns away instead of standing toe to toe, the presser jockeys a step off goal-side,
+    and an attacker caught past the line gets back onside."""
+
+    def _match(self):
+        lg = synthetic_league()
+        m = Match(teams.build_team(lg, 'AAA'), teams.build_team(lg, 'BBB'), seed=3)
+        m.period = 1
+        m.phase = 'play'
+        m.home.direction, m.away.direction = 1, -1
+        return m
+
+    def _duel(self, m):
+        car = next(q for q in m.home.players if q.line == 'MID')
+        for i, q in enumerate(m.home.players):
+            q.x, q.y = 30.0, 3.0 + 6 * i
+        for i, q in enumerate(m.away.players):
+            q.x, q.y = 90.0, 3.0 + 6 * i
+        car.x, car.y = 55.0, 34.0
+        o = next(q for q in m.away.players if q.line == 'MID')
+        o.x, o.y = 56.0, 34.0
+        m.ball.holder = car
+        m.restart_kind = None
+        return car, o
+
+    def test_a_carrier_in_a_duel_who_keeps_it_turns_away_from_his_man(self):
+        from hcl_sim import decisions
+        m = self._match()
+        car, o = self._duel(m)
+        real = decisions.choose
+        try:
+            decisions.choose = lambda m_, p_, rng: (None, {'kind': 'hold', 'utility': 0.0})
+            m.t = 1.0; car.decide_at = 0.0; car.action = None
+            m._carrier_update(car)
+            self.assertEqual(car.action['kind'], 'shield')
+            self.assertLess(car.action['target'][0], car.x - 2.0)        # away from the man at his shoulder
+            self.assertLessEqual(car.decide_at - m.t, TUNING['duel_rethink'][1] + 1e-9)
+            old = TUNING['shield_turn']
+            try:
+                TUNING['shield_turn'] = False                            # off: he stands on it, as in 0.5.4
+                car.decide_at = 0.0; car.action = None
+                m._carrier_update(car)
+                self.assertIsNone(car.action)
+            finally:
+                TUNING['shield_turn'] = old
+        finally:
+            decisions.choose = real
+
+    def test_keeping_the_ball_in_a_duel_is_worth_less(self):
+        from hcl_sim import decisions
+        m = self._match()
+        car, o = self._duel(m)
+        hold = lambda: next(x for x in decisions.options_for(m, car)[1] if x['kind'] == 'hold')['utility']
+        near = hold()
+        old = TUNING['duel_hold_penalty']
+        try:
+            TUNING['duel_hold_penalty'] = 0.0
+            self.assertAlmostEqual(hold() - near, old, places=6)
+        finally:
+            TUNING['duel_hold_penalty'] = old
+
+    def test_the_presser_can_jockey_a_step_off_goal_side(self):
+        m = self._match()
+        car, o = self._duel(m)
+        o.x, o.y = 62.0, 34.0
+        o.react_at = o.retarget_at = 0.0
+        m.t = 5.0
+        old = TUNING['jockey_dist']
+        try:
+            TUNING['jockey_dist'] = 1.8                                  # tried for 0.5.5, left off (see config)
+            m._update_targets()
+            self.assertAlmostEqual(o.tx - (car.x + car.vx * 0.25), 1.8, delta=0.05)   # the away side defends x = 105
+            TUNING['jockey_dist'] = 0.0                                  # off: he runs onto the carrier
+            o.retarget_at = 0.0
+            m._update_targets()
+            self.assertAlmostEqual(o.tx, car.x, delta=0.05)
+        finally:
+            TUNING['jockey_dist'] = old
+
+    def test_an_attacker_past_the_line_gets_back_onside(self):
+        m = self._match()
+        T = m.home
+        car, o = self._duel(m)
+        st = next(q for q in T.players if q.line == 'FWD')
+        st.x, st.y = 80.0, 34.0
+        st.react_at = 0.0; st.oe_until = 99.0; st.oe = 2.0; st.run_until = 0.0
+        m.t = 5.0
+        bx, by = T.to_att(car.x, car.y)
+        m._shape_target(st, T, bx, by, True, 70.0, car)
+        self.assertLessEqual(T.to_att(st.tx, st.ty)[0], 70.0)
+        self.assertEqual(st.urgency, 3)
+
+    def test_a_contested_header_outside_the_box_is_cleared(self):
+        m = self._match()
+        T = m.home
+        q = next(p for p in T.players if p.line == 'DEF')
+        mate = next(p for p in T.players if p.line == 'MID')
+        for p in T.players:
+            if p not in (q, mate):
+                p.x, p.y = 60.0, 60.0
+        for p in m.away.players:
+            p.x, p.y = 90.0, 10.0
+        q.x, q.y = 30.0, 34.0
+        mate.x, mate.y = 40.0, 30.0
+        m.away.players[5].x, m.away.players[5].y = 31.5, 34.0         # an attacker challenging him for it
+        m.ball.x, m.ball.y, m.ball.z = q.x, q.y, 2.0
+        m.ball.flight = {'kind': 'long', 'kicker': m.away.players[1]}
+        m._header(q)
+        self.assertEqual(m.ball.flight['kind'], 'header')
+        self.assertIsNone(m.ball.flight['receiver'])                    # cleared, not headed to the free man
+
+
 class GameState(unittest.TestCase):
     """S-40 (0.5.3): chasing a game and protecting a lead lean on a team's settings separately."""
 
@@ -861,6 +973,105 @@ class GameState(unittest.TestCase):
         self.assertAlmostEqual(t.tactic('directness'), min(1.0, max(0.0, 0.5 - models.MOOD_PROTECT['directness'])))
         t.mood = 0.0
         self.assertEqual(t.tactic('directness'), 0.5)
+
+
+class ShotSelection055(unittest.TestCase):
+    """Engine 0.5.5 shots (realism): shot selection follows the run of play (decisions._shot_selection)."""
+
+    TESTED = {'sel_damp': 1.0, 'dry_boost': 1.5, 'free_fwd': 0.5, 'top_from': 3}   # off by default (config.py); the values that were measured
+
+    def setUp(self):
+        self._old = {k: TUNING[k] for k in self.TESTED}
+        TUNING.update(self.TESTED)
+
+    def tearDown(self):
+        TUNING.update(self._old)
+
+    def test_live_settings(self):
+        # 0.5.5 ships shot selection and the dry-spell boost on; the on-top and free-forward knobs stay off (1 Dec 2026)
+        for k, v in {'sel_damp': 1.0, 'dry_boost': 1.5, 'free_fwd': 0.0, 'top_from': 99}.items():
+            self.assertEqual(self._old[k], v, k)
+
+    def _ctx(self):
+        from hcl_sim import decisions
+        lg = synthetic_league()
+        m = Match(teams.build_team(lg, 'AAA'), teams.build_team(lg, 'BBB'), seed=3)
+        m.period = 1
+        m.home.direction, m.away.direction = 1, -1
+        p = next(q for q in m.home.players if q.line == 'FWD')
+        m.ball.holder = p
+        m.restart_kind = None
+        return m, decisions.Ctx(m, p)
+
+    def test_after_a_spell_of_shots_a_poor_chance_is_passed_up_but_a_big_one_is_not(self):
+        from hcl_sim import decisions
+        m, c = self._ctx()
+        m.t = 1200.0
+        m._shot_t[0] = [1200.0 - 30 * i for i in range(8, 0, -1)]   # eight shots in the last four minutes
+        self.assertLess(decisions._shot_selection(c, 0.05), 0.5)
+        self.assertAlmostEqual(decisions._shot_selection(c, TUNING['sel_big']), 1.0)
+        m._shot_t[0] = [1200.0 - 400.0]   # one shot a while ago: nothing changes
+        self.assertAlmostEqual(decisions._shot_selection(c, 0.05), 1.0)
+        old = TUNING['sel_damp']
+        try:
+            TUNING['sel_damp'] = 0.0
+            m._shot_t[0] = [1200.0 - 30 * i for i in range(8, 0, -1)]
+            self.assertAlmostEqual(decisions._shot_selection(c, 0.05), 1.0)   # off: 0.5.4
+        finally:
+            TUNING['sel_damp'] = old
+
+    def test_a_side_without_a_shot_for_a_long_time_backs_itself_unless_it_is_protecting_a_lead(self):
+        from hcl_sim import decisions
+        m, c = self._ctx()
+        m._shot_t[0] = [100.0]
+        m.t = 100.0 + TUNING['dry_from'] + TUNING['dry_span']
+        self.assertAlmostEqual(decisions._shot_selection(c, 0.05), 1.0 + TUNING['dry_boost'])
+        m.home.mood = -0.3
+        self.assertAlmostEqual(decisions._shot_selection(c, 0.05), 1.0)
+
+    def test_a_side_well_on_top_stops_rushing(self):
+        m, c = self._ctx()
+        m.home.tactics = dict(m.home.tactics, tempo=1.0, directness=1.0)
+        m.period_start = 0.0
+        m.t = 1000.0
+        m._shot_t[0] = [1000.0 - 40 * i for i in range(TUNING['top_from'] + TUNING['top_span'], 0, -1)]
+        m._update_mood()
+        self.assertAlmostEqual(m.home.on_top, 1.0)
+        self.assertAlmostEqual(m.away.on_top, 0.0)
+        self.assertAlmostEqual(m.home.tactic('tempo'), 1.0 - TUNING['top_tempo'])
+        self.assertAlmostEqual(m.home.tactic('directness'), 1.0 - TUNING['top_directness'])
+        self.assertEqual(m.home.tactic('pressing'), m.home.tactics.get('pressing', 0.5))
+        m.t = 1000.0 + TUNING['sel_window'] + 1   # a quiet spell later it plays its own way again
+        m._update_mood()
+        self.assertEqual(m.home.on_top, 0.0)
+        self.assertEqual(m.home.tactic('tempo'), 1.0)
+
+    def test_a_short_side_with_time_in_the_final_third_still_plays_forward(self):
+        from hcl_sim import decisions
+        m, c = self._ctx()
+        m.home.tactics = dict(m.home.tactics, directness=0.0)
+        p, mate = c.p, next(q for q in m.home.players if q.line == 'MID')
+        for q in m.home.players + m.away.players:
+            q.x, q.y = (30.0, 5.0) if q.side == 0 else (60.0, 62.0)
+        p.x, p.y = 75.0, 34.0
+        mate.x, mate.y = 88.0, 30.0
+        m.away.players[0].x, m.away.players[0].y = 104.0, 34.0
+        old = TUNING['free_fwd']
+        try:
+            c = decisions.Ctx(m, p)
+            now = decisions._pass_option(c, mate)['utility']
+            TUNING['free_fwd'] = 0.0   # off: 0.5.4
+            before = decisions._pass_option(c, mate)['utility']
+        finally:
+            TUNING['free_fwd'] = old
+        self.assertGreater(now, before)
+
+    def test_shots_are_recorded_per_side(self):
+        m, c = self._ctx()
+        m.t = 50.0
+        m.ev('shot', c.p, xg=0.1)
+        m.ev('pass', c.p)
+        self.assertEqual(m._shot_t, {0: [50.0], 1: []})
 
 
 class OwnGoals(unittest.TestCase):
