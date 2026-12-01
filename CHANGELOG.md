@@ -3,6 +3,17 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.54.0 (2026-12-01)
+
+Headlines: Golden Captain finale | Festive goal graphic | +1 kit unlock | Engine 0.5.3
+
+**Changed:** the Golden Captain (S-53, Advent door 24) is now the calendar's big prize. For one match the captain plays at +2 attack and defence, the rest of the squad at +0.5, and the team never drops. In testing it took a side from 41% to 60% wins against an identical team (engine 0.5.2).
+**Added:** the festive goal graphic (S-53, door 13). When a club that opened door 13 scores, the match video shows a snowy full-screen GOAL with the club's crest before the usual banner, until Boxing Day.
+**Added:** +1 kit unlock (S-53, door 18). Clubs that opened door 18 get a fourth special kit on the Kits page and team sheet.
+**Changed:** match engine 0.5.3 (S-40). At corners, defenders keep their man or zone while the ball is in the air, so fewer corners end in goals (about 4.5% down to 3%). A team protecting a lead late on drops off and gives the ball back more, so the side chasing has more of it (about 59%, was 49%). Fewer shots are blocked (about 25%, was 33%). Headers are harder to aim when the ball is turned toward goal.
+
+Database change: migrations 0106 (kit unlock: wider kit checks and unlock triggers) and 0107 (advent_look_clubs, already applied).
+
 ## 1.53.1 (2026-12-01)
 
 Headlines: Editor > Advent without the items
