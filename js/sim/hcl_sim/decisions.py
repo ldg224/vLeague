@@ -273,6 +273,8 @@ def _shot_option(c, penalty=False, header=False, force=False, free_kick=False):
     mood = getattr(c.team, 'mood', 0.0)
     if mood > 0:
         utility *= 1 + TUNING['chase_shot'] * mood   # chasing the game late on: have a go (0.4.0)
+    elif mood < 0 and not penalty:
+        utility *= max(0.0, 1 + TUNING['protect_shot'] * mood)   # S-40 (0.5.3): protecting a lead, only a good chance is worth giving the ball away
     return {'kind': 'shoot', 'xg': xg, 'utility': utility, 'windup': 0.3 if not penalty else 1.0,
             'target': c.to_pitch(PITCH_LENGTH, 34), 'receiver': None, 'p': xg, 'subtype': 'penalty' if penalty else 'open'}
 
