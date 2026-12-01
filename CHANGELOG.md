@@ -3,6 +3,14 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.54.1 (2026-12-01)
+
+Headlines: Engine 0.5.5: no more runaway matches or stand-offs
+
+**Changed:** match engine 0.5.5 (B-54, S-40). A side that keeps getting shots away starts waiting for a better chance instead of shooting from poor positions, and a side that has gone a long time without a shot backs itself to have a go, so one-sided matches no longer pile up 30+ shots. A player closed down on the ball now turns away and shields it on the move and looks for a pass sooner, instead of standing toe to toe with the defender (stand-offs halved and shorter). Attackers get back onside instead of strolling past the line (fewer offsides), and a contested header outside the box is cleared rather than played to a teammate. In testing (220 matches against 0.5.4) matches with an unrealistic stat line went from 55% to 48%, a team taking more than 26 shots from 22% to 14% of matches, the stronger side won 56% and lost 19% (was 43% and 28%), draws 22%, clearances about 22 a team.
+
+Database change: none.
+
 ## 1.54.0 (2026-12-01)
 
 Headlines: Golden Captain finale | Your own Advent order | Engine 0.5.4: fewer clearances, tactics on the pitch
