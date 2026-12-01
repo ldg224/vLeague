@@ -621,6 +621,89 @@ class Ratings48(unittest.TestCase):
         self.assertGreaterEqual(rating.shape(hat), 9.0)
 
 
+class OffBallShape(unittest.TestCase):
+    """S-40 (0.5.4): the line height setting moves the block, a back line holds its depth, and players shift on their own timing."""
+
+    def _match(self):
+        lg = synthetic_league()
+        m = Match(teams.build_team(lg, 'AAA'), teams.build_team(lg, 'BBB'), seed=3)
+        m.period = 1
+        m.home.direction, m.away.direction = 1, -1
+        return m
+
+    def test_line_height_moves_the_back_line(self):
+        from hcl_sim.tactics import shape_target
+        team = teams.build_team(synthetic_league(), 'AAA')
+        cb = next(p for p in team.players if p.line == 'DEF' and p.slot in ('LCB', 'RCB', 'CB'))
+        xs = {}
+        for lh in (0.0, 0.5, 1.0):
+            team.tactics['line_height'] = lh
+            xs[lh] = (shape_target(cb, team, 52.5, 34, False, 80)[0], shape_target(cb, team, 52.5, 34, True, 80)[0])
+        self.assertAlmostEqual(xs[0.5][0], 52.5 - 12 + cb_adj(team, cb), places=3)   # a setting of 0.5 stands where 0.5.3 did
+        self.assertGreater(xs[1.0][0] - xs[0.0][0], 15)    # out of possession a high line is ~18 m higher than a deep one (0.5.3: 8)
+        self.assertGreater(xs[1.0][1] - xs[0.0][1], 13)    # and in possession ~16 m (0.5.3: 10)
+
+    def test_a_defender_marks_across_but_holds_the_line(self):
+        from hcl_sim.tactics import shape_target
+        m = self._match()
+        team = m.away
+        lb = next(p for p in team.players if p.slot == 'LB')
+        lb.shape_lag = 0.0
+        m.ball.x, m.ball.y = 60.0, 34.0                   # ball in our half (away team defends x = 105)
+        bx, by = team.to_att(m.ball.x, m.ball.y)
+        line = shape_target(lb, team, bx, by, False, 80)
+        for q in m.home.players:
+            q.x, q.y = 10.0, 60.0
+        fwd = next(q for q in m.home.players if q.line == 'FWD')
+        fx, fy = team.from_att(line[0] - 6.0, line[1] + 3.0)   # a forward 6 m goal-side of his spot and a little across
+        fwd.x, fwd.y = fx, fy
+        lb.x, lb.y = team.from_att(*line)
+        old = TUNING['line_hold_drop']
+        try:
+            m.t = 10.0; lb.react_at = 0.0; lb.oe_until = 99.0
+            m._shape_target(lb, team, bx, by, False, 80, None)
+            ax, ay = team.to_att(lb.tx, lb.ty)
+            self.assertGreaterEqual(ax, line[0] - TUNING['line_hold_drop'] - 1e-6)
+            self.assertGreater(ay, line[1] + 1.0)          # he still moves across toward his man
+            TUNING['line_hold_drop'] = None                # off: 0.5.3 let him drop well behind the line
+            lb.shape_anchor = None
+            m._shape_target(lb, team, bx, by, False, 80, None)
+            self.assertLess(team.to_att(lb.tx, lb.ty)[0], line[0] - 3.0)
+        finally:
+            TUNING['line_hold_drop'] = old
+
+    def test_players_shift_on_their_own_timing(self):
+        m = self._match()
+        team = m.home
+        mids = [p for p in team.players if p.line == 'MID']
+        m.t = 0.0
+        for p in mids:
+            m._shape_lag(p, team, 30.0, 34.0)
+        m.t = 0.3
+        got = [m._shape_lag(p, team, 50.0, 34.0)[0] for p in mids]
+        for x in got:
+            self.assertTrue(30.0 < x < 50.0, x)            # partway there, not straight to the new spot
+        self.assertGreater(max(got) - min(got), 0.3)       # and not all by the same amount
+        for i in range(1, 15):
+            m.t = 0.3 + 0.3 * i
+            x = m._shape_lag(mids[0], team, 50.0, 34.0)[0]
+        self.assertAlmostEqual(x, 50.0, delta=0.5)         # within a few seconds he is there
+        old = TUNING['shape_lag_other']
+        try:
+            TUNING['shape_lag_other'] = (0.0, 0.0)          # off: everyone at once, as in 0.5.3
+            p = mids[1]; p.shape_lag = None; p.shape_anchor = None
+            m._shape_lag(p, team, 30.0, 34.0)
+            m.t += 0.3
+            self.assertEqual(m._shape_lag(p, team, 50.0, 34.0)[0], 50.0)
+        finally:
+            TUNING['shape_lag_other'] = old
+
+
+def cb_adj(team, p):
+    from hcl_sim.tactics import slot_spec
+    return slot_spec(team, p.slot)[2]
+
+
 class BoxDefence(unittest.TestCase):
     """S-40: a defender close to the attacker meeting a cross in the box challenges for it."""
 

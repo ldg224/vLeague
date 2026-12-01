@@ -62,6 +62,8 @@ class Player:
     oe_until: float = 0.0
     tx_att_run: tuple = (0.0, 0.0)  # forward-run destination (attacking coords)
     support_ax: tuple = None        # current support position (attacking coords)
+    shape_lag: float = None         # S-40 (0.5.4): seconds his place in the shape lags the ball (Match._shape_lag); drawn at first use
+    shape_anchor: tuple = None      # (ax, ay, direction, t): where his lagged place in the shape was last set
 
     vmax_base: float = 8.0
     accel: float = 3.5

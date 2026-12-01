@@ -62,6 +62,7 @@ class Match:
         self.pending_pass = None
         self.pending_shot = None
         self._box_roles = {}
+        self._open_ball = {0: False, 1: False}   # S-40 (0.5.4): per side, the other team's carrier has time on the ball (Match._update_targets)
         self.offside_flags = set()
         self._held = {}                 # player id -> [spell start, last seen carrying]
         self.last_pass_to = {}          # player id -> (passer, poss_id) of the last completed pass they received
@@ -1727,6 +1728,10 @@ class Match:
                 danger = math.hypot(hx, hy - 34) < TUNING['def_danger_range']
                 if presser is not None and len(ranked) > 1 and (hx < 38 or pressing > TUNING['press_second']):
                     second = ranked[1]
+            # S-40 (0.5.4): an "open ball": their carrier has nobody near him, so he can pick out a pass in behind; the back line drops off.
+            self._open_ball[team.side] = (holder is not None and not in_poss and not b.in_hands and TUNING['open_ball_drop'] > 0
+                                          and min((dist(p.x, p.y, holder.x, holder.y) for p in team.active() if not p.is_gk), default=99)
+                                          > TUNING['open_ball_dist'])
             for p in team.active():
                 if p is holder:
                     self._carrier_target(p)
@@ -1812,6 +1817,8 @@ class Match:
             p.oe_until = t + rng.uniform(4, 8)
         line = off_line - p.oe
         ax, ay = tactics.shape_target(p, team, bx, by, in_poss, line)
+        if not p.is_gk:
+            ax, ay = self._shape_lag(p, team, ax, ay)
         urgency = 1
         pax, pay = team.to_att(p.x, p.y)
 
@@ -1887,6 +1894,11 @@ class Match:
                         ax += (min(ax, TUNING['box_mid_x']) - ax) * k
                         ay += (34 + (ay - 34) * 0.5 - ay) * k
                         urgency = 2
+            if holder is not None and self._open_ball[team.side] and tactics.back_line(p, team):
+                hx, _ = team.to_att(holder.x, holder.y)
+                if hx - ax < 40:
+                    ax = max(ax - TUNING['open_ball_drop'], min(ax, 6.0))
+            line_x = ax
             # Mark the nearest dangerous opponent near our zone, staying goal-side.
             opp = self.other(team)
             best = None
@@ -1914,6 +1926,9 @@ class Match:
                     w = clamp(TUNING['track_run_weight'] * (0.5 + 0.5 * p.a('marking')) + 0.3 * p.a('positioning'), 0.0, 0.95)
                     tracking = True
                 ax, ay = ax + (mx - ax) * w, ay + (my - ay) * w
+            if not tracking and TUNING['line_hold_drop'] is not None and tactics.back_line(p, team):
+                # S-40 (0.5.4): he marks across, but holds the line's depth (a step deeper or higher at most), so the back line stays a line.
+                ax = clamp(ax, line_x - TUNING['line_hold_drop'], line_x + TUNING['line_hold_step'])
             if not tracking and p.line == 'DEF' and bx < TUNING['def_compact_range']:
                 # B-45: with the ball near our box the back line narrows toward the posts and stays tight, so a pass or carry between
                 # centre-back and full-back does not leave a man clean through.
@@ -1930,6 +1945,22 @@ class Match:
             urgency = 2
         p.tx, p.ty = team.from_att(ax, ay)
         p.urgency = urgency
+
+    def _shape_lag(self, p, team, ax, ay):
+        """S-40 (0.5.4): his place in the shape (attacking coords) follows where the shape says he should be with his own lag, so when the
+        ball moves the team shifts over a second or three, each player on his own timing, rather than everyone at the same instant."""
+        t = self.t
+        if p.shape_lag is None:
+            lo, hi = TUNING['shape_lag_def'] if tactics.back_line(p, team) else TUNING['shape_lag_other']
+            p.shape_lag = max(0.0, self.rng.uniform(lo, hi) * (1.3 - 0.6 * p.a('positioning')))
+        a = p.shape_anchor
+        if p.shape_lag <= 0 or a is None or a[2] != team.direction or t - a[3] > 1.5:
+            p.shape_anchor = (ax, ay, team.direction, t)
+            return ax, ay
+        k = 1.0 - math.exp(-(t - a[3]) / p.shape_lag)
+        sx, sy = a[0] + (ax - a[0]) * k, a[1] + (ay - a[1]) * k
+        p.shape_anchor = (sx, sy, team.direction, t)
+        return sx, sy
 
     def _corner_job(self, p, team):
         """S-40 (0.5.3): where a defender's set-piece job puts him while a corner is in the air (his team's attacking coords): a metre goal-side

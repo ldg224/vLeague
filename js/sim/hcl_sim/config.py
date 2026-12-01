@@ -203,4 +203,22 @@ TUNING = {
     'wb_y': 27.0,                # where he stands across: metres from the middle before the width factor (a full-back's spot)
     'box_drop_x': 7.0,          # the line it drops to: metres from our goal line
     'box_mid_x': 15.0,           # and the far-side central midfielders come back to the edge of the box (same share)
+    # Engine 0.5.4 off-ball (S-40)
+    # The manager's line height shows on the pitch: metres the block moves from a setting of 0 to 1 (0.5 plays as before).
+    'lh_span_out': 18.0,         # out of possession (0.5.3: 8.0)
+    'lh_span_in': 16.0,          # in possession (0.5.3: 10.0)
+    'lh_cap_span': 10.0,         # and the highest the line goes (0.5.3: 0.0, a cap of 48 m out of possession and 58 m in it for every setting)
+    # A back line holds its line: marking a man near his zone moves a defender across freely but only this far off the line's depth
+    # (unless he is tracking a runner in behind). 0.5.3 let him follow his man up to ~7 m deeper or higher, so the line went ragged
+    # and played attackers onside. None = off.
+    'line_hold_drop': 1.5,       # metres deeper than the line he may drop to stay goal-side of his man
+    'line_hold_step': 2.5,       # metres higher than the line he may step to press his man
+    # Each player reacts to the ball moving on his own timing rather than all at once: his place in the shape follows the ball with a
+    # lag (seconds, time constant) drawn for him at kick-off, shorter for better positioning. (0, 0) = off (0.5.3: everyone at once).
+    'shape_lag_def': (0.25, 0.7),    # back line: quick and close together, so the line moves as one
+    'shape_lag_other': (0.4, 1.6),   # midfield and attack
+    # Open ball, closed ball: when their carrier has nobody of ours within open_ball_dist metres (time to look up and play it in behind)
+    # and is within 40 m of our line, the back line drops off this many metres; once he is closed down it steps back up. 0 = off.
+    'open_ball_dist': 5.0,
+    'open_ball_drop': 4.0,
 }
