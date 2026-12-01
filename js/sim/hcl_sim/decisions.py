@@ -273,6 +273,8 @@ def _shot_option(c, penalty=False, header=False, force=False, free_kick=False):
     mood = getattr(c.team, 'mood', 0.0)
     if mood > 0:
         utility *= 1 + TUNING['chase_shot'] * mood   # chasing the game late on: have a go (0.4.0)
+    elif mood < 0 and not penalty:
+        utility *= max(0.0, 1 + TUNING['protect_shot'] * mood)   # S-40 (0.5.3): protecting a lead, only a good chance is worth giving the ball away
     return {'kind': 'shoot', 'xg': xg, 'utility': utility, 'windup': 0.3 if not penalty else 1.0,
             'target': c.to_pitch(PITCH_LENGTH, 34), 'receiver': None, 'p': xg, 'subtype': 'penalty' if penalty else 'open'}
 
@@ -353,11 +355,49 @@ def _cross_options(c):
     return out
 
 
+def _fk_delivery_options(c):
+    """B-54 (0.5.4): a free kick in crossing range is whipped into the box towards the attackers (near post, far post, penalty spot),
+    from anywhere across the pitch, not only from the wings like an open-play cross."""
+    d_goal = math.hypot(PITCH_LENGTH - c.ax, c.ay - 34)
+    if d_goal <= TUNING['free_kick_shoot_range'] or d_goal > 50:
+        return []
+    out = []
+    crossing = max(c.p.a('crossing'), c.p.a('passing'))
+    for zx, zy in c.m.box_zones(c.ay):
+        d = math.hypot(zx - c.ax, zy - c.ay)
+        if d < 12:
+            continue
+        flight = 0.3 + d / 17.0
+        att = sum(1 for q in c.mates if not q.is_gk and c.team.to_att(q.x, q.y)[0] <= c.off_line + 0.1
+                  and _reach_time(*c.team.to_att(q.x, q.y), q.vmax(), zx, zy, 0.2) < flight + 0.8)
+        dfn = sum(1 for ox, oy, ov, o in c.opps if _reach_time(ox, oy, ov, zx, zy, 0.2) < flight + 0.2)
+        if att == 0:
+            continue
+        gk_claim = 1.2 if abs(zy - 34) < 5 and zx > 98 else 0.4
+        p_win = att / (att + dfn * 0.9 + gk_claim + 0.3)
+        p_exec = 0.5 + 0.45 * crossing
+        xg_h = expected_goals(zx, zy, header=True)
+        value = p_exec * p_win * (xg_h * 1.3 + 0.03) + 0.015
+        danger = threat(PITCH_LENGTH - zx, PITCH_WIDTH - zy)
+        if p_exec * p_win < TUNING['fk_deliver_min_p']:
+            continue
+        utility = value - (1 - p_exec * p_win) * danger * 0.35 + TUNING['fk_deliver_bonus']
+        angle = 20 if d < 28 else 24
+        speed = physics.loft_speed_for(d + TUNING['cross_overshoot'], angle)
+        if speed is None:
+            continue
+        out.append({'kind': 'cross', 'subtype': 'cross', 'target': c.to_pitch(zx, zy), 'speed': speed, 'loft': angle,
+                    'z0': 0.0, 'utility': utility, 'p': p_exec * p_win, 'receiver': None, 'windup': 0.3})
+    return out
+
+
 def _clear_option(c):
     if c.ax > TUNING['clear_max_x']:
         return None
     if c.pressure < TUNING['clear_min_pressure']:
         return None   # 0.4.0: a defender with time on the ball plays it out; clearing is for when he is pressed (clearances were about twice real)
+    if c.ax > TUNING['clear_keep_x'] and c.pressure < TUNING['clear_out_pressure']:
+        return None   # B-54 (0.5.4): outside his own box it takes real pressure before he just kicks it away
     tx = clamp(c.ax + 45, 40, 80)
     ty = 6.0 if c.ay < 34 else PITCH_WIDTH - 6.0
     r = c.m.rng.random()
@@ -423,8 +463,15 @@ def options_for(m, p):
     if kind == 'kickoff':
         return c, [o for o in opts if o['loft'] == 0 and dist(*c.team.to_att(*o['target']), 52.5, 34) < 25]
 
+    if kind == 'free_kick' and TUNING['fk_min_pass_p'] > 0:
+        # B-54 (0.5.4): from a dead ball the taker has time to pick a pass that arrives; a 1% ball lofted backwards is never the plan.
+        safe = [o for o in opts if o['p'] >= TUNING['fk_min_pass_p']]
+        if safe:
+            opts = safe
     if kind in (None, 'free_kick', 'corner'):
         opts += _cross_options(c)
+    if kind == 'free_kick' and c.ax >= TUNING['fk_deliver_x']:
+        opts += _fk_delivery_options(c)
     if kind in (None, 'free_kick'):
         s = _shot_option(c, free_kick=kind == 'free_kick')
         if s and (kind is None or s['xg'] > TUNING['free_kick_min_xg']):
@@ -437,6 +484,8 @@ def options_for(m, p):
     if kind is None:
         opts += _dribble_options(c)
         cl = _clear_option(c)
+        if cl and c.ax > TUNING['clear_keep_x'] and any(o['kind'] == 'pass' and not o['loft'] and o['p'] >= TUNING['clear_keep_pass_p'] for o in opts):
+            cl = None   # B-54 (0.5.4): outside his box with a safe pass on, a defender keeps the ball
         if cl:
             opts.append(cl)
         opts.append({'kind': 'hold', 'utility': threat(c.ax, c.ay) * 0.96 - 0.006 * c.pressure - 0.002 * c.team.tactic('tempo') - TUNING['tempo_hold'] * (c.team.tactic('tempo') - 0.5) - _urgency(c) - TUNING['carry_penalty'],

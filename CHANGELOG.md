@@ -3,6 +3,20 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.54.0 (2026-12-01)
+
+Headlines: Golden Captain finale | Your own Advent order | Engine 0.5.4: fewer clearances, tactics on the pitch
+
+**Changed:** the Golden Captain (S-53, Advent door 24) is now the calendar's big prize. For one match the captain plays at +2 attack and defence, the rest of the squad at +0.5, and the team never drops. In testing it took a side from 41% to 60% wins against an identical team.
+**Added:** the festive goal graphic (S-53, Advent). When a club that opened its door scores, the match video shows a snowy full-screen GOAL with the club's crest before the usual banner, until Boxing Day.
+**Added:** +1 kit unlock (S-53, Advent). Clubs that opened its door get a fourth special kit on the Kits page and team sheet.
+**Changed:** the Advent calendar is now different for every club (S-53): each club gets the same 24 items, but doors 2-11 and 13-23 are in its own random order, so what is behind a door depends on the club. Door 1 (Sports drink), door 12 (+1 Boosted Captain) and door 24 (Golden Captain) are the same for everyone.
+**Changed:** match engine 0.5.3 (S-40). At corners, defenders keep their man or zone while the ball is in the air, so fewer corners end in goals (about 4.5% down to 3%). A team protecting a lead late on drops off and gives the ball back more, so the side chasing has more of it (about 59%, was 49%). Fewer shots are blocked (about 25%, was 33%). Headers are harder to aim when the ball is turned toward goal.
+**Changed:** match engine 0.5.4 (B-54, S-40). Fewer needless clearances: a defender outside his box with a safe pass keeps the ball, and a header in his own half goes to a free teammate instead of being hoofed away (about 19 clearances a team a match, was 25; real 15-24). Free kicks: a free kick from crossing range can be whipped into the box, hopeless first passes from free kicks are gone, and the wall blocks fewer direct free kicks. Tactics show on the pitch: the line height setting now moves the back line about 11 m between deep and high (was under 3 m), defenders marking near the line stay level with it, players shift with the ball on their own timing instead of all at once, and the line drops off when the man on the ball has time to play it in behind. In testing (110 matches against the old engine) goals went from 2.45 to 2.66 a match, draws from 29% to 26%, and the stronger side won 54% (was 48%).
+**Fixed:** own goals (B-55). A shot on target that went in off a defender's block or the keeper's parry was counted as an own goal; it is now the shooter's goal, as in real football. A shot going wide that a defender turns in is still an own goal.
+
+Database change: migrations 0106 (kit unlock: wider kit checks and unlock triggers), 0107 (advent_look_clubs, already applied), 0108 and 0109 (each club's own door order, already applied).
+
 ## 1.53.1 (2026-12-01)
 
 Headlines: Editor > Advent without the items

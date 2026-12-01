@@ -234,7 +234,7 @@ export function normaliseSheet(row, squad, { keepGaps = false } = {}) {
   return {
     formation, shape: cleanShape(formation, row?.shape), lineup: full, tactics, bench: benchOf(full, squad),
     captain: pick(row?.captain), penalties: pick(row?.penalties), freekicks: pick(row?.freekicks), corners: pick(row?.corners),
-    kit: ['home', 'away', 'special', 'special2', 'special3'].includes(row?.kit) ? row.kit : null,   // the kit worn (S-23); null = automatic
+    kit: ['home', 'away', 'special', 'special2', 'special3', 'special4'].includes(row?.kit) ? row.kit : null,   // the kit worn (S-23); null = automatic
   };
 }
 // S-46 "Use last week's line-up": a round's submitted sheet as the sheet to work on. Everything carries over (XI, shape, tactics, captain and

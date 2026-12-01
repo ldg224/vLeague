@@ -448,9 +448,9 @@ class Knockout(unittest.TestCase):
         self.assertTrue(all(91 <= m <= 120 for m in mins), (min(mins), max(mins)))
 
     def test_knockout_match_file_is_valid(self):
-        # Seed 3 is 1-1 after extra time, in normal play (engine 0.5.1; it was seed 33 in 0.5.0 and seed 21 before S-40). Exact-score
-        # test matches have their own, older keeper-speed glitch, so self.ko is not used here.
-        d = simulate(synthetic_league(), 'AAA', 'BBB', seed=3, info={'stage': 'SF'})
+        # Seed 46 is 1-1 after extra time, in normal play (engine 0.5.4; it was 17 in the off-ball branch, seed 8 in 0.5.3, 3 in 0.5.1, 33 in 0.5.0 and 21 before
+        # S-40). Exact-score test matches have their own, older keeper-speed glitch, so self.ko is not used here.
+        d = simulate(synthetic_league(), 'AAA', 'BBB', seed=46, info={'stage': 'SF'})
         self.assertTrue(d['result']['extra_time'])
         self.assertIn('pens', d['result'])
         self.assertTrue(validate(d)['ok'], validate(d)['problems'][:3])
@@ -517,6 +517,11 @@ class AdventItems(unittest.TestCase):
         self.assertIsNone(team.boost)
         self.assertEqual(team.items, {'golden_captain': '0005'})
         self.assertAlmostEqual(self.gain(lg, team, '0005', 'finishing'), TUNING['rating_slope'] * 0.95 * 2, delta=0.2)   # +2 rating
+        self.assertEqual(team.mods.total('0005'), (2.0, 2.0))
+        for p in team.players + team.bench:   # everyone else +0.5, the bench too (so a sub keeps it)
+            if p.id != '0005':
+                self.assertEqual(team.mods.total(p.id), (0.5, 0.5))
+        self.assertAlmostEqual(self.gain(lg, team, '0006', 'finishing'), TUNING['rating_slope'] * 0.95 / 2, delta=0.11)
         lg, team = self.build({'golden_captain': True}, captain='nobody')
         self.assertEqual(team.items, {})
 
@@ -616,6 +621,89 @@ class Ratings48(unittest.TestCase):
         self.assertGreaterEqual(rating.shape(hat), 9.0)
 
 
+class OffBallShape(unittest.TestCase):
+    """S-40 (0.5.4): the line height setting moves the block, a back line holds its depth, and players shift on their own timing."""
+
+    def _match(self):
+        lg = synthetic_league()
+        m = Match(teams.build_team(lg, 'AAA'), teams.build_team(lg, 'BBB'), seed=3)
+        m.period = 1
+        m.home.direction, m.away.direction = 1, -1
+        return m
+
+    def test_line_height_moves_the_back_line(self):
+        from hcl_sim.tactics import shape_target
+        team = teams.build_team(synthetic_league(), 'AAA')
+        cb = next(p for p in team.players if p.line == 'DEF' and p.slot in ('LCB', 'RCB', 'CB'))
+        xs = {}
+        for lh in (0.0, 0.5, 1.0):
+            team.tactics['line_height'] = lh
+            xs[lh] = (shape_target(cb, team, 52.5, 34, False, 80)[0], shape_target(cb, team, 52.5, 34, True, 80)[0])
+        self.assertAlmostEqual(xs[0.5][0], 52.5 - 12 + cb_adj(team, cb), places=3)   # a setting of 0.5 stands where 0.5.3 did
+        self.assertGreater(xs[1.0][0] - xs[0.0][0], 15)    # out of possession a high line is ~18 m higher than a deep one (0.5.3: 8)
+        self.assertGreater(xs[1.0][1] - xs[0.0][1], 13)    # and in possession ~16 m (0.5.3: 10)
+
+    def test_a_defender_marks_across_but_holds_the_line(self):
+        from hcl_sim.tactics import shape_target
+        m = self._match()
+        team = m.away
+        lb = next(p for p in team.players if p.slot == 'LB')
+        lb.shape_lag = 0.0
+        m.ball.x, m.ball.y = 60.0, 34.0                   # ball in our half (away team defends x = 105)
+        bx, by = team.to_att(m.ball.x, m.ball.y)
+        line = shape_target(lb, team, bx, by, False, 80)
+        for q in m.home.players:
+            q.x, q.y = 10.0, 60.0
+        fwd = next(q for q in m.home.players if q.line == 'FWD')
+        fx, fy = team.from_att(line[0] - 6.0, line[1] + 3.0)   # a forward 6 m goal-side of his spot and a little across
+        fwd.x, fwd.y = fx, fy
+        lb.x, lb.y = team.from_att(*line)
+        old = TUNING['line_hold_drop']
+        try:
+            m.t = 10.0; lb.react_at = 0.0; lb.oe_until = 99.0
+            m._shape_target(lb, team, bx, by, False, 80, None)
+            ax, ay = team.to_att(lb.tx, lb.ty)
+            self.assertGreaterEqual(ax, line[0] - TUNING['line_hold_drop'] - 1e-6)
+            self.assertGreater(ay, line[1] + 1.0)          # he still moves across toward his man
+            TUNING['line_hold_drop'] = None                # off: 0.5.3 let him drop well behind the line
+            lb.shape_anchor = None
+            m._shape_target(lb, team, bx, by, False, 80, None)
+            self.assertLess(team.to_att(lb.tx, lb.ty)[0], line[0] - 3.0)
+        finally:
+            TUNING['line_hold_drop'] = old
+
+    def test_players_shift_on_their_own_timing(self):
+        m = self._match()
+        team = m.home
+        mids = [p for p in team.players if p.line == 'MID']
+        m.t = 0.0
+        for p in mids:
+            m._shape_lag(p, team, 30.0, 34.0)
+        m.t = 0.3
+        got = [m._shape_lag(p, team, 50.0, 34.0)[0] for p in mids]
+        for x in got:
+            self.assertTrue(30.0 < x < 50.0, x)            # partway there, not straight to the new spot
+        self.assertGreater(max(got) - min(got), 0.3)       # and not all by the same amount
+        for i in range(1, 15):
+            m.t = 0.3 + 0.3 * i
+            x = m._shape_lag(mids[0], team, 50.0, 34.0)[0]
+        self.assertAlmostEqual(x, 50.0, delta=0.5)         # within a few seconds he is there
+        old = TUNING['shape_lag_other']
+        try:
+            TUNING['shape_lag_other'] = (0.0, 0.0)          # off: everyone at once, as in 0.5.3
+            p = mids[1]; p.shape_lag = None; p.shape_anchor = None
+            m._shape_lag(p, team, 30.0, 34.0)
+            m.t += 0.3
+            self.assertEqual(m._shape_lag(p, team, 50.0, 34.0)[0], 50.0)
+        finally:
+            TUNING['shape_lag_other'] = old
+
+
+def cb_adj(team, p):
+    from hcl_sim.tactics import slot_spec
+    return slot_spec(team, p.slot)[2]
+
+
 class BoxDefence(unittest.TestCase):
     """S-40: a defender close to the attacker meeting a cross in the box challenges for it."""
 
@@ -650,6 +738,163 @@ class BoxDefence(unittest.TestCase):
             self.assertIsNone(m._cross_challenger(att, f, 2.0))
         finally:
             TUNING['cross_contest_r'] = old
+
+    def test_a_set_defence_wins_more_corners_than_crosses(self):
+        from hcl_sim.config import TUNING
+        old = TUNING['corner_def_bonus']
+        try:
+            TUNING['corner_def_bonus'] = 0.3
+            m, att, dfn, f = self._setup(1.5)
+            cross = sum(m._cross_challenger(att, f, 2.0) is dfn for _ in range(600))
+            corner = sum(m._cross_challenger(att, dict(f, kind='corner'), 2.0) is dfn for _ in range(600))
+            self.assertGreater(corner, cross + 60, (corner, cross))
+        finally:
+            TUNING['corner_def_bonus'] = old
+
+    def test_at_a_corner_a_marker_keeps_his_man_and_the_zonal_men_their_zones(self):
+        lg = synthetic_league()
+        m = Match(teams.build_team(lg, 'AAA'), teams.build_team(lg, 'BBB'), seed=3)
+        m.period = 1
+        m.home.direction, m.away.direction = 1, -1
+        m._start_restart('corner', m.home, (105.0, 0.0), (0, 0))
+        jobs = [(d, m._corner_job(d, m.away)) for d in m.away.active() if not d.is_gk]
+        self.assertTrue(sum(j is not None for _, j in jobs) >= 8, jobs)
+        d, a = next((d, m._corner_jobs[1][d][1]) for d, _ in jobs if m._corner_jobs[1].get(d, ('',))[0] == 'man')
+        a.x, a.y = 96.0, 40.0   # he runs off: his marker goes with him, a metre goal-side
+        sx, sy = m._corner_job(d, m.away)
+        ax, ay = m.away.to_att(a.x, a.y)
+        self.assertAlmostEqual(math.hypot(sx - ax, sy - ay), 1.0, places=3)
+        self.assertLess(sx, ax)
+
+
+class OnBall054(unittest.TestCase):
+    """B-54 (0.5.4): fewer needless clearances, free kicks delivered into the box, no hopeless free-kick passes."""
+
+    def _match(self):
+        lg = synthetic_league()
+        m = Match(teams.build_team(lg, 'AAA'), teams.build_team(lg, 'BBB'), seed=3)
+        m.period = 1
+        m.home.direction, m.away.direction = 1, -1
+        return m
+
+    def test_a_defender_outside_his_box_with_a_safe_pass_keeps_the_ball(self):
+        from hcl_sim import decisions
+        m = self._match()
+        dfn = next(q for q in m.home.players if q.line == 'DEF')
+        mate = next(q for q in m.home.players if q.line == 'DEF' and q is not dfn)
+        for i, q in enumerate(m.home.players):
+            q.x, q.y = 50.0, 5.0 + 5 * i
+        dfn.x, dfn.y = 22.0, 34.0
+        mate.x, mate.y = 22.0, 46.0
+        opp = m.away.players
+        for i, q in enumerate(opp):
+            q.x, q.y = 80.0, 5.0 + 5 * i
+        opp[1].x, opp[1].y = 21.0, 34.0   # one presser a metre from him
+        m.ball.holder = dfn
+        m.restart_kind = None
+        c, opts = decisions.options_for(m, dfn)
+        self.assertGreaterEqual(c.pressure, 0.6)
+        self.assertFalse(any(o['kind'] == 'clear' for o in opts))
+        old = (TUNING['clear_keep_x'], TUNING['clear_out_pressure'])
+        try:
+            TUNING['clear_keep_x'], TUNING['clear_out_pressure'] = 999.0, TUNING['clear_min_pressure']
+            c, opts = decisions.options_for(m, dfn)
+            self.assertTrue(any(o['kind'] == 'clear' for o in opts))   # off: 0.5.3 behaviour, he may clear it
+        finally:
+            TUNING['clear_keep_x'], TUNING['clear_out_pressure'] = old
+
+    def test_a_crossing_range_free_kick_can_be_delivered_and_never_a_hopeless_pass(self):
+        from hcl_sim import decisions
+        m = self._match()
+        tk = next(q for q in m.home.players if q.line == 'MID')
+        tk.x, tk.y = 72.0, 20.0
+        box = [q for q in m.home.players if q.line == 'FWD']
+        for q, (x, y) in zip(box, ((93.0, 30.0), (92.0, 38.0), (90.0, 34.0))):
+            q.x, q.y = x, y
+        for i, q in enumerate(m.away.players):
+            if not q.is_gk:
+                q.x, q.y = 100.0, 66.0   # the defence is deep but wide, out of the way: the attackers in the box win the delivery
+            else:
+                q.x, q.y = 104.0, 34.0
+        m.ball.holder = tk
+        m.restart_kind = 'free_kick'
+        c, opts = decisions.options_for(m, tk)
+        self.assertTrue(any(o['kind'] == 'cross' for o in opts), [o['kind'] for o in opts])
+        self.assertFalse(any(o['kind'] == 'pass' and o['p'] < TUNING['fk_min_pass_p'] for o in opts)
+                         and any(o['kind'] == 'pass' and o['p'] >= TUNING['fk_min_pass_p'] for o in opts))
+        old = TUNING['fk_deliver_x']
+        try:
+            TUNING['fk_deliver_x'] = 999.0
+            c, opts2 = decisions.options_for(m, tk)
+            self.assertLess(sum(o['kind'] == 'cross' for o in opts2), sum(o['kind'] == 'cross' for o in opts))
+        finally:
+            TUNING['fk_deliver_x'] = old
+
+    def test_a_header_outside_his_box_goes_to_a_free_teammate(self):
+        m = self._match()
+        T = m.home
+        q = next(p for p in T.players if p.line == 'DEF')
+        mate = next(p for p in T.players if p.line == 'MID')
+        for p in T.players:
+            if p not in (q, mate):
+                p.x, p.y = 60.0, 60.0
+        for p in m.away.players:
+            p.x, p.y = 90.0, 10.0
+        q.x, q.y = 30.0, 34.0
+        mate.x, mate.y = 40.0, 30.0
+        self.assertIs(m._header_mate(q, T), mate)
+        mate.x, mate.y = 20.0, 30.0   # back toward his own goal: not a header to him
+        self.assertIsNone(m._header_mate(q, T))
+
+
+class GameState(unittest.TestCase):
+    """S-40 (0.5.3): chasing a game and protecting a lead lean on a team's settings separately."""
+
+    def test_leading_and_trailing_use_their_own_pushes(self):
+        from hcl_sim import models
+        t = teams.build_team(synthetic_league(), 'AAA')
+        t.tactics = dict(t.tactics, directness=0.5, pressing=0.5)
+        t.mood = 1.0
+        self.assertAlmostEqual(t.tactic('directness'), min(1.0, 0.5 + models.MOOD_PUSH['directness']))
+        t.mood = -1.0
+        self.assertAlmostEqual(t.tactic('pressing'), max(0.0, 0.5 - models.MOOD_PROTECT['pressing']))
+        self.assertAlmostEqual(t.tactic('directness'), min(1.0, max(0.0, 0.5 - models.MOOD_PROTECT['directness'])))
+        t.mood = 0.0
+        self.assertEqual(t.tactic('directness'), 0.5)
+
+
+class OwnGoals(unittest.TestCase):
+    """B-55: a shot on target that goes in off a block or a parry is the shooter's goal; a defender's own touch in is still an own goal."""
+
+    def _goal_after(self, on_target, control_between=False):
+        lg = synthetic_league()
+        m = Match(teams.build_team(lg, 'AAA'), teams.build_team(lg, 'BBB'), seed=5)
+        m.period = 1
+        m.home.direction, m.away.direction = 1, -1
+        shooter = next(p for p in m.home.active() if not p.is_gk)
+        blocker = next(p for p in m.away.active() if not p.is_gk)
+        m.pending_shot = m.ev('shot', shooter, xg=0.1, on_target=on_target, body='foot', subtype='open', outcome=None)
+        m._resolve_shot('blocked')
+        if control_between:
+            m._gain(blocker, 'block')
+        m.ball.last_touch = blocker
+        m._goal(105.0, 34.0)
+        return next(e for e in reversed(m.events) if e['type'] == 'goal'), shooter, blocker
+
+    def test_on_target_shot_deflected_in_is_the_shooters(self):
+        g, shooter, _ = self._goal_after(True)
+        self.assertFalse(g['own_goal'])
+        self.assertEqual(g['scorer'], shooter.id)
+
+    def test_wide_shot_turned_in_is_an_own_goal(self):
+        g, _, blocker = self._goal_after(False)
+        self.assertTrue(g['own_goal'])
+        self.assertEqual(g['scorer'], blocker.id)
+
+    def test_defender_who_had_the_ball_scores_his_own(self):
+        g, _, blocker = self._goal_after(True, control_between=True)
+        self.assertTrue(g['own_goal'])
+        self.assertEqual(g['scorer'], blocker.id)
 
 
 if __name__ == '__main__':

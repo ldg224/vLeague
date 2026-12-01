@@ -7,6 +7,10 @@ from .config import PITCH_LENGTH, PITCH_WIDTH
 # How far the match situation moves a team's settings at full mood (Team.mood +1 = chasing the game late on, -1 = protecting a lead):
 # chasing, a team plays quicker and more direct, pushes up and presses; protecting a lead, it slows down and drops off (0.4.0).
 MOOD_PUSH = {'tempo': 0.5, 'directness': 0.45, 'line_height': 0.4, 'pressing': 0.5, 'width': 0.2}
+# Protecting a lead uses its own pushes (S-40, 0.5.3), applied at Team.mood (negative, at most TUNING['mood_protect']): a positive value moves
+# that setting down. A team ahead late on drops off and stops pressing, and gets the ball forward early rather than keeping it, so the side
+# chasing the game has more of the ball (real 55-65%; with the chasing pushes mirrored, as before 0.5.3, it had 48%).
+MOOD_PROTECT = {'tempo': 0.0, 'directness': -0.5, 'line_height': 1.0, 'pressing': 2.0, 'width': 0.2}
 
 
 @dataclass(eq=False)
@@ -58,6 +62,8 @@ class Player:
     oe_until: float = 0.0
     tx_att_run: tuple = (0.0, 0.0)  # forward-run destination (attacking coords)
     support_ax: tuple = None        # current support position (attacking coords)
+    shape_lag: float = None         # S-40 (0.5.4): seconds his place in the shape lags the ball (Match._shape_lag); drawn at first use
+    shape_anchor: tuple = None      # (ax, ay, direction, t): where his lagged place in the shape was last set
 
     vmax_base: float = 8.0
     accel: float = 3.5
@@ -112,8 +118,9 @@ class Team:
     def tactic(self, name, default=0.5):
         v = self.tactics.get(name)
         v = default if v is None else v
-        if self.mood and name in MOOD_PUSH:
-            v += self.mood * MOOD_PUSH[name]   # the match situation leans on the manager's settings (0.4.0, Match._update_mood)
+        push = MOOD_PUSH if self.mood > 0 else MOOD_PROTECT
+        if self.mood and name in push:
+            v += self.mood * push[name]   # the match situation leans on the manager's settings (0.4.0, Match._update_mood)
         return max(0.0, min(1.0, v))
 
 

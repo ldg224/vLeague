@@ -50,6 +50,7 @@ class Match:
         self.restart = None
         self.restart_kind = None
         self.restart_targets = {}
+        self._corner_jobs = (None, {})
         self.possession = None
         self.poss_id = 0
         self.score = [0, 0]
@@ -60,7 +61,9 @@ class Match:
         self.next_frame = 0.0
         self.pending_pass = None
         self.pending_shot = None
+        self.loose_shot = None   # B-55: a shot on target just blocked or parried, until someone controls the ball or it goes dead
         self._box_roles = {}
+        self._open_ball = {0: False, 1: False}   # S-40 (0.5.4): per side, the other team's carrier has time on the ball (Match._update_targets)
         self.offside_flags = set()
         self._held = {}                 # player id -> [spell start, last seen carrying]
         self.last_pass_to = {}          # player id -> (passer, poss_id) of the last completed pass they received
@@ -578,7 +581,7 @@ class Match:
         b.in_hands = False
         b.last_touch = p
         b.flight = {'kind': 'shot' if kind == 'shoot' else subtype, 'kicker': p, 'receiver': opt.get('receiver'),
-                    'event': e, 't': self.t, 'x0': b.x, 'y0': b.y, 'protected': kind == 'shoot' and self.protect_next, 'sure': kind == 'shoot' and self.sure_next}
+                    'event': e, 't': self.t, 'x0': b.x, 'y0': b.y, 'fk': kind == 'shoot' and restart == 'free_kick', 'protected': kind == 'shoot' and self.protect_next, 'sure': kind == 'shoot' and self.sure_next}
         self.protect_next = False
         self.sure_next = False
         p.touch_ready_at = self.t + 0.4
@@ -792,6 +795,12 @@ class Match:
         sigma = TUNING['shot_error_base'] + TUNING['shot_error_skill'] * (1 - finishing) + TUNING['shot_error_pressure'] * pressure
         if header:
             sigma += TUNING['header_error_extra']
+            # S-40 (0.5.3): a header is aimed by turning the ball coming in, like a volley: a corner or a square cross headed toward goal is
+            # turned about 90 degrees and is much harder to place than one glanced on. Free headers scored 1.4 times their xG (from corners 42%).
+            s_in = math.hypot(b.vx, b.vy)
+            if TUNING['header_turn_err'] and s_in > 1.0 and d > 0.1:
+                turn = math.degrees(math.acos(clamp((b.vx * dx + b.vy * dy) / (s_in * d), -1.0, 1.0))) / 90.0
+                sigma += TUNING['header_turn_err'] * min(turn, 2.0) * (1.3 - finishing)
         if opt.get('subtype') == 'volley':
             sigma += TUNING['volley_error_extra']   # S-40: hitting a cross first time is harder to place (volleys went in 65% of the time)
             # S-40 (30 Nov 2026): how hard a first-time volley is depends on the ball coming in: its pace and how far he has to turn it toward
@@ -982,11 +991,12 @@ class Match:
             return (0.5 * p.a('heading') + 0.3 * p.a('strength') + 0.2 * p.a('agility')) if air \
                 else (0.6 * p.a('marking') + 0.4 * p.a('tackling'))
         mine = power(q)
+        base = TUNING['cross_def_base'] + (TUNING['corner_def_bonus'] if f.get('kind') == 'corner' else 0.0)
         near = sorted((o for o in self.other(T).active() if not o.is_gk and self.t >= o.touch_ready_at - 0.3
                        and dist(o.x, o.y, q.x, q.y) < r), key=lambda o: dist(o.x, o.y, q.x, q.y))
         for o in near[:3]:
             close = 1.0 - 0.5 * dist(o.x, o.y, q.x, q.y) / r   # right on him: full chance; at the edge of reach: half
-            p = clamp((TUNING['cross_def_base'] + TUNING['cross_def_skill'] * (power(o) - mine)) * close, 0.05, 0.9)
+            p = clamp((base + TUNING['cross_def_skill'] * (power(o) - mine)) * close, 0.05, 0.9)
             if self.rng.random() < p:
                 if air:
                     self.ev('aerial_duel', o, won=True, opponent=q.id)
@@ -1042,7 +1052,9 @@ class Match:
             if hands:
                 self._save_attempt(q, z, dh, speed)
             else:
-                p_block = 0.55 + 0.3 * q.a('marking')
+                p_block = TUNING['shot_block_base'] + 0.3 * q.a('marking')
+                if f.get('fk'):
+                    p_block *= TUNING['fk_block_mult']   # B-54 (0.5.4): a free kick is struck up and over the wall, not through it
                 if rng.random() < p_block:
                     self._resolve_shot('blocked')
                     self.ev('block', q)
@@ -1153,6 +1165,12 @@ class Match:
             tx, ty = -4.0, ay + side * self.rng.uniform(4, 12)
             opt = {'kind': 'clear', 'subtype': 'header', 'target': T.from_att(tx, ty), 'loft': 25, 'z0': z,
                    'speed': physics.loft_speed_for(max(5.0, dist(ax, ay, tx, ty)), 25, z0=z) or 10.0}
+        elif ax < 40 and ax > TUNING['header_pass_x'] and self._header_mate(q, T) is not None:
+            # B-54 (0.5.4): outside his own box a defender heads a dropping ball to a free teammate rather than just away.
+            m = self._header_mate(q, T)
+            d = dist(q.x, q.y, m.x, m.y)
+            opt = {'kind': 'pass', 'subtype': 'header', 'target': (m.x, m.y), 'receiver': m, 'loft': 12, 'z0': z,
+                   'speed': physics.loft_speed_for(d, 12, z0=z) or 11.0}
         elif ax < 40:
             tx, ty = ax + 22, (ay - 34) * 1.3 + 34
             opt = {'kind': 'clear', 'subtype': 'header', 'target': T.from_att(clamp(tx, 5, 100), clamp(ty, 3, 65)), 'loft': 32, 'z0': z}
@@ -1170,6 +1188,25 @@ class Match:
                        'speed': physics.loft_speed_for(15, 25, z0=z) or 12.0}
         self._set_possession(T)
         self._kick(q, opt, header=True, z0=z)
+
+    def _header_mate(self, q, T):
+        """B-54: a teammate 5-20 m away, not back toward his own goal, with no opponent within 3 m of him, to head the ball to (None if none)."""
+        qax, _ = T.to_att(q.x, q.y)
+        opps = self.other(T).active()
+        best = None
+        for m in T.active():
+            if m is q or m.is_gk:
+                continue
+            d = dist(q.x, q.y, m.x, m.y)
+            max_ax, _ = T.to_att(m.x, m.y)
+            if not 5 < d < 20 or max_ax < qax - 4:
+                continue
+            if min((dist(o.x, o.y, m.x, m.y) for o in opps), default=99) < 3.0:
+                continue
+            score = max_ax - 0.4 * d
+            if best is None or score > best[0]:
+                best = (score, m)
+        return best[1] if best else None
 
     def _save_attempt(self, gk, z, dh, speed):
         b = self.ball
@@ -1237,6 +1274,7 @@ class Match:
         if self.pending_shot and self.pending_shot.get('outcome') is None:
             self._resolve_shot('saved' if hands else 'blocked')
         self.pending_shot = None
+        self.loose_shot = None
         b.holder = q
         b.in_hands = hands
         b.flight = None
@@ -1270,6 +1308,8 @@ class Match:
         e = self.pending_shot
         if e is not None and e.get('outcome') is None:
             e['outcome'] = outcome
+            if outcome in ('blocked', 'saved') and e.get('on_target'):
+                self.loose_shot = e   # B-55: if it still goes in off the blocker or the keeper, it is the shooter's goal
         if outcome != 'woodwork':
             self.pending_shot = None
 
@@ -1524,6 +1564,15 @@ class Match:
         scorer = b.last_touch
         own_goal = scorer is not None and scorer.side != scoring.side
         shot = self.pending_shot
+        ls = self.loose_shot
+        if own_goal and shot is None and ls is not None and ls.get('team') == scoring.code:
+            # B-55 (as Opta and the leagues count it): a shot on target that goes in off a defender's block or the keeper's parry, with
+            # nobody controlling the ball in between, is the shooter's goal, not an own goal. A shot going wide that a defender turns in
+            # is still his own goal: only shots on target are kept in loose_shot.
+            shooter = next((q for q in self.players if q.id == ls.get('player')), None)
+            if shooter is not None:
+                scorer, own_goal, shot = shooter, False, ls
+        self.loose_shot = None
         if shot is None and scorer is not None and not own_goal:
             shot = self._shot_from_ball(scorer, scoring, line_x, yc)   # B-48: a cross or pass that went straight in is a shot and a goal
         self._resolve_shot('goal')
@@ -1599,6 +1648,7 @@ class Match:
         if self.pending_shot and self.pending_shot.get('outcome') is None:
             self._resolve_shot('off_target')
         self.pending_shot = None
+        self.loose_shot = None
         self.phase = 'dead'
         b.holder = None
         b.in_hands = False
@@ -1719,6 +1769,10 @@ class Match:
                 danger = math.hypot(hx, hy - 34) < TUNING['def_danger_range']
                 if presser is not None and len(ranked) > 1 and (hx < 38 or pressing > TUNING['press_second']):
                     second = ranked[1]
+            # S-40 (0.5.4): an "open ball": their carrier has nobody near him, so he can pick out a pass in behind; the back line drops off.
+            self._open_ball[team.side] = (holder is not None and not in_poss and not b.in_hands and TUNING['open_ball_drop'] > 0
+                                          and min((dist(p.x, p.y, holder.x, holder.y) for p in team.active() if not p.is_gk), default=99)
+                                          > TUNING['open_ball_dist'])
             for p in team.active():
                 if p is holder:
                     self._carrier_target(p)
@@ -1804,6 +1858,8 @@ class Match:
             p.oe_until = t + rng.uniform(4, 8)
         line = off_line - p.oe
         ax, ay = tactics.shape_target(p, team, bx, by, in_poss, line)
+        if not p.is_gk:
+            ax, ay = self._shape_lag(p, team, ax, ay)
         urgency = 1
         pax, pay = team.to_att(p.x, p.y)
 
@@ -1856,6 +1912,17 @@ class Match:
             # into the box and narrows to the posts, and the central midfielders come back to the edge of it, so a cross meets bodies.
             k = TUNING['box_drop']
             fl = self.ball.flight or {}
+            if holder is None and fl.get('kind') == 'corner' and TUNING['corner_hold'] > 0:
+                spot = self._corner_job(p, team)
+                if spot is not None:
+                    # S-40 (0.5.3): with a corner in the air a defender keeps the job he was given at the set piece, with his man goal-side
+                    # or holding his zone. Before, the defenders went back toward their open-play shape as soon as it was struck and about
+                    # a third of the attackers who met it had nobody within 3 m.
+                    k = TUNING['corner_hold']
+                    ax, ay = ax + (spot[0] - ax) * k, ay + (spot[1] - ay) * k
+                    p.tx, p.ty = team.from_att(ax, ay)
+                    p.urgency = 3
+                    return
             crosser = holder if holder is not None else (fl.get('kicker') if fl.get('kind') == 'cross' else None)
             if k > 0 and crosser is not None and crosser.side != p.side:
                 hx, hy = team.to_att(crosser.x, crosser.y)
@@ -1868,6 +1935,11 @@ class Match:
                         ax += (min(ax, TUNING['box_mid_x']) - ax) * k
                         ay += (34 + (ay - 34) * 0.5 - ay) * k
                         urgency = 2
+            if holder is not None and self._open_ball[team.side] and tactics.back_line(p, team):
+                hx, _ = team.to_att(holder.x, holder.y)
+                if hx - ax < 40:
+                    ax = max(ax - TUNING['open_ball_drop'], min(ax, 6.0))
+            line_x = ax
             # Mark the nearest dangerous opponent near our zone, staying goal-side.
             opp = self.other(team)
             best = None
@@ -1895,6 +1967,9 @@ class Match:
                     w = clamp(TUNING['track_run_weight'] * (0.5 + 0.5 * p.a('marking')) + 0.3 * p.a('positioning'), 0.0, 0.95)
                     tracking = True
                 ax, ay = ax + (mx - ax) * w, ay + (my - ay) * w
+            if not tracking and TUNING['line_hold_drop'] is not None and tactics.back_line(p, team):
+                # S-40 (0.5.4): he marks across, but holds the line's depth (a step deeper or higher at most), so the back line stays a line.
+                ax = clamp(ax, line_x - TUNING['line_hold_drop'], line_x + TUNING['line_hold_step'])
             if not tracking and p.line == 'DEF' and bx < TUNING['def_compact_range']:
                 # B-45: with the ball near our box the back line narrows toward the posts and stays tight, so a pass or carry between
                 # centre-back and full-back does not leave a man clean through.
@@ -1911,6 +1986,52 @@ class Match:
             urgency = 2
         p.tx, p.ty = team.from_att(ax, ay)
         p.urgency = urgency
+
+    def _shape_lag(self, p, team, ax, ay):
+        """S-40 (0.5.4): his place in the shape (attacking coords) follows where the shape says he should be with his own lag, so when the
+        ball moves the team shifts over a second or three, each player on his own timing, rather than everyone at the same instant."""
+        t = self.t
+        if p.shape_lag is None:
+            lo, hi = TUNING['shape_lag_def'] if tactics.back_line(p, team) else TUNING['shape_lag_other']
+            p.shape_lag = max(0.0, self.rng.uniform(lo, hi) * (1.3 - 0.6 * p.a('positioning')))
+        a = p.shape_anchor
+        if p.shape_lag <= 0 or a is None or a[2] != team.direction or t - a[3] > 1.5:
+            p.shape_anchor = (ax, ay, team.direction, t)
+            return ax, ay
+        k = 1.0 - math.exp(-(t - a[3]) / p.shape_lag)
+        sx, sy = a[0] + (ax - a[0]) * k, a[1] + (ay - a[1]) * k
+        p.shape_anchor = (sx, sy, team.direction, t)
+        return sx, sy
+
+    def _corner_job(self, p, team):
+        """S-40 (0.5.3): where a defender's set-piece job puts him while a corner is in the air (his team's attacking coords): a metre goal-side
+        of the attacker he was set to mark, or the zone he was given in his own box. None for anyone else (the man left upfield)."""
+        tg = self.restart_targets
+        if self._corner_jobs[0] is not tg:
+            jobs = {}
+            attackers = [q for q in tg if q.team != team.code and not q.is_gk]
+            for d, (x, y) in tg.items():
+                if d.team != team.code or d.is_gk:
+                    continue
+                a = min(attackers, key=lambda q: dist(x, y, *tg[q]), default=None)
+                if a is not None and dist(x, y, *tg[a]) < 2.5:
+                    jobs[d] = ('man', a)
+                else:
+                    zx, zy = team.to_att(x, y)
+                    if zx < BOX_DEPTH and BOX_Y1 < zy < BOX_Y2:
+                        jobs[d] = ('zone', (zx, zy))
+            self._corner_jobs = (tg, jobs)
+        job = self._corner_jobs[1].get(p)
+        if job is None:
+            return None
+        if job[0] == 'zone':
+            return job[1]
+        a = job[1]
+        if a.sent_off:
+            return None
+        oax, oay = team.to_att(a.x, a.y)
+        gx, gy, _ = unit(0 - oax, 34 - oay)
+        return oax + gx, oay + gy
 
     def _support_point(self, p, team, ax, ay, hax, hay):
         opps = [team.to_att(o.x, o.y) for o in self.other(team).active()]

@@ -9,7 +9,7 @@ import { db } from './auth.js';
 import { SUPABASE_URL } from './config.js';
 import { contrast, isHex } from './club-colour.js';
 import { startTour, tourSeen } from './tour.js';
-import { SLOTS, SPECIALS, PATTERNS, TEX_W, TEX_H, cleanDesign, startDesign, drawKit, drawKitFront, drawTemplate, kitSprite, kitName } from './kit.js';
+import { SLOTS, SPECIALS, kitUnlocked, specialsFor, PATTERNS, TEX_W, TEX_H, cleanDesign, startDesign, drawKit, drawKitFront, drawTemplate, kitSprite, kitName } from './kit.js';
 
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 const LOGO_MAX = 384, LOGO_BYTES = 240 * 1024, ART_BYTES = 1400 * 1024;
@@ -55,22 +55,23 @@ async function run(init) {
   const { main, office, rows } = init;
   let club = init.club;
   const c = await db();
-  let slot = 'home', added = new Set(), tab = 'style', colourSlot = 0, kits = {}, imgs = { crest: null, logo: null, art: null }, logoBlob = null, logoPreview = '', artBlob = null, artPreview = '', saving = false, savedAt = '';
+  let slot = 'home', added = new Set(), items = [], tab = 'style', colourSlot = 0, kits = {}, imgs = { crest: null, logo: null, art: null }, logoBlob = null, logoPreview = '', artBlob = null, artPreview = '', saving = false, savedAt = '';
   const hist = {};   // slot -> { past: [json], future: [json], last: json }
 
   // ------------------------------------------------------------ the state of the current kit
   const blank = s => ({ design: startDesign(club, s), logo_path: null, logo_status: 'none', art_path: null, art_status: 'none', art: null, made: false, saved: null });
   const kit = () => (kits[slot] ||= blank(slot));
-  // The first four kits always show; the second and third special kits only once they are made or added.
-  const shown = s => !SPECIALS.slice(1).includes(s) || !!kits[s]?.made || added.has(s) || slot === s;
+  // The first four kits always show; the extra special kits only once they are made or added, and the fourth special only for a club holding the +1 kit unlock (S-53).
+  const shown = s => !!kits[s]?.made || (kitUnlocked(s, items) && (!SPECIALS.slice(1).includes(s) || added.has(s) || slot === s));
   const dj = k => JSON.stringify(k.design) + '|' + (k.logo_path || '') + '|' + (k.art_path || '') + '|' + (k === kits[slot] && logoBlob ? 'new' : '') + (k === kits[slot] && artBlob ? 'art' : '');
   const isDirty = k => (k.saved === null ? k.made : dj(k) !== k.saved);
   const dirty = () => isDirty(kit());
   const anyDirty = () => Object.values(kits).some(isDirty);
 
   async function load() {
-    const { data } = await c.from('club_kits').select('*').eq('club', club.code);
-    kits = {}; logoBlob = null; logoPreview = ''; artBlob = null; artPreview = '';
+    const [{ data }, held] = await Promise.all([c.from('club_kits').select('*').eq('club', club.code),
+      c.from('club_items').select('item').eq('club', club.code).eq('item', 'kit_slot').limit(1).then(r => r.data || [], () => [])]);   // the +1 kit unlock (S-53, Advent): its own club and the office can read club_items
+    items = held; kits = {}; logoBlob = null; logoPreview = ''; artBlob = null; artPreview = '';
     for (const r of data || []) { const k = { design: cleanDesign(r.design), logo_path: r.logo_path, logo_status: r.logo_status, art_path: r.art_path || null, art_status: r.art_status || 'none', made: true }; k.saved = dj(k); kits[r.slot] = k; }
     imgs.crest = await image(crestUrl(club.crest_path));
     await Promise.all(Object.values(kits).map(async k => { k.art = await image(kitLogoUrl(k.art_path)); }));   // for the little pictures of every kit
@@ -237,13 +238,13 @@ async function run(init) {
   // ------------------------------------------------------------ drawing the page
   function drawChips() {
     const el = main.querySelector('#kt-chips'); if (!el) return;
-    const more = SPECIALS.slice(1).find(s => !shown(s));   // the next extra special kit that could be added (S-35)
+    const can = specialsFor(items), more = can.slice(1).find(s => !shown(s));   // the next extra special kit that could be added (S-35); the fourth only with the +1 kit unlock (S-53)
     el.innerHTML = SLOTS.filter(([s]) => shown(s)).map(([s, l]) => {
       const k = kits[s], made = k?.made;
       return `<button type="button" role="tab" class="kt-chip" data-slot="${s}" aria-selected="${s === slot}">
         ${made ? `<img alt="" src="${picture(k)}" width="30" height="52">` : '<span class="kt-chip-empty" aria-hidden="true">+</span>'}
         <span class="kt-chip-t"><b>${esc(made ? kitName(s, k.design) : l)}</b><small>${made ? (isDirty(k) ? 'Unsaved changes' : l) : 'Not made yet'}</small></span></button>`;
-    }).join('') + (more && kits.special?.made ? `<button type="button" class="kt-chip kt-chip-add" data-add-special="${more}"><span class="kt-chip-empty" aria-hidden="true">+</span><span class="kt-chip-t"><b>Add a special kit</b><small>Up to ${SPECIALS.length} special kits</small></span></button>` : '');
+    }).join('') + (more && kits.special?.made ? `<button type="button" class="kt-chip kt-chip-add" data-add-special="${more}"><span class="kt-chip-empty" aria-hidden="true">+</span><span class="kt-chip-t"><b>Add a special kit</b><small>${more === 'special4' ? 'Your +1 kit unlock' : `Up to ${can.length} special kits`}</small></span></button>` : '');
   }
 
   function drawStart() {
@@ -563,7 +564,7 @@ async function run(init) {
   // ------------------------------------------------------------ the first-time tour (js/tour.js)
   const STEPS = () => [
     { title: 'Design your kits', text: 'This is where you make your club’s shirts. It takes about a minute to see everything.', tip: 'Use Next or your arrow keys. Press Esc to leave.' },
-    { target: '#kt-chips', title: 'Your kits', text: 'Every club can have a <b>Home</b>, <b>Away</b>, <b>Goalkeeper</b> and <b>Special</b> kit, and up to two more special kits once the first is made. Tap one to work on it. The little picture shows how it looks now.' },
+    { target: '#kt-chips', title: 'Your kits', text: 'Every club can have a <b>Home</b>, <b>Away</b>, <b>Goalkeeper</b> and <b>Special</b> kit, and up to two more special kits once the first is made (three with the +1 kit unlock from the Advent calendar). Tap one to work on it. The little picture shows how it looks now.' },
     { target: '.kt-stage', title: 'Your player', text: 'This is your kit on a player. <b>Drag</b> to turn the player round, <b>pinch</b> or scroll to zoom, or use Front and Back.' },
     { target: '.kt-tabs', tab: 'style', title: 'Four tabs', text: '<b>Style</b> picks the pattern, <b>Colours</b> changes the colours, <b>Text</b> names your kit and sets the back print, and <b>Logo</b> adds a picture. Everything changes the player straight away.' },
     { target: ['.kt-tile:nth-child(1)', '.kt-tile:nth-child(2)', '.kt-tile:nth-child(3)'], tab: 'style', title: 'Pick a look', text: 'Tap any pattern. The little pictures use your colours. Not sure? Press <b>Surprise me</b>.' },

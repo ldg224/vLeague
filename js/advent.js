@@ -1,6 +1,6 @@
 // The Advent tab (S-53, the user, 29 Nov 2026): 24 doors, 1 to 24 December 2026; the tab shows from 1 December to Christmas Day and is gone on Boxing Day
 // (the office sees it early, to check it). Door N opens only on N December, Melbourne time: a missed door is gone for good (the user, 29 Nov 2026).
-// Every club gets the same item on the same day. The database does the rules (supabase/migrations/0103_advent.sql: advent_state, advent_open, club_items).
+// Each club has its own random order of the same 24 items, except doors 1, 12 and 24 (0109). The database does the rules (supabase/migrations/0103_advent.sql: advent_state, advent_open, club_items).
 //
 //   adventDay(date)            0 before 1 Dec 2026, 1..25 through Christmas Day, 26 from Boxing Day (Melbourne time), as advent_today() in the database
 //   adventShows(date, office)  should the tab be there? 1..25, and for the office also before December
@@ -104,7 +104,7 @@ export const ITEMS = {
   boost_plus: { name: '+1 Boosted Captain', does: 'One more Boosted Captain use this season. It’s on your team sheet now.', kind: 'now' },
   goal_graphic: { name: 'Festive goal graphic', does: 'A snowy GOAL with your crest when you score, until Boxing Day.', kind: 'look' },
   kit_slot: { name: '+1 kit unlock', does: 'A fourth special kit to design and wear, for good.', kind: 'look' },
-  golden_captain: { name: 'Golden Captain', does: 'Your captain plays at +2 attack and defence for one match, and the team never drops. Allowed in any round, preseason included.', kind: 'sheet' },
+  golden_captain: { name: 'Golden Captain', does: 'For one match your captain plays at +2 attack and defence and the rest of your squad at +0.5, and the team never drops. Allowed in any round, finals and preseason included.', kind: 'sheet' },
 };
 // Short names for inside a door, where there's little room.
 const SHORT = { keeper_gloves: 'Gloves', oranges: 'Oranges', deadball_socks: 'Socks', boost_plus: '+1 Boost', goal_graphic: 'Goal graphic', kit_slot: '+1 kit', golden_captain: 'Golden Captain', santa_hats: 'Santa hats', golden_boots: 'Golden boots', sports_drink: 'Sports drink', team_talk: 'Team talk' };
@@ -166,11 +166,12 @@ function revealHtml(st) {
 
 // The club's items (S-53): shown on the club page beside the team sheet, where they are used (the user, 29 Nov 2026: the Advent tab is
 // the calendar alone). Coins go straight to the Stakes wallet, so they aren't listed.
-const HATS_OFF = Date.parse('2026-12-26T00:00:00+11:00');   // Santa hats come off at the start of Boxing Day, Melbourne time (as santa_hat_clubs, db 0105)
+const HATS_OFF = Date.parse('2026-12-26T00:00:00+11:00');   // the look items (Santa hats, festive goal graphic) end at the start of Boxing Day, Melbourne time (as advent_look_clubs, db 0107)
 export function itemsCardHtml(items, { calendarLink = false, uses = null } = {}) {
   const list = myItems(items, uses);
   const status = g => g.item === 'boost_plus' ? '<span class="ad-st is-on">On your team sheet</span>'
-    : g.item === 'santa_hats' ? (Date.now() < HATS_OFF ? '<span class="ad-st is-on">On in match videos</span>' : '<span class="ad-st">Over</span>')
+    : g.item === 'santa_hats' || g.item === 'goal_graphic' ? (Date.now() < HATS_OFF ? '<span class="ad-st is-on">On in match videos</span>' : '<span class="ad-st">Over</span>')
+    : g.item === 'kit_slot' ? '<a class="ad-st is-on" href="kits.html">Unlocked on Kits</a>'   // the fourth special kit, added on the Kits page (0106)
     : ITEMS[g.item].kind === 'sheet' ? `<span class="ad-st">${g.count - g.used ? `${g.count - g.used} to use` : 'All used'}</span>` : '<span class="ad-st">Coming soon</span>';
   const rows = list.map(g => `<li class="ad-item">${svg(g.item, 'ad-item-pic')}<div class="ad-item-t"><b>${esc(ITEMS[g.item].name)}${g.count > 1 ? ` <span class="ad-x">×${g.count}</span>` : ''}</b><span>${esc(ITEMS[g.item].does)}</span></div>${status(g)}</li>`).join('');
   const body = rows ? `<ul class="ad-items">${rows}</ul>` : '<div class="sc-empty"><b>No items yet</b><span>Open today’s door in the Advent calendar to get your first one.</span></div>';

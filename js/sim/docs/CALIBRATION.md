@@ -82,6 +82,77 @@ All matches still pass the validator (no teleporting, speeds and ball speed with
 
 What changed: shots are aimed low, at keeper height or at the top corner (better finishers go high more often, and miss more when they do), `shot_error_height` 0.7 to 0.3 with `shot_error_height_long` adding up to 0.5 for shots from 12 to 32 m (long shots balloon over the bar), `shot_error_base` 5.0 to 5.5. Before, goals were almost all low; now they land across the frame. All matches pass the validator and the engine tests.
 
+## Engine 0.5.3: corners, game state and blocks (S-40, 1 Dec 2026)
+
+Real league squads, 176 matches on each of two seed sets (59000 and 61000; `Plans/vLeague/tools/engine/run_batch.py`),
+0.5.2 against 0.5.3 on the same seeds. Per team per match unless noted.
+
+| Measure | 0.5.2 | 0.5.3 | Real |
+|---|---|---|---|
+| Corners that end in a goal (before the defence has it, 12 s) | 4.7% / 4.5% | 3.3% / 3.2% | about 3% |
+| xG per corner | 0.050 / 0.047 | 0.033 / 0.033 | about 0.03 |
+| Possession when trailing, from minute 75 | 50% / 48% | 59% / 60% | 55-65% |
+| Shots blocked | 33% / 33% | 26% / 25% | 22-30% |
+| Through-on-goal spells | 3.6 / 3.8 | 3.5 / 3.9 | 1-2.5 (estimate) |
+| Goals per match (both teams) | 2.58 / 2.54 | 2.79 / 2.74 | 2.6-3.3 |
+| xG | 1.44 / 1.47 | 1.36 / 1.35 | 1.3-1.65 |
+| Goals / xG | 0.90 / 0.86 | 1.02 / 1.01 | 0.9-1.1 |
+| Draws | 28% / 33% | 22% / 27% | 21-28% |
+| Stronger XI (by 0.25) wins / loses | 47-26% / 53-16% | 60-18% / 52-23% | 50-65 / 15-27% |
+| Trailing / leading shot rate from minute 75 | 1.54 / 1.44 | 1.44 / 1.44 | 1.4-2.5 |
+
+What changed (all in `TUNING` or `models.MOOD_PROTECT`; setting each new knob to its "off" value gives 0.5.2 back):
+
+* **Corners (`corner_hold`, `corner_def_bonus`).** While a corner was in the air the defenders went straight back toward their
+  open-play shape, so about a third of the attackers who met it had nobody within 3 m, and headers straight from a corner scored
+  42%. Now each defender keeps his set-piece job until someone touches the ball: a metre goal-side of the man he was marking, or in
+  his zone (`Match._corner_job`). A set defence also wins a challenge a little more often than against an open-play cross.
+* **Headers (`header_turn_err`).** A header is aimed by turning the ball coming in, like a volley (S-40, 30 Nov): turning a corner or
+  a square cross toward goal adds error. Free headers scored about 1.3-1.4 times their xG; now about 0.8-1.0.
+* **Game state (`MOOD_PROTECT`, `protect_shot`, `chase_shot`).** Protecting a lead used the chasing pushes mirrored, so a team ahead
+  slowed down and kept the ball, and the side chasing the game had less of it. Now a team ahead late on drops off, stops pressing and
+  gets the ball forward early, and takes only the better shots; the chasing side has a go a little more (`chase_shot` 1.0 to 1.3).
+* **Blocks (`shot_block_base`, was a fixed 0.55, now 0.34).** A defender a shot reaches blocks it less often (plus 0.3 x marking).
+
+Through-on-goal spells are unchanged: most come from through balls (about 40%) and loose balls (about 20%). Tracking runners harder
+and narrowing the back line (`track_run_weight` 1.25, `def_compact` 0.6, `def_danger_range` 42) did not move it (3.5 a team).
+
+## Engine 0.5.4 off-ball: shape and tactics (S-40, 1 Dec 2026)
+
+Real league squads, two seed sets (1000 and 7000) of the same 176-match batch; 0.5.3 against 0.5.4 off-ball on the matches both runs
+finished before the time limit (59 and 65 matches; the runs were cut short, so these are noisier than usual). Shape measures from the
+frames (`offb/tools/shape.py` in the engine temp folder; 24 matches, seed 1000), out of possession, per team per match.
+
+| Measure | 0.5.3 | 0.5.4 | Real |
+|---|---|---|---|
+| Back-line height (m from own goal), line height setting 0 / 0.5 / 1 | 39.8 / 40.3 / 42.4 | 33.9 / 39.8 / 45.3 | clearly apart (low block ~30-35, high line ~45) |
+| Back line: depth spread front to back (m), share of time over 8 m | 5.3, 25% | 5.6-5.8, 26% | about 3-6 (estimate) |
+| PPDA | 11.5 / 11.1 | 10.4 / 9.8 | 8-15 |
+| Shots | 13.3 / 13.6 | 14.6 / 15.5 | 11.5-14 |
+| xG | 1.32 / 1.30 | 1.34 / 1.41 | 1.3-1.65 |
+| Goals per match | 2.64 / 2.95 | 2.42 / 2.91 | 2.6-3.3 |
+| Offsides | 1.54 / 1.76 | 2.36 / 2.15 | 1.5-2.2 |
+| Through-on-goal spells | 3.5 / 3.5 | 3.5 / 3.4 | 1-2.5 (estimate) |
+| Draws | 31% / 35% | 27% / 38% | 21-28% |
+| Possession when trailing (from 75') | 58% / 62% | 59% / 58% | 55-65% |
+
+What changed (new `TUNING` block "Engine 0.5.4 off-ball (S-40)"; each knob's off value is in its comment):
+
+* **Line height reaches the pitch (`lh_span_out`, `lh_span_in`, `lh_cap_span`).** The setting moved the block only 8 m (10 m in
+  possession) from 0 to 1, and the line's highest point was the same for everyone, so on average a high line stood 2.6 m higher than a
+  deep one. Now 18 m / 16 m with the cap moving too: about 11 m apart on average. A setting of 0.5 stands where it did.
+* **The back line holds its depth (`line_hold_drop`, `line_hold_step`).** Marking a man near his zone moves a defender across freely
+  but only 1.5 m deeper / 2.5 m higher than the line, unless he is tracking a runner in behind.
+* **Each player shifts on his own timing (`shape_lag_def`, `shape_lag_other`).** His place in the shape follows the ball with his own
+  lag (back line 0.25-0.7 s, others 0.4-1.6 s, shorter for better positioning), so the team shifts over a second or three.
+* **Open ball, the line drops (`open_ball_dist`, `open_ball_drop`).** When their carrier has nobody within 5 m and is within 40 m of
+  our line, the back line drops 4 m; when he is closed down it steps back up. On 24 matches this took back most of the extra xG and
+  shots the wider line-height range gave (xG 1.51 -> 1.24, shots 15.7 -> 14.3).
+
+Still open: shots are about 1.5 a team above the real range and offsides at the top of it (from the wider line-height range: deep lines
+concede more shots, high lines more offsides); the back line's depth spread did not tighten measurably (the spread comes mostly from the
+presser, the second man and runner tracking, not from marking), and through-on-goal spells are unchanged.
+
 ## Known gaps / next tuning targets
 
 * **Offsides a little high, corners a little low.** Both are tuned by players' timing and

@@ -152,7 +152,7 @@ function bar(side, L, ctx) {
   const value = sheet ? (ctx.season.players || []).filter(p => Object.values(sheet.lineup).map(String).includes(String(p.id))).reduce((s, p) => s + (Number(p.value) || 0), 0) : null;
   const name = ctx.club(code)?.short_name || ctx.club(code)?.name || team.name;
   const chip = value != null ? `<span class="ml-chip" title="Team value">${esc(money(value))}</span>` : '';
-  const shirt = L.kits[side]?.badge ? `<img class="ml-kit" src="${L.kits[side].badge}" alt="" title="${esc(name)} kit: ${esc({ home: 'home', away: 'away', special: 'special', special2: 'special 2', special3: 'special 3' }[sheet.kit] || 'default')}">` : '';
+  const shirt = L.kits[side]?.badge ? `<img class="ml-kit" src="${L.kits[side].badge}" alt="" title="${esc(name)} kit: ${esc({ home: 'home', away: 'away', special: 'special', special2: 'special 2', special3: 'special 3', special4: 'special 4' }[sheet.kit] || 'default')}">` : '';
   const fm = sheet && FORMATIONS[sheet.formation] ? sheet.formation : DEFAULT_FORMATION;
   // S-49: the bar has no room for "own shape" beside the club name (it squeezed the name away on desktop); the pitch shows the spots, the title says it.
   const shape = sheet ? esc(fm) : '', own = sheet && cleanShape(fm, sheet.shape) ? ` title="${esc(fm)}, own shape"` : '';
