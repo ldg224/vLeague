@@ -224,11 +224,23 @@ TUNING = {
     # Engine 0.5.4 on-ball (B-54): fewer needless clearances, free kicks delivered into the box, fewer hopeless passes.
     'clear_keep_x': 16.5,        # beyond this many metres from his own goal line a defender with a safe ground pass on keeps the ball (999 = off)
     'clear_keep_pass_p': 0.7,    # ...a ground pass this likely to arrive counts as safe
-    'clear_out_pressure': 0.8,   # beyond clear_keep_x a defender chooses to clear only under at least this pressure (0.6 = clear_min_pressure = off)
+    'clear_out_pressure': 0.7,   # (0.5.5: was 0.8, the clearance low tail) beyond clear_keep_x a defender chooses to clear only under at least this pressure (0.6 = clear_min_pressure = off)
     'header_pass_x': 16.5,       # a header in his own half beyond this (metres from own goal line) goes to a teammate when one is free (999 = off)
     'fk_min_pass_p': 0.3,        # a free kick is never a pass less likely than this to arrive (deliveries into the box excepted; 0 = off)
     'fk_deliver_x': 60.0,        # free kicks from beyond this (metres from own goal line) can be delivered into the box (999 = off)
     'fk_deliver_min_p': 0.3,     # ...only to a spot a teammate is this likely to win (chance it is struck there x chance he wins it)
     'fk_deliver_bonus': 0.02,    # utility added to a free-kick delivery into the box (0 = off)
     'fk_block_mult': 0.55,       # x the block chance of a direct free kick reaching a wall player (1 = off)
+    # Engine 0.5.5 duels (realism). A carrier with an opponent right on him and a defender closing him down stood toe to toe for
+    # seconds (about 50 such stand-offs per team per match, median 2.6 s) until a rushed pass was cut out; offsides and the clearance
+    # low tail are tidied up here too.
+    'duel_r': 1.6,               # metres: an opponent this close has the carrier in a duel
+    'shield_turn': True,         # in a duel, a carrier who keeps the ball turns away from his man and shields it on the move (False = off: he stands)
+    'shield_step': 3.0,          # ...metres he carries it away from the pressure
+    'duel_rethink': (0.15, 0.3), # seconds before a carrier in a duel looks again (None = off: the usual 0.3-0.6 s)
+    'duel_hold_penalty': 0.004,  # utility taken off keeping the ball in a duel, so he lays it off or goes past sooner (0 = off)
+    'jockey_dist': 0.0,          # (tried 1.8: fewer turnovers but clearances fell to 14 a team and passing went over 85%) outside the danger zone the presser holds this far goal-side of the carrier instead of running onto him (0 = off)
+    'tackle_reach': 1.4,         # metres: a jockeying defender can commit to a tackle from this far (1.4 = off)
+    'offside_recover': True,     # an attacker on or past the line gets back onside at a run, and his lag in the shape never carries him past it (False = off)
+    'header_pass_free_r': 3.0,   # a header outside the box goes to a teammate only with no opponent within this many metres of the header (0 = off)
 }
