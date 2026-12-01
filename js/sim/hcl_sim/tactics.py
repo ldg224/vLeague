@@ -257,13 +257,16 @@ def shape_target(p, team, bx, by, in_possession, off_line):
     if line == 'GK':
         return gk_target(bx, by, in_possession)
 
+    # S-40 (0.5.4): the line height setting moves the whole block by lh_span_in / lh_span_out metres from 0 to 1 (0.5.3: 10 and 8, so a high
+    # line and a deep one were barely 2-3 m apart on average), and moves the highest point the back line goes to (lh_cap_span) with it.
+    lhc = lh - 0.5
     if in_possession:
-        d = clamp(bx - 31 + 10 * lh, 12, 58)
+        d = clamp(bx - 26 + TUNING['lh_span_in'] * lhc, 12, 58 + TUNING['lh_cap_span'] * lhc)
         lines = {'DEF': d, 'MID': d + 17, 'AM': d + 26, 'FWD': d + 33}
         wf, shift = TUNING['width_in_lo'] + TUNING['width_in_span'] * width, 0.22
     else:
         # Defensive line: ~13 m from goal with the ball 25 m out, ~40 m with it at halfway.
-        d = clamp(bx - 16 + 8 * lh, 9, 48)
+        d = clamp(bx - 12 + TUNING['lh_span_out'] * lhc, 9, 48 + TUNING['lh_cap_span'] * lhc)
         d = min(d, max(bx - 5, 6))
         lines = {'DEF': d, 'MID': d + 11, 'AM': d + 18, 'FWD': d + 24}
         wf, shift = TUNING['width_out_lo'] + TUNING['width_out_span'] * width, 0.42
