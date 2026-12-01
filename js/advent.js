@@ -1,6 +1,6 @@
 // The Advent tab (S-53, the user, 29 Nov 2026): 24 doors, 1 to 24 December 2026; the tab shows from 1 December to Christmas Day and is gone on Boxing Day
 // (the office sees it early, to check it). Door N opens only on N December, Melbourne time: a missed door is gone for good (the user, 29 Nov 2026).
-// Every club gets the same item on the same day. The database does the rules (supabase/migrations/0103_advent.sql: advent_state, advent_open, club_items).
+// Each club has its own random order of the same 24 items, except doors 1, 12 and 24 (0109). The database does the rules (supabase/migrations/0103_advent.sql: advent_state, advent_open, club_items).
 //
 //   adventDay(date)            0 before 1 Dec 2026, 1..25 through Christmas Day, 26 from Boxing Day (Melbourne time), as advent_today() in the database
 //   adventShows(date, office)  should the tab be there? 1..25, and for the office also before December
