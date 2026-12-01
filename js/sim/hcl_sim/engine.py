@@ -61,6 +61,7 @@ class Match:
         self.next_frame = 0.0
         self.pending_pass = None
         self.pending_shot = None
+        self.loose_shot = None   # B-55: a shot on target just blocked or parried, until someone controls the ball or it goes dead
         self._box_roles = {}
         self.offside_flags = set()
         self._held = {}                 # player id -> [spell start, last seen carrying]
@@ -1245,6 +1246,7 @@ class Match:
         if self.pending_shot and self.pending_shot.get('outcome') is None:
             self._resolve_shot('saved' if hands else 'blocked')
         self.pending_shot = None
+        self.loose_shot = None
         b.holder = q
         b.in_hands = hands
         b.flight = None
@@ -1278,6 +1280,8 @@ class Match:
         e = self.pending_shot
         if e is not None and e.get('outcome') is None:
             e['outcome'] = outcome
+            if outcome in ('blocked', 'saved') and e.get('on_target'):
+                self.loose_shot = e   # B-55: if it still goes in off the blocker or the keeper, it is the shooter's goal
         if outcome != 'woodwork':
             self.pending_shot = None
 
@@ -1532,6 +1536,15 @@ class Match:
         scorer = b.last_touch
         own_goal = scorer is not None and scorer.side != scoring.side
         shot = self.pending_shot
+        ls = self.loose_shot
+        if own_goal and shot is None and ls is not None and ls.get('team') == scoring.code:
+            # B-55 (as Opta and the leagues count it): a shot on target that goes in off a defender's block or the keeper's parry, with
+            # nobody controlling the ball in between, is the shooter's goal, not an own goal. A shot going wide that a defender turns in
+            # is still his own goal: only shots on target are kept in loose_shot.
+            shooter = next((q for q in self.players if q.id == ls.get('player')), None)
+            if shooter is not None:
+                scorer, own_goal, shot = shooter, False, ls
+        self.loose_shot = None
         if shot is None and scorer is not None and not own_goal:
             shot = self._shot_from_ball(scorer, scoring, line_x, yc)   # B-48: a cross or pass that went straight in is a shot and a goal
         self._resolve_shot('goal')
@@ -1607,6 +1620,7 @@ class Match:
         if self.pending_shot and self.pending_shot.get('outcome') is None:
             self._resolve_shot('off_target')
         self.pending_shot = None
+        self.loose_shot = None
         self.phase = 'dead'
         b.holder = None
         b.in_hands = False

@@ -700,5 +700,39 @@ class GameState(unittest.TestCase):
         self.assertEqual(t.tactic('directness'), 0.5)
 
 
+class OwnGoals(unittest.TestCase):
+    """B-55: a shot on target that goes in off a block or a parry is the shooter's goal; a defender's own touch in is still an own goal."""
+
+    def _goal_after(self, on_target, control_between=False):
+        lg = synthetic_league()
+        m = Match(teams.build_team(lg, 'AAA'), teams.build_team(lg, 'BBB'), seed=5)
+        m.period = 1
+        m.home.direction, m.away.direction = 1, -1
+        shooter = next(p for p in m.home.active() if not p.is_gk)
+        blocker = next(p for p in m.away.active() if not p.is_gk)
+        m.pending_shot = m.ev('shot', shooter, xg=0.1, on_target=on_target, body='foot', subtype='open', outcome=None)
+        m._resolve_shot('blocked')
+        if control_between:
+            m._gain(blocker, 'block')
+        m.ball.last_touch = blocker
+        m._goal(105.0, 34.0)
+        return next(e for e in reversed(m.events) if e['type'] == 'goal'), shooter, blocker
+
+    def test_on_target_shot_deflected_in_is_the_shooters(self):
+        g, shooter, _ = self._goal_after(True)
+        self.assertFalse(g['own_goal'])
+        self.assertEqual(g['scorer'], shooter.id)
+
+    def test_wide_shot_turned_in_is_an_own_goal(self):
+        g, _, blocker = self._goal_after(False)
+        self.assertTrue(g['own_goal'])
+        self.assertEqual(g['scorer'], blocker.id)
+
+    def test_defender_who_had_the_ball_scores_his_own(self):
+        g, _, blocker = self._goal_after(True, control_between=True)
+        self.assertTrue(g['own_goal'])
+        self.assertEqual(g['scorer'], blocker.id)
+
+
 if __name__ == '__main__':
     unittest.main()
