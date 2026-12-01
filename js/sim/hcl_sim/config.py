@@ -243,18 +243,19 @@ TUNING = {
     'tackle_reach': 1.4,         # metres: a jockeying defender can commit to a tackle from this far (1.4 = off)
     'offside_recover': True,     # an attacker on or past the line gets back onside at a run, and his lag in the shape never carries him past it (False = off)
     'header_pass_free_r': 3.0,   # a header outside the box goes to a teammate only with no opponent within this many metres of the header (0 = off)
-    # Engine 0.5.5 shots (realism). OFF by default: every knob below is at its off value, so the engine plays exactly as 0.5.4.
+    # Engine 0.5.5 shots (realism). sel_damp 1.0 and dry_boost 1.5 are ON (1 Dec 2026, with the duels block: 220 matches, flagged 55% -> 48%,
+    # team shots over 26 22% -> 14%, runaways 16% -> 7%, stronger XI 56% wins / 19% losses); top_* and free_fwd stay off.
     # The tested values (in each comment) cut the shot spread (team shots sd 8.2 -> 6.6, shots over 26 in a team-match 22% -> 9%, shot
     # runaways 15% -> 6%) but on the same 165 matches the stronger XI won 39% instead of 51% and dead games rose 3.0% -> 6.7%, so they are
     # not switched on (docs/CALIBRATION.md, "Engine 0.5.5 shots").
     # Shot selection follows the run of play (decisions._shot_selection).
     'sel_window': 600.0,         # seconds: a side's shots in this window count toward its recent shooting
     'sel_free': 1,               # shots in the window that change nothing
-    'sel_damp': 0.0,             # each one more divides a poor chance's shot appetite by (1 + this) (0 = off; tested 1.0)
+    'sel_damp': 1.0,             # each one more divides a poor chance's shot appetite by (1 + this) (0 = off; tested 1.0)
     'sel_big': 0.35,             # a chance this good (decision xG) is taken whatever the recent shooting
     'dry_from': 600.0,           # seconds without a shot after which a side starts to back itself more
     'dry_span': 900.0,           # ...fully this many seconds later
-    'dry_boost': 0.0,            # at most (1 + this) x the shot appetite, not while protecting a lead (0 = off; tested 1.5)
+    'dry_boost': 1.5,            # at most (1 + this) x the shot appetite, not while protecting a lead (0 = off; tested 1.5)
     # A short (low directness) side with time on the ball in the final third still plays forward: the directness weight against a forward
     # pass is cut by this share x (1 - pressure on the passer) beyond free_fwd_x metres from his own goal line (0 = off; tested 0.5).
     'free_fwd': 0.0,

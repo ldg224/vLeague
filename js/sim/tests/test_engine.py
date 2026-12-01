@@ -987,8 +987,9 @@ class ShotSelection055(unittest.TestCase):
     def tearDown(self):
         TUNING.update(self._old)
 
-    def test_off_by_default_plays_as_0_5_4(self):
-        for k, v in {'sel_damp': 0.0, 'dry_boost': 0.0, 'free_fwd': 0.0, 'top_from': 99}.items():
+    def test_live_settings(self):
+        # 0.5.5 ships shot selection and the dry-spell boost on; the on-top and free-forward knobs stay off (1 Dec 2026)
+        for k, v in {'sel_damp': 1.0, 'dry_boost': 1.5, 'free_fwd': 0.0, 'top_from': 99}.items():
             self.assertEqual(self._old[k], v, k)
 
     def _ctx(self):
