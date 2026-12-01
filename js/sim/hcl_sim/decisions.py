@@ -488,7 +488,8 @@ def options_for(m, p):
             cl = None   # B-54 (0.5.4): outside his box with a safe pass on, a defender keeps the ball
         if cl:
             opts.append(cl)
-        opts.append({'kind': 'hold', 'utility': threat(c.ax, c.ay) * 0.96 - 0.006 * c.pressure - 0.002 * c.team.tactic('tempo') - TUNING['tempo_hold'] * (c.team.tactic('tempo') - 0.5) - _urgency(c) - TUNING['carry_penalty'],
+        opts.append({'kind': 'hold', 'utility': threat(c.ax, c.ay) * 0.96 - 0.006 * c.pressure - 0.002 * c.team.tactic('tempo') - TUNING['tempo_hold'] * (c.team.tactic('tempo') - 0.5) - _urgency(c) - TUNING['carry_penalty']
+                     - (TUNING['duel_hold_penalty'] if _nearest(c.ax, c.ay, c.opps) < TUNING['duel_r'] else 0.0),
                      'receiver': None, 'target': (p.x, p.y), 'p': 1.0, 'windup': 0.0})
     return c, [o for o in opts if o]
 

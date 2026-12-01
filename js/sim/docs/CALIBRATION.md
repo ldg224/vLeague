@@ -153,6 +153,37 @@ Still open: shots are about 1.5 a team above the real range and offsides at the 
 concede more shots, high lines more offsides); the back line's depth spread did not tighten measurably (the spread comes mostly from the
 presser, the second man and runner tracking, not from marking), and through-on-goal spells are unchanged.
 
+## Engine 0.5.5 duels: stand-offs, clearances, offsides (1 Dec 2026)
+
+Real league squads, 220 matches (seeds 52000 and 53000, 110 each), 0.5.4 against 0.5.5. Stand-offs measured on 11 matches each
+(carrier and nearest opponent within 1.6 m, both under 1.5 m/s for 0.6 s or more).
+
+| Measure (per team per match) | 0.5.4 | 0.5.5 | Real |
+|---|---|---|---|
+| Standing stand-offs (both still 0.6 s+) | 53, median 2.6 s | 24, median 1.6 s | rare |
+| Clearances: mean, matches with a team under 7 | 19.3, 15.5% | 22.0, 7.3% | 15-24, ~3% |
+| Offsides: mean, matches with a team over 6 | 2.34, 10.0% | 2.20, 10.0% | 1.5-2.2 |
+| Possessions / won in open play | 137 / 92 | 136 / 90 | 90-125 / 45-70 |
+| Pass completion | 82.1% | 82.2% | 79-85% |
+| Tackles / fouls | 20.6 / 10.1 | 16.6 / 8.5 | |
+| Goals per match, draws | 2.90, 28.6% | 2.87, 22.3% | 2.6-3.3, 21-28% |
+| Stronger side wins / loses | 43.1% / 27.9% | 45.6% / 31.9% | 50-65% / 15-27% |
+| Matches flagged by realism.py | 55.5% | 51.4% | 5-8% |
+
+What changed (new `TUNING` block "Engine 0.5.5 duels (realism)"; each knob's off value is in its comment):
+
+* **Shield turn (`duel_r`, `shield_turn`, `shield_step`, `duel_rethink`, `duel_hold_penalty`).** A carrier with an opponent within
+  1.6 m who keeps the ball turns away and carries it 3 m from his man instead of standing on it, looks again after 0.15-0.3 s, and
+  keeping it is worth a little less, so he lays it off sooner.
+* **Offside recovery (`offside_recover`).** An attacker's lag in the shape never carries him past the line he means to hold, and one
+  caught on or past it runs back onside.
+* **Contested headers are cleared (`header_pass_free_r`)** and `clear_out_pressure` 0.8 -> 0.7: the clearance low tail.
+* Tried and left off: the presser jockeying 1.8 m goal-side and tackling from 2.2 m (`jockey_dist`, `tackle_reach`). It cut
+  possessions to 124 but clearances fell to 14 a team (46% of matches had a team under 7) and passing went over 85%.
+
+Still open: turnovers (possessions, ball won in open play, interceptions) are barely moved; matches with a team over 6 offsides are
+unchanged at 10%; clearances-high rose from 7.7% to 10.9% of matches; the stronger side losing went 27.9% -> 31.9% (within noise).
+
 ## Known gaps / next tuning targets
 
 * **Offsides a little high, corners a little low.** Both are tuned by players' timing and

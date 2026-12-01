@@ -475,6 +475,11 @@ class Match:
                 p.action = None
                 self._kick(p, act)
             return
+        if act and act['kind'] == 'shield':
+            if dist(p.x, p.y, *act['target']) < 0.8 or t >= p.decide_at:
+                p.action = None
+                p.decide_at = t
+            return
         if act and act['kind'] == 'dribble':
             near = min((dist(p.x, p.y, o.x, o.y) for o in self.other(self.team_of(p)).active()), default=99)
             if dist(p.x, p.y, *act['target']) < 0.8 or t >= p.decide_at or (near < 1.4 and t - act['at'] > 0.35):
@@ -493,7 +498,19 @@ class Match:
             p.decide_at = t + self.rng.uniform(0.6, 1.1)
         elif opt['kind'] == 'hold':
             p.action = None
-            p.decide_at = t + self.rng.uniform(0.3, 0.6) * (1 + TUNING['tempo_time'] * (0.5 - self.team_of(p).tactic('tempo')))
+            o = min(self.other(self.team_of(p)).active(), key=lambda o: dist(p.x, p.y, o.x, o.y), default=None)
+            duel = o is not None and dist(p.x, p.y, o.x, o.y) < TUNING['duel_r']
+            if duel and TUNING['shield_turn']:
+                # 0.5.5: in a duel he keeps it by turning his back on his man and carrying it away from him, not by standing still.
+                ux, uy, _ = unit(p.x - o.x, p.y - o.y)
+                if abs(ux) + abs(uy) < 1e-6:
+                    ux, uy = -p.fx, -p.fy
+                step = TUNING['shield_step']
+                p.action = {'kind': 'shield', 'at': t, 'target': (clamp(p.x + ux * step, 2.0, PITCH_LENGTH - 2.0), clamp(p.y + uy * step, 2.0, PITCH_WIDTH - 2.0))}
+            if duel and TUNING['duel_rethink']:
+                p.decide_at = t + self.rng.uniform(*TUNING['duel_rethink'])
+            else:
+                p.decide_at = t + self.rng.uniform(0.3, 0.6) * (1 + TUNING['tempo_time'] * (0.5 - self.team_of(p).tactic('tempo')))
         else:
             p.action = opt
             p.kick_at = t + opt['windup']
@@ -1165,7 +1182,7 @@ class Match:
             tx, ty = -4.0, ay + side * self.rng.uniform(4, 12)
             opt = {'kind': 'clear', 'subtype': 'header', 'target': T.from_att(tx, ty), 'loft': 25, 'z0': z,
                    'speed': physics.loft_speed_for(max(5.0, dist(ax, ay, tx, ty)), 25, z0=z) or 10.0}
-        elif ax < 40 and ax > TUNING['header_pass_x'] and self._header_mate(q, T) is not None:
+        elif ax < 40 and ax > TUNING['header_pass_x'] and self._header_mate(q, T) is not None                 and min((dist(o.x, o.y, q.x, q.y) for o in self.other(T).active()), default=99) >= TUNING['header_pass_free_r']:
             # B-54 (0.5.4): outside his own box a defender heads a dropping ball to a free teammate rather than just away.
             m = self._header_mate(q, T)
             d = dist(q.x, q.y, m.x, m.y)
@@ -1320,12 +1337,13 @@ class Match:
         t = self.t
         T = self.team_of(p)
         in_windup = p.action is not None and p.action['kind'] in KICK_TYPES
+        nearest = min(self.other(T).active(), key=lambda o: dist(p.x, p.y, o.x, o.y), default=None)
         for o in self.other(T).active():
             if t < o.stunned_until or t < o.tackle_ready_at or o.is_gk and not self.in_own_box(o):
                 continue
             d = dist(p.x, p.y, o.x, o.y)
-            if d > 1.4:
-                continue
+            if d > 1.4 and (d > TUNING['tackle_reach'] or o is not nearest):
+                continue   # 0.5.5: the nearest man, jockeying a step off, can still commit to a tackle from tackle_reach
             # Defenders mostly jockey; they commit to a tackle only now and then, more often
             # when aggressive, when the carrier is winding up a kick, or when right on top of him.
             rate = TUNING['tackle_rate'] * (0.6 + 0.8 * o.a('aggression')) * (1.5 if in_windup else 1.0) * (1.4 if d < 0.9 else 1.0)
@@ -1793,6 +1811,12 @@ class Match:
                         gx_, gy_ = team.from_att(0.0, 34.0)
                         ux, uy, _ = unit(gx_ - p.tx, gy_ - p.ty)
                         p.tx, p.ty = p.tx + ux * TUNING['def_close_goalside'], p.ty + uy * TUNING['def_close_goalside']
+                    elif TUNING['jockey_dist'] > 0:
+                        # 0.5.5: away from goal he closes the carrier down to a step off, goal-side, and jockeys there (tackling when he
+                        # commits, _duel_update) rather than running onto him and standing toe to toe.
+                        gx_, gy_ = team.from_att(0.0, 34.0)
+                        ux, uy, _ = unit(gx_ - p.tx, gy_ - p.ty)
+                        p.tx, p.ty = p.tx + ux * TUNING['jockey_dist'], p.ty + uy * TUNING['jockey_dist']
                     p.urgency = 3
                     continue
                 if p is second and danger:
@@ -1818,6 +1842,9 @@ class Match:
         elif act and act['kind'] == 'dribble':
             p.tx, p.ty = act['target']
             p.urgency = 3
+        elif act and act['kind'] == 'shield':
+            p.tx, p.ty = act['target']
+            p.urgency = 2
         else:
             p.tx, p.ty = p.x + p.vx * 0.3, p.y + p.vy * 0.3
             p.urgency = 1
@@ -1982,6 +2009,12 @@ class Match:
                 urgency = 3          # caught upfield: recover goal-side at full speed
             elif dist(pax, pay, ax, ay) > 6:
                 urgency = 2
+        if in_poss and not p.is_gk and p.run_until <= t and TUNING['offside_recover']:
+            # 0.5.5: his lag in the shape never carries him past the line he means to hold, and caught offside (the line stepped up)
+            # he gets back at a run rather than strolling.
+            ax = min(ax, max(line, off_line - 1.0))
+            if pax > off_line - 0.5:
+                urgency = 3
         if dist(pax, pay, ax, ay) > 12 and urgency < 2:
             urgency = 2
         p.tx, p.ty = team.from_att(ax, ay)
