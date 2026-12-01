@@ -13,7 +13,7 @@ Headlines: Golden Captain finale | Festive goal graphic | +1 kit unlock | Engine
 **Changed:** the Advent calendar is now different for every club (S-53): each club gets the same 24 items, but doors 2-11 and 13-23 are in its own random order, so what is behind a door depends on the club. Door 1 (Sports drink), door 12 (+1 Boosted Captain) and door 24 (Golden Captain) are the same for everyone.
 **Changed:** match engine 0.5.3 (S-40). At corners, defenders keep their man or zone while the ball is in the air, so fewer corners end in goals (about 4.5% down to 3%). A team protecting a lead late on drops off and gives the ball back more, so the side chasing has more of it (about 59%, was 49%). Fewer shots are blocked (about 25%, was 33%). Headers are harder to aim when the ball is turned toward goal.
 
-Database change: migrations 0106 (kit unlock: wider kit checks and unlock triggers), 0107 (advent_look_clubs, already applied) 0108 and 0109 (each club's own door order, already applied).
+Database change: migrations 0106 (kit unlock: wider kit checks and unlock triggers), 0107 (advent_look_clubs, already applied), 0108 and 0109 (each club's own door order, already applied).
 
 ## 1.53.1 (2026-12-01)
 
