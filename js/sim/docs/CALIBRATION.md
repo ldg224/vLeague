@@ -183,6 +183,64 @@ What changed (new `TUNING` block "Engine 0.5.5 duels (realism)"; each knob's off
 
 Still open: turnovers (possessions, ball won in open play, interceptions) are barely moved; matches with a team over 6 offsides are
 unchanged at 10%; clearances-high rose from 7.7% to 10.9% of matches; the stronger side losing went 27.9% -> 31.9% (within noise).
+## Engine 0.5.5 shots: realism of shot counts (1 Dec 2026)
+
+Real league squads, 165 matches (seed 52000: 110; seed 53000: the first 55 of 110, cut by the time limit; `Plans/vLeague/tools/engine/run_batch.py`), 0.5.4 against 0.5.5
+shots on the same seeds. `realism.py` flags a match a viewer would call unrealistic (real football: about 5-8% of matches); "shot
+flags" leaves out clearances, offsides, pass accuracy, corners, possession and cards, which this change does not touch.
+
+| Measure | 0.5.4 | 0.5.5 shots | Real |
+|---|---|---|---|
+| Matches flagged unrealistic (realism.py) | 54% | 52% | 5-8% |
+| ... on shot, xG, saves, score or dead-game flags only | 30% | 27% | - |
+| Team shots > 26 | 22% | 9% | ~2% |
+| Shot runaway | 15% | 6% | rare |
+| Team on target > 11 | 15% | 11% | ~2% |
+| Team saves > 9 | 12% | 7% | ~2% |
+| Team xG > 3.6 (matches) | 7% | 6% | ~2% |
+| Dead games | 3.0% | 6.7% | under 2% |
+| Team shots: mean / sd / p90 / most | 14.7 / 8.2 / 27 / 40 | 13.9 / 6.6 / 23 / 33 | 11.5-14 / ~5 / 21-22 |
+| Team xG: mean / sd / most | 1.41 / 0.95 / 4.7 | 1.48 / 1.01 / 5.9 | 1.3-1.65 |
+| Shots on target | 5.5 | 5.2 | 4-5 |
+| Goals per match | 2.81 | 2.86 | 2.6-3.3 |
+| Conversion (goals / shots) | 9.6% | 10.3% | 10-11% |
+| Goals / xG | 0.99 | 0.97 | 0.9-1.1 |
+| Draws | 28% | 28% | 21-28% |
+| Stronger XI (by 0.25) wins / loses | 51 / 24% (82) | 39 / 22% | 50-65 / 15-27% |
+
+With the tested values on (the table's 0.5.5 column). **The knobs ship OFF** (the engine plays exactly as 0.5.4, same events
+match for match): the shot spread is much better, but the stronger XI's wins fell out of the real range and dead games doubled.
+
+What drove it (measured, 0.5.4): a side's shot count followed its own settings far more than the match. Correlation of a side's shots
+with its own tempo, pressing and line height was about +0.5 (width -0.5, directness +0.3), against +0.26 for the rating gap and about 0
+for the opponent's settings, the game state or red cards. The three clubs on near all-out settings averaged 24-27 shots a match (up to
+40-51); the patient short-passing club (tempo 0.25, directness 0) and the weakest club averaged 6-7. Every shot ends a possession, so this was not repeated shots in one move: the side on
+top simply reached shooting spots 80+ times a match (DTP v NGY: 111 possessions into the final third, 36% ending in a shot; NGY 29).
+24 of 28 shots in that match were taken with nobody in the cone to goal. The patient side kept the ball (60-65%, 92% passing) but
+directness 0 weighs every forward pass down by 35%, so in the final third it went square and back.
+
+What was added (new `TUNING` block "Engine 0.5.5 shots (realism)", all at their off values; the tested value is in each comment):
+
+* **Shot selection follows the run of play (`sel_*`, `decisions._shot_selection`).** A side with more than one shot in the last
+  10 minutes waits for a clearer opening: each one more divides the appetite for a poor chance by 2 (one more), 3 (two more) and so on, a big chance (decision xG
+  0.35+) is taken anyway. Penalties, free kicks and asked-for goals are not affected.
+* **A side well on top stops rushing (`top_*`, `Match._update_mood`, `Team.tactic`).** From 4 shots in the last 10 minutes (fully at 6)
+  its tempo setting drops by up to 0.4 and directness by up to 0.3 while it lasts, like the game-state pushes. Shot selection alone
+  cut the shots but not the xG (the side made better chances instead); this cuts the volume of attacks.
+* **A side without a shot backs itself (`dry_*`).** From 10 minutes without a shot (fully at 25) a side not protecting a lead has up to
+  2.5 x the shot appetite.
+* **A short side still plays forward in the final third (`free_fwd`).** Beyond 70 m, with nobody on the passer, the directness weight
+  against a forward pass is cut by up to half.
+
+Trade-offs measured on the way (52000 seeds unless noted): shot selection alone (`sel_damp` 1.0, `dry_boost` 1.5, no `top_*`) halved
+shots over 26 and the runaways (26% -> 14%, 16% -> 7%) and kept the stronger side's wins (54% -> 52%), but the side made better chances
+instead (xG 1.42 -> 1.55, xG over 3.6 unchanged) and dead games went 3 -> 7 in 110. Adding `top_*` cut the xG back and the spread to sd
+6.5, at the cost of the stronger side's wins. `sel_free` 2 with a lighter `top_*` lost most of the gain. Every dead game seen was two of
+the passive or weak clubs (NGY, CCF, LFC, SSF) near 0.9 total xG; selection damping takes a few poor shots from them too.
+
+Still open: the spread comes from the clubs' settings (all-out tempo, pressing and line height take 25 shots on average, a patient
+short side 6-7); a fix probably belongs in how the defending side copes with sustained pressure and how much tempo and pressing are
+worth, rather than in shot choice. Clearances and offsides (another branch) are now the largest realism flags.
 
 ## Known gaps / next tuning targets
 

@@ -975,6 +975,104 @@ class GameState(unittest.TestCase):
         self.assertEqual(t.tactic('directness'), 0.5)
 
 
+class ShotSelection055(unittest.TestCase):
+    """Engine 0.5.5 shots (realism): shot selection follows the run of play (decisions._shot_selection)."""
+
+    TESTED = {'sel_damp': 1.0, 'dry_boost': 1.5, 'free_fwd': 0.5, 'top_from': 3}   # off by default (config.py); the values that were measured
+
+    def setUp(self):
+        self._old = {k: TUNING[k] for k in self.TESTED}
+        TUNING.update(self.TESTED)
+
+    def tearDown(self):
+        TUNING.update(self._old)
+
+    def test_off_by_default_plays_as_0_5_4(self):
+        for k, v in {'sel_damp': 0.0, 'dry_boost': 0.0, 'free_fwd': 0.0, 'top_from': 99}.items():
+            self.assertEqual(self._old[k], v, k)
+
+    def _ctx(self):
+        from hcl_sim import decisions
+        lg = synthetic_league()
+        m = Match(teams.build_team(lg, 'AAA'), teams.build_team(lg, 'BBB'), seed=3)
+        m.period = 1
+        m.home.direction, m.away.direction = 1, -1
+        p = next(q for q in m.home.players if q.line == 'FWD')
+        m.ball.holder = p
+        m.restart_kind = None
+        return m, decisions.Ctx(m, p)
+
+    def test_after_a_spell_of_shots_a_poor_chance_is_passed_up_but_a_big_one_is_not(self):
+        from hcl_sim import decisions
+        m, c = self._ctx()
+        m.t = 1200.0
+        m._shot_t[0] = [1200.0 - 30 * i for i in range(8, 0, -1)]   # eight shots in the last four minutes
+        self.assertLess(decisions._shot_selection(c, 0.05), 0.5)
+        self.assertAlmostEqual(decisions._shot_selection(c, TUNING['sel_big']), 1.0)
+        m._shot_t[0] = [1200.0 - 400.0]   # one shot a while ago: nothing changes
+        self.assertAlmostEqual(decisions._shot_selection(c, 0.05), 1.0)
+        old = TUNING['sel_damp']
+        try:
+            TUNING['sel_damp'] = 0.0
+            m._shot_t[0] = [1200.0 - 30 * i for i in range(8, 0, -1)]
+            self.assertAlmostEqual(decisions._shot_selection(c, 0.05), 1.0)   # off: 0.5.4
+        finally:
+            TUNING['sel_damp'] = old
+
+    def test_a_side_without_a_shot_for_a_long_time_backs_itself_unless_it_is_protecting_a_lead(self):
+        from hcl_sim import decisions
+        m, c = self._ctx()
+        m._shot_t[0] = [100.0]
+        m.t = 100.0 + TUNING['dry_from'] + TUNING['dry_span']
+        self.assertAlmostEqual(decisions._shot_selection(c, 0.05), 1.0 + TUNING['dry_boost'])
+        m.home.mood = -0.3
+        self.assertAlmostEqual(decisions._shot_selection(c, 0.05), 1.0)
+
+    def test_a_side_well_on_top_stops_rushing(self):
+        m, c = self._ctx()
+        m.home.tactics = dict(m.home.tactics, tempo=1.0, directness=1.0)
+        m.period_start = 0.0
+        m.t = 1000.0
+        m._shot_t[0] = [1000.0 - 40 * i for i in range(TUNING['top_from'] + TUNING['top_span'], 0, -1)]
+        m._update_mood()
+        self.assertAlmostEqual(m.home.on_top, 1.0)
+        self.assertAlmostEqual(m.away.on_top, 0.0)
+        self.assertAlmostEqual(m.home.tactic('tempo'), 1.0 - TUNING['top_tempo'])
+        self.assertAlmostEqual(m.home.tactic('directness'), 1.0 - TUNING['top_directness'])
+        self.assertEqual(m.home.tactic('pressing'), m.home.tactics.get('pressing', 0.5))
+        m.t = 1000.0 + TUNING['sel_window'] + 1   # a quiet spell later it plays its own way again
+        m._update_mood()
+        self.assertEqual(m.home.on_top, 0.0)
+        self.assertEqual(m.home.tactic('tempo'), 1.0)
+
+    def test_a_short_side_with_time_in_the_final_third_still_plays_forward(self):
+        from hcl_sim import decisions
+        m, c = self._ctx()
+        m.home.tactics = dict(m.home.tactics, directness=0.0)
+        p, mate = c.p, next(q for q in m.home.players if q.line == 'MID')
+        for q in m.home.players + m.away.players:
+            q.x, q.y = (30.0, 5.0) if q.side == 0 else (60.0, 62.0)
+        p.x, p.y = 75.0, 34.0
+        mate.x, mate.y = 88.0, 30.0
+        m.away.players[0].x, m.away.players[0].y = 104.0, 34.0
+        old = TUNING['free_fwd']
+        try:
+            c = decisions.Ctx(m, p)
+            now = decisions._pass_option(c, mate)['utility']
+            TUNING['free_fwd'] = 0.0   # off: 0.5.4
+            before = decisions._pass_option(c, mate)['utility']
+        finally:
+            TUNING['free_fwd'] = old
+        self.assertGreater(now, before)
+
+    def test_shots_are_recorded_per_side(self):
+        m, c = self._ctx()
+        m.t = 50.0
+        m.ev('shot', c.p, xg=0.1)
+        m.ev('pass', c.p)
+        self.assertEqual(m._shot_t, {0: [50.0], 1: []})
+
+
 class OwnGoals(unittest.TestCase):
     """B-55: a shot on target that goes in off a block or a parry is the shooter's goal; a defender's own touch in is still an own goal."""
 
