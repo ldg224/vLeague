@@ -47,7 +47,8 @@ TUNING = {
     # second man joins in. Tempo scales how long a player takes on the ball; directness weights forward passes up and square/back ones down;
     # width spreads the shape. A setting of 0.5 plays as before for tempo and width.
     'volley_error_extra': 5.0,    # degrees added to a first-time volley's direction error
-    'ft_turn_err': 8.0,           # S-40: degrees added to a volley per 90 degrees he turns the ball toward goal (x (1.3 - finishing))
+    'header_turn_err': 5.0,       # S-40 (0.5.3): the same for a header (x (1.3 - heading)); 0 = off. Free headers scored 1.4x their xG
+    'ft_turn_err': 8.0,          # S-40: degrees added to a volley per 90 degrees he turns the ball toward goal (x (1.3 - finishing))
     'ft_pace_err': 4.0,           # and per 10 m/s of the ball's pace above 8 m/s
     'volley_xg_mult': 1.5, 'volley_max': 0.5,   # a low cross reaching a teammate in the box: first-time finish chance = xg x mult, 0.15..max
     'box_run_from': 68.0,         # S-40: a teammate wide (y < 18 or > 50) this far up: forwards attack the near post, far post and spot
@@ -126,6 +127,8 @@ TUNING = {
     'def_compact_range': 37.7,    # B-45: ball this close to our goal (metres along the pitch): the back line narrows
     'def_compact': 0.42,           # B-45: share of the way each defender moves toward a narrow line (full at 15 m nearer than the range)
     'shot_block_turn': 25.0,      # degrees a blocked shot is at least turned off its line
+    'shot_block_base': 0.34,      # S-40 (0.5.3; was a fixed 0.55): chance an outfield player the shot reaches blocks it (plus 0.3 x marking).
+                                  # 0.55 blocked 33% of shots (real 22-30%); 0.34 about 25%
     'shot_block_reach': 0.25,      # metres added to an outfield player's reach for a shot (a block is a lunge, not a controlled touch)
 
     # Duels
@@ -171,7 +174,8 @@ TUNING = {
     'mood_from_min': 50,         # 0.4.0: from this minute the score starts to lean on a team's settings (Match._update_mood), fully by 90
     'mood_protect': 0.3,         # a team ahead leans this much (as a fraction of a full -1) toward protecting the lead (S-40, 30 Nov 2026: was 0.6;
                                  # 1-0 up they sat so deep that 2-0 came half as often as it should, and draws were 34%)
-    'chase_shot': 1.0,
+    'chase_shot': 1.3,           # chasing the game, a shot is weighted up by this x its mood (S-40 0.5.3: was 1.0)
+    'protect_shot': 1.0,         # S-40 (0.5.3): a team protecting a lead weighs a shot down by this x its mood (0 = off)
     'cross_overshoot': 4.5,      # 0.4.0: metres past the target zone a cross comes down, so it is at head height there
     'clear_max_x': 26.0,         # S-40: metres from his own goal line beyond which a defender never chooses to clear
     'offside_hold': 2.38,         # S-40: metres an attacker means to stay onside of the line (each misjudges it by up to about a metre, less with positioning)
@@ -191,6 +195,9 @@ TUNING = {
     'cross_contest_r': 3.15,      # metres: a defender this close to the attacker meeting a cross or corner in the box challenges for it (0 = off; 2.6 since 30 Nov 2026)
     'cross_def_base': 0.76,       # chance an even defender wins that challenge (each one near enough gets his own go)
     'cross_def_skill': 0.6,      # plus this x (defender's heading/marking/strength - the attacker's)
+    'corner_hold': 1.0,          # S-40 (0.5.3): 0..1, how fully a defender keeps his set-piece job (his man, his zone) while a corner is in the air
+                                 # (0 = he heads back toward his open-play shape as soon as it is struck: 4.7% of corners were goals, real ~3%)
+    'corner_def_bonus': 0.25,    # S-40 (0.5.3): added to cross_def_base for a corner (the defence is set and marking from a dead ball)
     'box_drop': 0.8,             # 0..1: with the ball wide in a crossing spot near our goal, how far the back line drops into the box (0 = off; 0.8 since 30 Nov 2026)
     'wb_drop': 0.9,              # S-40: with three or fewer at the back, how far the widest midfielder each side drops into a back five (tactics.wing_backs)
     'wb_y': 27.0,                # where he stands across: metres from the middle before the width factor (a full-back's spot)

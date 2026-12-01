@@ -50,6 +50,7 @@ class Match:
         self.restart = None
         self.restart_kind = None
         self.restart_targets = {}
+        self._corner_jobs = (None, {})
         self.possession = None
         self.poss_id = 0
         self.score = [0, 0]
@@ -792,6 +793,12 @@ class Match:
         sigma = TUNING['shot_error_base'] + TUNING['shot_error_skill'] * (1 - finishing) + TUNING['shot_error_pressure'] * pressure
         if header:
             sigma += TUNING['header_error_extra']
+            # S-40 (0.5.3): a header is aimed by turning the ball coming in, like a volley: a corner or a square cross headed toward goal is
+            # turned about 90 degrees and is much harder to place than one glanced on. Free headers scored 1.4 times their xG (from corners 42%).
+            s_in = math.hypot(b.vx, b.vy)
+            if TUNING['header_turn_err'] and s_in > 1.0 and d > 0.1:
+                turn = math.degrees(math.acos(clamp((b.vx * dx + b.vy * dy) / (s_in * d), -1.0, 1.0))) / 90.0
+                sigma += TUNING['header_turn_err'] * min(turn, 2.0) * (1.3 - finishing)
         if opt.get('subtype') == 'volley':
             sigma += TUNING['volley_error_extra']   # S-40: hitting a cross first time is harder to place (volleys went in 65% of the time)
             # S-40 (30 Nov 2026): how hard a first-time volley is depends on the ball coming in: its pace and how far he has to turn it toward
@@ -982,11 +989,12 @@ class Match:
             return (0.5 * p.a('heading') + 0.3 * p.a('strength') + 0.2 * p.a('agility')) if air \
                 else (0.6 * p.a('marking') + 0.4 * p.a('tackling'))
         mine = power(q)
+        base = TUNING['cross_def_base'] + (TUNING['corner_def_bonus'] if f.get('kind') == 'corner' else 0.0)
         near = sorted((o for o in self.other(T).active() if not o.is_gk and self.t >= o.touch_ready_at - 0.3
                        and dist(o.x, o.y, q.x, q.y) < r), key=lambda o: dist(o.x, o.y, q.x, q.y))
         for o in near[:3]:
             close = 1.0 - 0.5 * dist(o.x, o.y, q.x, q.y) / r   # right on him: full chance; at the edge of reach: half
-            p = clamp((TUNING['cross_def_base'] + TUNING['cross_def_skill'] * (power(o) - mine)) * close, 0.05, 0.9)
+            p = clamp((base + TUNING['cross_def_skill'] * (power(o) - mine)) * close, 0.05, 0.9)
             if self.rng.random() < p:
                 if air:
                     self.ev('aerial_duel', o, won=True, opponent=q.id)
@@ -1042,7 +1050,7 @@ class Match:
             if hands:
                 self._save_attempt(q, z, dh, speed)
             else:
-                p_block = 0.55 + 0.3 * q.a('marking')
+                p_block = TUNING['shot_block_base'] + 0.3 * q.a('marking')
                 if rng.random() < p_block:
                     self._resolve_shot('blocked')
                     self.ev('block', q)
@@ -1856,6 +1864,17 @@ class Match:
             # into the box and narrows to the posts, and the central midfielders come back to the edge of it, so a cross meets bodies.
             k = TUNING['box_drop']
             fl = self.ball.flight or {}
+            if holder is None and fl.get('kind') == 'corner' and TUNING['corner_hold'] > 0:
+                spot = self._corner_job(p, team)
+                if spot is not None:
+                    # S-40 (0.5.3): with a corner in the air a defender keeps the job he was given at the set piece, with his man goal-side
+                    # or holding his zone. Before, the defenders went back toward their open-play shape as soon as it was struck and about
+                    # a third of the attackers who met it had nobody within 3 m.
+                    k = TUNING['corner_hold']
+                    ax, ay = ax + (spot[0] - ax) * k, ay + (spot[1] - ay) * k
+                    p.tx, p.ty = team.from_att(ax, ay)
+                    p.urgency = 3
+                    return
             crosser = holder if holder is not None else (fl.get('kicker') if fl.get('kind') == 'cross' else None)
             if k > 0 and crosser is not None and crosser.side != p.side:
                 hx, hy = team.to_att(crosser.x, crosser.y)
@@ -1911,6 +1930,36 @@ class Match:
             urgency = 2
         p.tx, p.ty = team.from_att(ax, ay)
         p.urgency = urgency
+
+    def _corner_job(self, p, team):
+        """S-40 (0.5.3): where a defender's set-piece job puts him while a corner is in the air (his team's attacking coords): a metre goal-side
+        of the attacker he was set to mark, or the zone he was given in his own box. None for anyone else (the man left upfield)."""
+        tg = self.restart_targets
+        if self._corner_jobs[0] is not tg:
+            jobs = {}
+            attackers = [q for q in tg if q.team != team.code and not q.is_gk]
+            for d, (x, y) in tg.items():
+                if d.team != team.code or d.is_gk:
+                    continue
+                a = min(attackers, key=lambda q: dist(x, y, *tg[q]), default=None)
+                if a is not None and dist(x, y, *tg[a]) < 2.5:
+                    jobs[d] = ('man', a)
+                else:
+                    zx, zy = team.to_att(x, y)
+                    if zx < BOX_DEPTH and BOX_Y1 < zy < BOX_Y2:
+                        jobs[d] = ('zone', (zx, zy))
+            self._corner_jobs = (tg, jobs)
+        job = self._corner_jobs[1].get(p)
+        if job is None:
+            return None
+        if job[0] == 'zone':
+            return job[1]
+        a = job[1]
+        if a.sent_off:
+            return None
+        oax, oay = team.to_att(a.x, a.y)
+        gx, gy, _ = unit(0 - oax, 34 - oay)
+        return oax + gx, oay + gy
 
     def _support_point(self, p, team, ax, ay, hax, hay):
         opps = [team.to_att(o.x, o.y) for o in self.other(team).active()]

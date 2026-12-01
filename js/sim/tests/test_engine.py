@@ -448,9 +448,9 @@ class Knockout(unittest.TestCase):
         self.assertTrue(all(91 <= m <= 120 for m in mins), (min(mins), max(mins)))
 
     def test_knockout_match_file_is_valid(self):
-        # Seed 3 is 1-1 after extra time, in normal play (engine 0.5.1; it was seed 33 in 0.5.0 and seed 21 before S-40). Exact-score
+        # Seed 8 is 1-1 after extra time, in normal play (engine 0.5.3; it was seed 3 in 0.5.1, 33 in 0.5.0 and 21 before S-40). Exact-score
         # test matches have their own, older keeper-speed glitch, so self.ko is not used here.
-        d = simulate(synthetic_league(), 'AAA', 'BBB', seed=3, info={'stage': 'SF'})
+        d = simulate(synthetic_league(), 'AAA', 'BBB', seed=8, info={'stage': 'SF'})
         self.assertTrue(d['result']['extra_time'])
         self.assertIn('pens', d['result'])
         self.assertTrue(validate(d)['ok'], validate(d)['problems'][:3])
@@ -655,6 +655,49 @@ class BoxDefence(unittest.TestCase):
             self.assertIsNone(m._cross_challenger(att, f, 2.0))
         finally:
             TUNING['cross_contest_r'] = old
+
+    def test_a_set_defence_wins_more_corners_than_crosses(self):
+        from hcl_sim.config import TUNING
+        old = TUNING['corner_def_bonus']
+        try:
+            TUNING['corner_def_bonus'] = 0.3
+            m, att, dfn, f = self._setup(1.5)
+            cross = sum(m._cross_challenger(att, f, 2.0) is dfn for _ in range(600))
+            corner = sum(m._cross_challenger(att, dict(f, kind='corner'), 2.0) is dfn for _ in range(600))
+            self.assertGreater(corner, cross + 60, (corner, cross))
+        finally:
+            TUNING['corner_def_bonus'] = old
+
+    def test_at_a_corner_a_marker_keeps_his_man_and_the_zonal_men_their_zones(self):
+        lg = synthetic_league()
+        m = Match(teams.build_team(lg, 'AAA'), teams.build_team(lg, 'BBB'), seed=3)
+        m.period = 1
+        m.home.direction, m.away.direction = 1, -1
+        m._start_restart('corner', m.home, (105.0, 0.0), (0, 0))
+        jobs = [(d, m._corner_job(d, m.away)) for d in m.away.active() if not d.is_gk]
+        self.assertTrue(sum(j is not None for _, j in jobs) >= 8, jobs)
+        d, a = next((d, m._corner_jobs[1][d][1]) for d, _ in jobs if m._corner_jobs[1].get(d, ('',))[0] == 'man')
+        a.x, a.y = 96.0, 40.0   # he runs off: his marker goes with him, a metre goal-side
+        sx, sy = m._corner_job(d, m.away)
+        ax, ay = m.away.to_att(a.x, a.y)
+        self.assertAlmostEqual(math.hypot(sx - ax, sy - ay), 1.0, places=3)
+        self.assertLess(sx, ax)
+
+
+class GameState(unittest.TestCase):
+    """S-40 (0.5.3): chasing a game and protecting a lead lean on a team's settings separately."""
+
+    def test_leading_and_trailing_use_their_own_pushes(self):
+        from hcl_sim import models
+        t = teams.build_team(synthetic_league(), 'AAA')
+        t.tactics = dict(t.tactics, directness=0.5, pressing=0.5)
+        t.mood = 1.0
+        self.assertAlmostEqual(t.tactic('directness'), min(1.0, 0.5 + models.MOOD_PUSH['directness']))
+        t.mood = -1.0
+        self.assertAlmostEqual(t.tactic('pressing'), max(0.0, 0.5 - models.MOOD_PROTECT['pressing']))
+        self.assertAlmostEqual(t.tactic('directness'), min(1.0, max(0.0, 0.5 - models.MOOD_PROTECT['directness'])))
+        t.mood = 0.0
+        self.assertEqual(t.tactic('directness'), 0.5)
 
 
 if __name__ == '__main__':
