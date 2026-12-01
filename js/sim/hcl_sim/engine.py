@@ -581,7 +581,7 @@ class Match:
         b.in_hands = False
         b.last_touch = p
         b.flight = {'kind': 'shot' if kind == 'shoot' else subtype, 'kicker': p, 'receiver': opt.get('receiver'),
-                    'event': e, 't': self.t, 'x0': b.x, 'y0': b.y, 'protected': kind == 'shoot' and self.protect_next, 'sure': kind == 'shoot' and self.sure_next}
+                    'event': e, 't': self.t, 'x0': b.x, 'y0': b.y, 'fk': kind == 'shoot' and restart == 'free_kick', 'protected': kind == 'shoot' and self.protect_next, 'sure': kind == 'shoot' and self.sure_next}
         self.protect_next = False
         self.sure_next = False
         p.touch_ready_at = self.t + 0.4
@@ -1053,6 +1053,8 @@ class Match:
                 self._save_attempt(q, z, dh, speed)
             else:
                 p_block = TUNING['shot_block_base'] + 0.3 * q.a('marking')
+                if f.get('fk'):
+                    p_block *= TUNING['fk_block_mult']   # B-54 (0.5.4): a free kick is struck up and over the wall, not through it
                 if rng.random() < p_block:
                     self._resolve_shot('blocked')
                     self.ev('block', q)
@@ -1163,6 +1165,12 @@ class Match:
             tx, ty = -4.0, ay + side * self.rng.uniform(4, 12)
             opt = {'kind': 'clear', 'subtype': 'header', 'target': T.from_att(tx, ty), 'loft': 25, 'z0': z,
                    'speed': physics.loft_speed_for(max(5.0, dist(ax, ay, tx, ty)), 25, z0=z) or 10.0}
+        elif ax < 40 and ax > TUNING['header_pass_x'] and self._header_mate(q, T) is not None:
+            # B-54 (0.5.4): outside his own box a defender heads a dropping ball to a free teammate rather than just away.
+            m = self._header_mate(q, T)
+            d = dist(q.x, q.y, m.x, m.y)
+            opt = {'kind': 'pass', 'subtype': 'header', 'target': (m.x, m.y), 'receiver': m, 'loft': 12, 'z0': z,
+                   'speed': physics.loft_speed_for(d, 12, z0=z) or 11.0}
         elif ax < 40:
             tx, ty = ax + 22, (ay - 34) * 1.3 + 34
             opt = {'kind': 'clear', 'subtype': 'header', 'target': T.from_att(clamp(tx, 5, 100), clamp(ty, 3, 65)), 'loft': 32, 'z0': z}
@@ -1180,6 +1188,25 @@ class Match:
                        'speed': physics.loft_speed_for(15, 25, z0=z) or 12.0}
         self._set_possession(T)
         self._kick(q, opt, header=True, z0=z)
+
+    def _header_mate(self, q, T):
+        """B-54: a teammate 5-20 m away, not back toward his own goal, with no opponent within 3 m of him, to head the ball to (None if none)."""
+        qax, _ = T.to_att(q.x, q.y)
+        opps = self.other(T).active()
+        best = None
+        for m in T.active():
+            if m is q or m.is_gk:
+                continue
+            d = dist(q.x, q.y, m.x, m.y)
+            max_ax, _ = T.to_att(m.x, m.y)
+            if not 5 < d < 20 or max_ax < qax - 4:
+                continue
+            if min((dist(o.x, o.y, m.x, m.y) for o in opps), default=99) < 3.0:
+                continue
+            score = max_ax - 0.4 * d
+            if best is None or score > best[0]:
+                best = (score, m)
+        return best[1] if best else None
 
     def _save_attempt(self, gk, z, dh, speed):
         b = self.ball

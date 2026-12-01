@@ -767,6 +767,86 @@ class BoxDefence(unittest.TestCase):
         self.assertLess(sx, ax)
 
 
+class OnBall054(unittest.TestCase):
+    """B-54 (0.5.4): fewer needless clearances, free kicks delivered into the box, no hopeless free-kick passes."""
+
+    def _match(self):
+        lg = synthetic_league()
+        m = Match(teams.build_team(lg, 'AAA'), teams.build_team(lg, 'BBB'), seed=3)
+        m.period = 1
+        m.home.direction, m.away.direction = 1, -1
+        return m
+
+    def test_a_defender_outside_his_box_with_a_safe_pass_keeps_the_ball(self):
+        from hcl_sim import decisions
+        m = self._match()
+        dfn = next(q for q in m.home.players if q.line == 'DEF')
+        mate = next(q for q in m.home.players if q.line == 'DEF' and q is not dfn)
+        for i, q in enumerate(m.home.players):
+            q.x, q.y = 50.0, 5.0 + 5 * i
+        dfn.x, dfn.y = 22.0, 34.0
+        mate.x, mate.y = 22.0, 46.0
+        opp = m.away.players
+        for i, q in enumerate(opp):
+            q.x, q.y = 80.0, 5.0 + 5 * i
+        opp[1].x, opp[1].y = 21.0, 34.0   # one presser a metre from him
+        m.ball.holder = dfn
+        m.restart_kind = None
+        c, opts = decisions.options_for(m, dfn)
+        self.assertGreaterEqual(c.pressure, 0.6)
+        self.assertFalse(any(o['kind'] == 'clear' for o in opts))
+        old = (TUNING['clear_keep_x'], TUNING['clear_out_pressure'])
+        try:
+            TUNING['clear_keep_x'], TUNING['clear_out_pressure'] = 999.0, TUNING['clear_min_pressure']
+            c, opts = decisions.options_for(m, dfn)
+            self.assertTrue(any(o['kind'] == 'clear' for o in opts))   # off: 0.5.3 behaviour, he may clear it
+        finally:
+            TUNING['clear_keep_x'], TUNING['clear_out_pressure'] = old
+
+    def test_a_crossing_range_free_kick_can_be_delivered_and_never_a_hopeless_pass(self):
+        from hcl_sim import decisions
+        m = self._match()
+        tk = next(q for q in m.home.players if q.line == 'MID')
+        tk.x, tk.y = 72.0, 20.0
+        box = [q for q in m.home.players if q.line == 'FWD']
+        for q, (x, y) in zip(box, ((93.0, 30.0), (92.0, 38.0), (90.0, 34.0))):
+            q.x, q.y = x, y
+        for i, q in enumerate(m.away.players):
+            if not q.is_gk:
+                q.x, q.y = 100.0, 66.0   # the defence is deep but wide, out of the way: the attackers in the box win the delivery
+            else:
+                q.x, q.y = 104.0, 34.0
+        m.ball.holder = tk
+        m.restart_kind = 'free_kick'
+        c, opts = decisions.options_for(m, tk)
+        self.assertTrue(any(o['kind'] == 'cross' for o in opts), [o['kind'] for o in opts])
+        self.assertFalse(any(o['kind'] == 'pass' and o['p'] < TUNING['fk_min_pass_p'] for o in opts)
+                         and any(o['kind'] == 'pass' and o['p'] >= TUNING['fk_min_pass_p'] for o in opts))
+        old = TUNING['fk_deliver_x']
+        try:
+            TUNING['fk_deliver_x'] = 999.0
+            c, opts2 = decisions.options_for(m, tk)
+            self.assertLess(sum(o['kind'] == 'cross' for o in opts2), sum(o['kind'] == 'cross' for o in opts))
+        finally:
+            TUNING['fk_deliver_x'] = old
+
+    def test_a_header_outside_his_box_goes_to_a_free_teammate(self):
+        m = self._match()
+        T = m.home
+        q = next(p for p in T.players if p.line == 'DEF')
+        mate = next(p for p in T.players if p.line == 'MID')
+        for p in T.players:
+            if p not in (q, mate):
+                p.x, p.y = 60.0, 60.0
+        for p in m.away.players:
+            p.x, p.y = 90.0, 10.0
+        q.x, q.y = 30.0, 34.0
+        mate.x, mate.y = 40.0, 30.0
+        self.assertIs(m._header_mate(q, T), mate)
+        mate.x, mate.y = 20.0, 30.0   # back toward his own goal: not a header to him
+        self.assertIsNone(m._header_mate(q, T))
+
+
 class GameState(unittest.TestCase):
     """S-40 (0.5.3): chasing a game and protecting a lead lean on a team's settings separately."""
 

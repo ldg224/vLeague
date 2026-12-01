@@ -221,4 +221,14 @@ TUNING = {
     # and is within 40 m of our line, the back line drops off this many metres; once he is closed down it steps back up. 0 = off.
     'open_ball_dist': 5.0,
     'open_ball_drop': 4.0,
+    # Engine 0.5.4 on-ball (B-54): fewer needless clearances, free kicks delivered into the box, fewer hopeless passes.
+    'clear_keep_x': 16.5,        # beyond this many metres from his own goal line a defender with a safe ground pass on keeps the ball (999 = off)
+    'clear_keep_pass_p': 0.7,    # ...a ground pass this likely to arrive counts as safe
+    'clear_out_pressure': 0.8,   # beyond clear_keep_x a defender chooses to clear only under at least this pressure (0.6 = clear_min_pressure = off)
+    'header_pass_x': 16.5,       # a header in his own half beyond this (metres from own goal line) goes to a teammate when one is free (999 = off)
+    'fk_min_pass_p': 0.3,        # a free kick is never a pass less likely than this to arrive (deliveries into the box excepted; 0 = off)
+    'fk_deliver_x': 60.0,        # free kicks from beyond this (metres from own goal line) can be delivered into the box (999 = off)
+    'fk_deliver_min_p': 0.3,     # ...only to a spot a teammate is this likely to win (chance it is struck there x chance he wins it)
+    'fk_deliver_bonus': 0.02,    # utility added to a free-kick delivery into the box (0 = off)
+    'fk_block_mult': 0.55,       # x the block chance of a direct free kick reaching a wall player (1 = off)
 }
