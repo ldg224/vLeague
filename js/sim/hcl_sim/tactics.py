@@ -269,6 +269,13 @@ def shape_target(p, team, bx, by, in_possession, off_line):
         d = clamp(bx - 12 + TUNING['lh_span_out'] * lhc, 9, 48 + TUNING['lh_cap_span'] * lhc)
         d = min(d, max(bx - 5, 6))
         lines = {'DEF': d, 'MID': d + 11, 'AM': d + 18, 'FWD': d + 24}
+        if TUNING['mid_goalside'] is not None:
+            # 0.5.8 (B-56): the lines are fixed gaps above the back line, and a high line is held 5 m goal-side of the ball, so with the
+            # ball in our half the midfield stood about 6 m on the wrong side of it (an all-out side had 7-8 of 10 outfield men level with
+            # or past the ball when it lost it). The midfield now gets goal-side of the ball (mid_goalside m behind it, AM am_goalside),
+            # but never closer than 4 m to its own back line. Pressing high, with the ball far upfield, nothing changes.
+            lines['MID'] = min(lines['MID'], max(bx - TUNING['mid_goalside'], d + 4))
+            lines['AM'] = min(lines['AM'], max(bx - TUNING['am_goalside'], lines['MID'] + 4))
         wf, shift = TUNING['width_out_lo'] + TUNING['width_out_span'] * width, 0.42
 
     x = lines[line] + x_adj

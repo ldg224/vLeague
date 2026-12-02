@@ -1,4 +1,4 @@
-﻿"""Pitch geometry, engine constants and tuning knobs.
+"""Pitch geometry, engine constants and tuning knobs.
 
 Coordinates are metres. Origin is the top-left corner of the pitch as drawn on a screen:
 x runs 0 -> 105 left to right, y runs 0 -> 68 top to bottom, z is height above the grass.
@@ -318,8 +318,14 @@ TUNING = {
     # per second x (0.5 + aggression), with the carrier between tac_foul_min_x and tac_foul_max_x metres from the defender's goal line.
     # Booked tac_foul_yellow of the time; a man already booked does it tac_foul_booked as often. 0 = off.
     'tac_foul': 0.0,
+    'tac_foul_speed': 4.0,       # ...only with the carrier running at our goal faster than this (m/s): a break, not a build-up
+    'tac_foul_margin': 1.0,      # ...and our defence level or outnumbered (Match._defence_unset under this)
     'tac_foul_min_x': 30.0,
     'tac_foul_max_x': 80.0,
     'tac_foul_yellow': 0.45,
     'tac_foul_booked': 0.15,
+    # 0.5.8 (B-56): out of possession the midfield line stays mid_goalside m goal-side of the ball (attacking mids am_goalside), but at
+    # least 4 m above the line behind it (tactics.shape_target). None = off (the 0.5.5 shape).
+    'mid_goalside': None,
+    'am_goalside': -4.0,         # negative: attacking mids may stay up to 4 m past the ball, to press it
 }

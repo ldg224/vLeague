@@ -1364,7 +1364,8 @@ class Match:
                 # which a man already on a yellow rarely risks.
                 OT = self.team_of(o)
                 hx, _ = OT.to_att(p.x, p.y)
-                if TUNING['tac_foul_min_x'] < hx < TUNING['tac_foul_max_x'] and self._defence_unset(OT, hx):
+                if TUNING['tac_foul_min_x'] < hx < TUNING['tac_foul_max_x'] and p.vx * OT.direction < -TUNING['tac_foul_speed'] \
+                        and self._defence_unset(OT, hx) < TUNING['tac_foul_margin']:
                     rate = TUNING['tac_foul'] * (0.5 + o.a('aggression')) * (TUNING['tac_foul_booked'] if o.yellow else 1.0)
                     if rng.random() < rate * TICK:
                         card = 'yellow' if (not o.yellow and rng.random() < TUNING['tac_foul_yellow']) else None
@@ -2039,7 +2040,7 @@ class Match:
                 # out, Match._defence_unset) a player caught upfield sprints back into the shooting lane between the ball and our goal,
                 # rather than to his place in the shape; an outnumbered back line keeps recover_gap m goal-side of the carrier.
                 hx, hy = team.to_att(holder.x, holder.y)
-                if hx < TUNING['recover_range'] and self._defence_unset(team, hx):
+                if hx < TUNING['recover_range'] and self._defence_unset(team, hx) < TUNING['unset_margin']:
                     if pax > hx - 1.0 and p.line != 'FWD' and dist(pax, pay, hx, hy) < TUNING['recover_reach']:
                         gx, gy, gl = unit(0.0 - hx, 34.0 - hy)
                         depth = min(max(gl - 6.0, 2.0), TUNING['recover_depth'])
@@ -2067,14 +2068,15 @@ class Match:
         p.urgency = urgency
 
     def _defence_unset(self, team, hx):
-        """0.5.8 (B-56): is our defence caught out? Fewer than unset_margin more of our outfield players goal-side of the ball (attacking
-        coords, our goal at x = 0) than they have outfield players level with it or ahead of it. Worked out once per team per tick."""
+        """0.5.8 (B-56): how well is our defence set? Our outfield players goal-side of the ball (attacking coords, our goal at x = 0)
+        less their outfield players level with it or ahead of it. Under unset_margin (recovery runs) or tac_foul_margin (tactical fouls)
+        the defence is caught out. Worked out once per team per tick (both callers pass the carrier's x)."""
         key = (self.t, team.side)
         c = self._unset_cache
         if c[0] != key:
             ours = sum(1 for q in team.active() if not q.is_gk and team.to_att(q.x, q.y)[0] < hx - 1.0)
             theirs = sum(1 for q in self.other(team).active() if not q.is_gk and team.to_att(q.x, q.y)[0] < hx + 1.0)
-            c[0], c[1] = key, ours - theirs < TUNING['unset_margin']
+            c[0], c[1] = key, ours - theirs
         return c[1]
 
     def _shape_lag(self, p, team, ax, ay):
