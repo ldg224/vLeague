@@ -64,6 +64,7 @@ class Match:
         self.loose_shot = None   # B-55: a shot on target just blocked or parried, until someone controls the ball or it goes dead
         self._box_roles = {}
         self._shot_t = {0: [], 1: []}   # Engine 0.5.5 shots: per side, match times of its shots (decisions._shot_selection)
+        self._unset_cache = [None, False]   # 0.5.8: ((time, side), defence caught out) (Match._defence_unset)
         self._open_ball = {0: False, 1: False}   # S-40 (0.5.4): per side, the other team's carrier has time on the ball (Match._update_targets)
         self.offside_flags = set()
         self._held = {}                 # player id -> [spell start, last seen carrying]
@@ -1357,6 +1358,18 @@ class Match:
             d = dist(p.x, p.y, o.x, o.y)
             if d > 1.4 and (d > TUNING['tackle_reach'] or o is not nearest):
                 continue   # 0.5.5: the nearest man, jockeying a step off, can still commit to a tackle from tackle_reach
+            if TUNING['tac_foul'] > 0 and d < 1.6 and not self.in_own_box(o):
+                # 0.5.8 (B-56): the tactical foul. On a break (our defence caught out, Match._defence_unset) with the carrier still in
+                # midfield, a defender in reach may pull him down rather than let the counter run: a free kick and often a booking,
+                # which a man already on a yellow rarely risks.
+                OT = self.team_of(o)
+                hx, _ = OT.to_att(p.x, p.y)
+                if TUNING['tac_foul_min_x'] < hx < TUNING['tac_foul_max_x'] and self._defence_unset(OT, hx):
+                    rate = TUNING['tac_foul'] * (0.5 + o.a('aggression')) * (TUNING['tac_foul_booked'] if o.yellow else 1.0)
+                    if rng.random() < rate * TICK:
+                        card = 'yellow' if (not o.yellow and rng.random() < TUNING['tac_foul_yellow']) else None
+                        self._foul(o, p, False, force_card=card, tactical=True)
+                        return
             # Defenders mostly jockey; they commit to a tackle only now and then, more often
             # when aggressive, when the carrier is winding up a kick, or when right on top of him.
             rate = TUNING['tackle_rate'] * (0.6 + 0.8 * o.a('aggression')) * (1.5 if in_windup else 1.0) * (1.4 if d < 0.9 else 1.0)
@@ -1422,17 +1435,19 @@ class Match:
         chance = TUNING['yellow_on_foul'] * (0.6 + 0.8 * o.a('aggression')) + (0.12 if behind else 0) + (0.2 if dogso else 0)
         return chance * TUNING['second_yellow_factor'] if o.yellow else chance
 
-    def _foul(self, o, p, behind, force_card=None):
+    def _foul(self, o, p, behind, force_card=None, tactical=False):
         rng = self.rng
         victim_team = self.team_of(p)
-        e = self.ev('foul', o, on=p.id, x=p.x, y=p.y)
+        e = self.ev('foul', o, on=p.id, x=p.x, y=p.y, **({'tactical': True} if tactical else {}))
         self.stoppages += 4
         vax, vay = victim_team.to_att(p.x, p.y)
         # Denying an obvious goal-scoring opportunity?
         covering = [d for d in self.team_of(o).active() if d is not o and not d.is_gk and victim_team.to_att(d.x, d.y)[0] > vax]
         dogso = vax > 80 and abs(vay - 34) < 16 and not covering
         card = None
-        if o.yellow == 0 and dogso and rng.random() < 0.45:
+        if tactical:
+            pass   # 0.5.8: a tactical foul's card was decided by the caller (force_card)
+        elif o.yellow == 0 and dogso and rng.random() < 0.45:
             card = 'red'
         elif rng.random() < 0.003:   # a straight red out of nowhere: about one game in 16 (0.006 gave one in 8; 1.34.4)
             card = 'red'
@@ -2019,6 +2034,21 @@ class Match:
                 k = TUNING['def_compact'] * clamp((TUNING['def_compact_range'] - bx) / 15.0, 0.0, 1.0)
                 ay += (34 + (by - 34) * 0.35 - ay) * k
                 urgency = max(urgency, 2)
+            if not tracking and TUNING['recover_on'] and holder is not None and holder.side != p.side:
+                # 0.5.8 (B-56, B-57): recovery runs. On a break (their carrier within recover_range m of our goal and our defence caught
+                # out, Match._defence_unset) a player caught upfield sprints back into the shooting lane between the ball and our goal,
+                # rather than to his place in the shape; an outnumbered back line keeps recover_gap m goal-side of the carrier.
+                hx, hy = team.to_att(holder.x, holder.y)
+                if hx < TUNING['recover_range'] and self._defence_unset(team, hx):
+                    if pax > hx - 1.0 and p.line != 'FWD' and dist(pax, pay, hx, hy) < TUNING['recover_reach']:
+                        gx, gy, gl = unit(0.0 - hx, 34.0 - hy)
+                        depth = min(max(gl - 6.0, 2.0), TUNING['recover_depth'])
+                        lat = clamp((tactics.slot_spec(team, p.slot)[1] - 34.0) * 0.15, -4.0, 4.0)
+                        ax, ay = hx + gx * depth - gy * lat, hy + gy * depth + gx * lat
+                        urgency = 3
+                    elif tactics.back_line(p, team) and TUNING['recover_gap'] > 0:
+                        ax = min(ax, max(hx - TUNING['recover_gap'], 4.0))
+                        urgency = max(urgency, 3 if pax > hx - TUNING['recover_gap'] else 2)
             if tracking:
                 urgency = 3
             elif pax > bx + 4 and p.line != 'FWD':
@@ -2035,6 +2065,17 @@ class Match:
             urgency = 2
         p.tx, p.ty = team.from_att(ax, ay)
         p.urgency = urgency
+
+    def _defence_unset(self, team, hx):
+        """0.5.8 (B-56): is our defence caught out? Fewer than unset_margin more of our outfield players goal-side of the ball (attacking
+        coords, our goal at x = 0) than they have outfield players level with it or ahead of it. Worked out once per team per tick."""
+        key = (self.t, team.side)
+        c = self._unset_cache
+        if c[0] != key:
+            ours = sum(1 for q in team.active() if not q.is_gk and team.to_att(q.x, q.y)[0] < hx - 1.0)
+            theirs = sum(1 for q in self.other(team).active() if not q.is_gk and team.to_att(q.x, q.y)[0] < hx + 1.0)
+            c[0], c[1] = key, ours - theirs < TUNING['unset_margin']
+        return c[1]
 
     def _shape_lag(self, p, team, ax, ay):
         """S-40 (0.5.4): his place in the shape (attacking coords) follows where the shape says he should be with his own lag, so when the

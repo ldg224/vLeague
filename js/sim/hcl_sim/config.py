@@ -305,4 +305,21 @@ TUNING = {
     'run_window': 10.0,
     'run_rate': 1.0,
     'run_closed': 1.0,
+    # 0.5.8 (B-56): the defence caught out (Match._defence_unset): fewer than unset_margin more of us goal-side of the ball than they
+    # have outfield players level with it or ahead. Used by recovery runs and tactical fouls.
+    'unset_margin': 2.0,
+    # 0.5.8 (B-56, B-57): recovery runs (Match._update_targets). On a break the players caught upfield sprint back into the shooting lane.
+    'recover_on': 0.0,           # 1 = on
+    'recover_range': 60.0,       # ...with their carrier within this many metres of our goal line
+    'recover_reach': 35.0,       # a player this far from the carrier or nearer makes the run
+    'recover_depth': 9.0,        # metres goal-side of the carrier, in the lane to the goal centre, he runs to (less near the goal)
+    'recover_gap': 0.0,          # an outnumbered back line keeps at least this many metres goal-side of the carrier (0 = holds its line)
+    # 0.5.8 (B-56): tactical fouls (Match._duel_update). On a break, a defender within 1.6 m of the carrier pulls him down at tac_foul
+    # per second x (0.5 + aggression), with the carrier between tac_foul_min_x and tac_foul_max_x metres from the defender's goal line.
+    # Booked tac_foul_yellow of the time; a man already booked does it tac_foul_booked as often. 0 = off.
+    'tac_foul': 0.0,
+    'tac_foul_min_x': 30.0,
+    'tac_foul_max_x': 80.0,
+    'tac_foul_yellow': 0.45,
+    'tac_foul_booked': 0.15,
 }
