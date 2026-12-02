@@ -331,4 +331,5 @@ TUNING = {
     # 0.5.7 (S-54): a ground pass's chance of getting through the opponents near the lane is their combined chance raised to this power
     # (decisions; 1 = the 0.5.5 product, which treated each opponent as an independent chance and rated passes into a crowd far too low).
     'pass_clear_gamma': 1.0,
+    'pass_cal': 0.0,             # 0.5.7 (S-54): blend a pass's read toward its measured arrival rate (decisions.PASS_CAL); 0 = off, 1 = all
 }

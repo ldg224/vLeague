@@ -17,6 +17,17 @@ from .config import PITCH_LENGTH, PITCH_WIDTH, GOAL_Y1, GOAL_Y2, BOX_DEPTH, TUNI
 from .geometry import clamp, dist, unit, sigmoid, rotate, seg_point_dist
 
 
+# 0.5.7 (S-54): measured arrival rate of open-play passes by the read's rating (0.5.5, Round 6 sheets, 3 Dec 2026): (rating, arrived).
+PASS_CAL = ((0.0, 0.58), (0.15, 0.65), (0.25, 0.67), (0.35, 0.78), (0.45, 0.89), (0.6, 0.95), (0.8, 0.99), (1.0, 1.0))
+
+
+def _interp(table, x):
+    for (x0, y0), (x1, y1) in zip(table, table[1:]):
+        if x <= x1:
+            return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    return table[-1][1]
+
+
 # ---------- Pitch value models (attacking coordinates) ----------
 
 def threat(ax, ay):
@@ -227,6 +238,10 @@ def _pass_option(c, r, loft_angle=0.0, subtype=None, z0=0.0, max_speed=None):
     press_target = pressure_on(tx, ty, c.opps)
     p_recv = clamp(0.985 - 0.22 * (1 - r.a('first_touch')) - 0.12 * min(press_target, 1.2) - (0.1 if loft_angle else 0.0), 0.3, 0.99)
     ps = p_exec * p_clear * p_recv
+    if TUNING['pass_cal'] > 0:
+        # 0.5.7 (S-54): the read above is too gloomy for most passes (rated under 10%, about 60% arrived; 40-50%, 90%), so a passer could
+        # not tell a safe ball from a hopeless one. Blend toward the measured arrival rate for that rating (PASS_CAL, 3 Dec 2026, 0.5.5).
+        ps += TUNING['pass_cal'] * (_interp(PASS_CAL, ps) - ps)
 
     # Will the receiver be offside when the ball is actually struck? Most passers see it and
     # hold the pass (or release it earlier); poor vision misses it.
