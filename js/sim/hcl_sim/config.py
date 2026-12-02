@@ -300,4 +300,9 @@ TUNING = {
     'am_line_gap': 8.0,
     'fwd_line_max_ahead': 35.0,
     'fwd_line_k': 0.5,           # how far of the way from his usual place to that spot he goes (1 = all of it)
+    # 0.5.6 (B-58): runs in behind. A forward within run_window m of the line starts one at run_rate x the 0.5.5 rate, times run_closed
+    # when the man on the ball is closed down (an opponent within open_ball_dist), so runs are timed to a pass that can be played.
+    'run_window': 10.0,
+    'run_rate': 1.0,
+    'run_closed': 1.0,
 }

@@ -1932,8 +1932,11 @@ class Match:
                 ax, ay = p.tx_att_run
                 urgency = 3
             elif (p.line in ('FWD', 'AM') or (p.slot in tactics.WIDE_SLOTS and hax > 55)) and hax > 28 \
-                    and pax < off_line - TUNING['run_start_gap'] and abs(pax - off_line) < 10 and t > p.run_until + 2.5 \
-                    and rng.random() < 0.2 * (0.5 + p.a('positioning')) * (0.6 + p.a('work_rate')):
+                    and pax < off_line - TUNING['run_start_gap'] and abs(pax - off_line) < TUNING['run_window'] and t > p.run_until + 2.5 \
+                    and rng.random() < 0.2 * TUNING['run_rate'] * (1.0 if self._open_ball[1 - team.side] else TUNING['run_closed']) \
+                    * (0.5 + p.a('positioning')) * (0.6 + p.a('work_rate')):
+                # 0.5.6 (B-58): runs are timed to the pass. With the forwards now up on the line, they set off far more often; a run
+                # is mostly made when the man on the ball has time to play it (the other side's open-ball flag), not into a closed ball.
                 # Run in behind. Timing is imperfect: some runs start slightly offside.
                 p.run_until = t + rng.uniform(2.0, 3.2)
                 p.tx_att_run = (clamp(off_line + 14, 0, PITCH_LENGTH - 4), clamp(pay + (34 - pay) * 0.35, 4, 64))
