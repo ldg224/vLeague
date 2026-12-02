@@ -243,3 +243,12 @@ html.st-intro-open { overflow: hidden; }
 .lg-card.st-stake.is-cup, .st-pr.is-cup { border-color: var(--cup-c); box-shadow: inset 0 0 0 1px var(--cup-c); }
 .lg-card.st-stake.is-cup.has-pick { box-shadow: inset 0 0 0 1px var(--cup-c), 0 0 0 2px color-mix(in oklab, var(--blue-400) 55%, transparent); }
 .st-stake.is-cup .st-linenum, .st-stake.is-cup .st-statname { color: var(--cup-c); }
+
+/* A round that pays extra (db 0111, the office): a blue pill on its headings, and the amounts on its cards already include it. */
+.st-boost { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 8px; border-radius: 999px; white-space: nowrap;
+  background: color-mix(in oklab, var(--brand) 12%, transparent); color: var(--brand); font: 700 var(--fs-xs) var(--font); }
+.st-boost svg { width: 14px; height: 14px; }
+.st-roundhead .st-boost { margin-right: auto; align-self: center; }
+.st-predict .lg-card-head .st-boost { margin: 0 8px 0 auto; }
+.st-boostnote { font-style: normal; font-weight: 700; color: var(--brand); }
+.st-boostline { color: var(--text-soft); }

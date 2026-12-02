@@ -3,6 +3,14 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.54.2 (2026-12-02)
+
+Headlines: Round 6 pays double on Stakes
+
+**Added:** a round can pay extra on Stakes (the office's call after the mix-up with Round 6's matches). Round 6 pays double: every winning pick (player, result and score) pays twice the usual amount, including picks already placed. The Stakes tab shows a "Double payout" pill on the round's stakes and the game predictors, a line saying the amounts include it, and every return on the cards, the stake chooser and the predictors is shown doubled. Refunded picks still get just the stake back.
+
+Database change: yes, migration 0111 (`stakes_round_boost`, and `stakes_settle` pays stake × odds × the round's factor). Already applied.
+
 ## 1.54.1 (2026-12-01)
 
 Headlines: Engine 0.5.5: no more runaway matches or stand-offs
