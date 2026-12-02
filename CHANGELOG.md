@@ -3,6 +3,14 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.54.3 (2026-12-02)
+
+Headlines: Advent calendar: the office can set what a door shows
+
+**Changed:** the Advent calendar can show an opened door as something the office has set, while the club still gets what was behind it.
+
+Database change: yes, migration 0112 (`advent_disguises`; `advent_state` and `advent_open` send a door's shown name and text). Already applied.
+
 ## 1.54.2 (2026-12-02)
 
 Headlines: Round 6 pays double on Stakes

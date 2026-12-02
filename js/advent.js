@@ -73,6 +73,7 @@ const LOGO = {
   boost_plus: { c: ['#4080ff', '#a04dff'], ring: 'core', pip: '+1', mark: `<text x="24" y="35.5" text-anchor="middle" ${DISP} font-size="31" fill="#fff">C</text>` },
   goal_graphic: { c: ['#86efac', '#15803d'], mark: `<text x="24" y="29" text-anchor="middle" ${DISP} font-size="12.5" fill="#fff" letter-spacing="-.3">GOAL</text><path d="M24 7v9M20 9l8 5M28 9l-8 5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M10 36h28" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>` },
   kit_slot: { c: ['#c4b5fd', '#6d28d9'], mark: `<path d="M17 4h14l11 6-4.5 10-5.5-2.2V44H16V17.8L10.5 20 6 10z" fill="#fff"/><text x="24" y="34" text-anchor="middle" ${DISP} font-size="13" fill="$">+1</text>` },
+  dud: { c: ['#9ca3af', '#1f2937'], mark: '<path d="M9 30 14 17l10-6 11 3 6 11-2 11-12 6-13-3z" fill="#fff"/><path d="m14 17 7 9 14-12M21 26l-3 16M21 26l18 0" stroke="$" stroke-width="2" fill="none"/>' },   // a door the database shows as something else (0112)
   golden_captain: { c: ['#ffe58a', '#c98a12'], ring: 'core', mark: `<path d="m15 13-1.5-9 6 4.5L24 2l4.5 6.5 6-4.5-1.5 9z" fill="url(#$g)"/><text x="24" y="40" text-anchor="middle" ${DISP} font-size="27" fill="url(#$g)">C</text>` },
 };
 export const rarity = item => item === 'golden_captain' ? 'gold' : item === 'coins' ? 'common' : tier(item) === 'pkg' ? 'rare' : 'item';
@@ -109,6 +110,9 @@ export const ITEMS = {
 // Short names for inside a door, where there's little room.
 const SHORT = { keeper_gloves: 'Gloves', oranges: 'Oranges', deadball_socks: 'Socks', boost_plus: '+1 Boost', goal_graphic: 'Goal graphic', kit_slot: '+1 kit', golden_captain: 'Golden Captain', santa_hats: 'Santa hats', golden_boots: 'Golden boots', sports_drink: 'Sports drink', team_talk: 'Team talk' };
 const itemName = (item, amount) => item === 'coins' ? `${Number(amount || 0).toLocaleString('en-AU')} Coins` : ITEMS[item]?.name || 'A surprise';
+// What an opened door shows: the database may send its own name and text for it (shown_name, shown_does; 0112), else the item's.
+const doorName = d => d.shown_name || itemName(d.item, d.amount);
+const doorDoes = d => (d.shown_name ? d.shown_does || '' : ITEMS[d.item]?.does || '');
 
 // Scrambled like a real calendar (five across; 24 takes the last two places).
 export const LAYOUT = [7, 15, 2, 19, 11, 4, 22, 9, 13, 1, 17, 5, 20, 8, 14, 3, 12, 23, 6, 18, 10, 21, 16, 24];
@@ -144,9 +148,9 @@ export function countdown(st, now = new Date()) {
 
 function doorHtml(d, st) {
   const s = doorState(d, st.today), big = d.day === 24, it = d.item;
-  const label = s === 'open' ? `Door ${d.day}: ${itemName(it, d.amount)}` : s === 'ready' ? `Door ${d.day}, open it now` : s === 'missed' ? `Door ${d.day}, missed` : `Door ${d.day}, opens ${dayName(d.day)} ${d.day} December`;
+  const label = s === 'open' ? `Door ${d.day}: ${doorName(d)}` : s === 'ready' ? `Door ${d.day}, open it now` : s === 'missed' ? `Door ${d.day}, missed` : `Door ${d.day}, opens ${dayName(d.day)} ${d.day} December`;
   const cls = ['ad-door', `is-${s}`, big && 'is-big', st.just === d.day && 'is-just', st.shown === d.day && s === 'open' && 'is-shown', st.busy === d.day && 'is-busy'].filter(Boolean).join(' ');
-  const inside = s === 'open' ? `<span class="ad-in">${svg(it)}<span class="ad-in-name">${esc(it === 'coins' ? `${d.amount}` : SHORT[it] || itemName(it))}</span></span>` : '<span class="ad-in"></span>';
+  const inside = s === 'open' ? `<span class="ad-in">${svg(it)}<span class="ad-in-name">${esc(d.shown_name || (it === 'coins' ? `${d.amount}` : SHORT[it] || itemName(it)))}</span></span>` : '<span class="ad-in"></span>';
   const act = s === 'ready' ? 'open' : s === 'open' ? 'show' : '';
   return `<button type="button" class="${cls}" ${act ? `data-ad="${act}" data-day="${d.day}"` : 'disabled'} aria-label="${esc(label)}"${st.busy === d.day ? ' aria-busy="true"' : ''}>
     ${inside}<span class="ad-leaf" aria-hidden="true"><span class="ad-num">${d.day}</span>${big ? '<span class="ad-bow"></span>' : ''}${s === 'ready' ? '<span class="ad-tag">Open</span>' : s === 'missed' ? '<span class="ad-tag">Missed</span>' : ''}</span>
@@ -157,9 +161,8 @@ function doorHtml(d, st) {
 function revealHtml(st) {
   const d = st.doors.find(x => x.day === st.shown && x.opened_at);
   if (d) {
-    const it = ITEMS[d.item] || {};
     return `<div class="ad-reveal${d.day === 24 ? ' is-gold' : ''}${st.just === d.day ? ' is-just' : ''}" role="status">${svg(d.item, 'ad-reveal-pic')}<div class="ad-reveal-t"><p class="ad-reveal-k">Door ${d.day} · ${esc(dayName(d.day))} ${d.day} December</p>
-      <h3>${esc(itemName(d.item, d.amount))}</h3><p>${esc(it.does || '')}</p></div></div>`;
+      <h3>${esc(doorName(d))}</h3><p>${esc(doorDoes(d))}</p></div></div>`;
   }
   return '';   // nothing when no door is picked: the pill already says what's next (the user: "remove the crappy useless text")
 }
@@ -235,7 +238,7 @@ export function mountAdvent(root, { preview = null, onDue } = {}) {
         const { db } = await import('./auth.js');
         const [doors, items] = await Promise.all([rpc('advent_state'), (await db()).from('club_items').select('item, used_week, source').then(r => { if (r.error) throw r.error; return r.data || []; })]);
         st.today = doors?.[0]?.today ?? adventDay();
-        st.doors = (doors || []).map(d => ({ day: d.day, opened_at: d.opened_at, item: d.opened_at ? d.item : null, amount: d.opened_at ? d.amount : null }));
+        st.doors = (doors || []).map(d => ({ day: d.day, opened_at: d.opened_at, item: d.opened_at ? d.item : null, amount: d.opened_at ? d.amount : null, shown_name: d.opened_at ? d.shown_name || null : null, shown_does: d.opened_at ? d.shown_does || null : null }));
         st.items = items;
       }
       st.error = '';
@@ -253,8 +256,8 @@ export function mountAdvent(root, { preview = null, onDue } = {}) {
   };
   const opened = (day, got) => {
     const d = st.doors.find(x => x.day === day);
-    Object.assign(d, { opened_at: new Date().toISOString(), item: got.item, amount: got.amount });
-    if (got.item !== 'coins') st.items = [...st.items, { item: got.item, used_week: null }];
+    Object.assign(d, { opened_at: new Date().toISOString(), item: got.item, amount: got.amount, shown_name: got.shown_name || null, shown_does: got.shown_does || null });
+    if (ITEMS[got.item] && got.item !== 'coins') st.items = [...st.items, { item: got.item, used_week: null }];
     st.shown = day;
   };
   const failMsg = e => ({ text: e?.message && !/fetch|network/i.test(e.message) ? e.message : 'That door didn’t open. Check your connection and try again.', bad: true });
@@ -303,7 +306,7 @@ export function mountAdvent(root, { preview = null, onDue } = {}) {
       doors: st.doors, today: st.today, tier, tierColour, iconUrl: svgUrl,
       open: async day => { st.msg = null; return ask(day); },
       sound: (n, a) => msnd.sound(n, a),
-      reveal: (day, got, t, model) => mshow.playReveal(lib, { model, tier: t, colour: got.item === 'golden_captain' ? '#ffd56b' : tierColour(t), day, name: itemName(got.item, got.amount), does: ITEMS[got.item]?.does || '', iconSvg: svg(got.item, 'adx-pic'), sound: (n, a) => msnd.sound(n, a) })
+      reveal: (day, got, t, model) => mshow.playReveal(lib, { model, tier: t, colour: got.item === 'golden_captain' ? '#ffd56b' : tierColour(t), day, name: doorName(got), does: doorDoes(got), iconSvg: svg(got.item, 'adx-pic'), sound: (n, a) => msnd.sound(n, a) })
         .then(() => { opened(day, got); draw(); }),
       failed: e => { st.msg = failMsg(e); draw(); if (/already opened|could only be opened/.test(e?.message || '')) load(); },
       show: day => { st.shown = day; st.just = null; st.msg = null; draw(); },
