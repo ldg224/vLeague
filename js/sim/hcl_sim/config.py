@@ -328,4 +328,7 @@ TUNING = {
     # least 4 m above the line behind it (tactics.shape_target). None = off (the 0.5.5 shape).
     'mid_goalside': None,
     'am_goalside': -4.0,         # negative: attacking mids may stay up to 4 m past the ball, to press it
+    # 0.5.7 (S-54): a ground pass's chance of getting through the opponents near the lane is their combined chance raised to this power
+    # (decisions; 1 = the 0.5.5 product, which treated each opponent as an independent chance and rated passes into a crowd far too low).
+    'pass_clear_gamma': 1.0,
 }

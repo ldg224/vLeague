@@ -199,6 +199,10 @@ def _pass_option(c, r, loft_angle=0.0, subtype=None, z0=0.0, max_speed=None):
                 p_clear *= (1.0 - pi)
                 if worst is None or pi > worst[0]:
                     worst = (pi, ox, oy)
+        if TUNING['pass_clear_gamma'] != 1.0:
+            # 0.5.7 (S-54): the opponents near the lane are not independent chances to cut the ball out (only one gets there, and all
+            # react to the same ball), so the product of their chances made a pass into a crowd look hopeless: rated under 10%, 62% arrived.
+            p_clear = p_clear ** TUNING['pass_clear_gamma']
         flight = times[-1]
         lat_err = d * math.radians(TUNING['pass_error_base'] + TUNING['pass_error_skill'] * (1 - passing)
                                    + TUNING['pass_error_pressure'] * min(c.pressure, 1.0))
