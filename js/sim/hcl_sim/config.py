@@ -251,7 +251,7 @@ TUNING = {
     # Shot selection follows the run of play (decisions._shot_selection).
     'sel_window': 600.0,         # seconds: a side's shots in this window count toward its recent shooting
     'sel_free': 1,               # shots in the window that change nothing
-    'sel_damp': 1.0,             # each one more divides a poor chance's shot appetite by (1 + this) (0 = off; tested 1.0)
+    'sel_damp': 2.0,             # each one more divides a poor chance's shot appetite by (1 + this) (0 = off; tested 1.0)
     'sel_big': 0.35,             # a chance this good (decision xG) is taken whatever the recent shooting
     'dry_from': 600.0,           # seconds without a shot after which a side starts to back itself more
     'dry_span': 900.0,           # ...fully this many seconds later
@@ -267,4 +267,37 @@ TUNING = {
     'top_span': 3,
     'top_tempo': 0.4,
     'top_directness': 0.3,
+    # Engine 0.5.6 passing (S-54, B-56): how a passer reads his own pass. A defender who can reach a point on a ground pass's path
+    # pass_read_bias seconds before the ball cuts it out with chance pass_read_cap x sigmoid(-margin / pass_read_scale) (0.5.5: 1.0, 0.05, 0.15,
+    # which put most passes in a crowd under 10% when 62% of them arrived, so a passer could not tell a safe ball from a hopeless one).
+    # A lofted ball: the landing contest is read loft_read_bias seconds kinder, capped at loft_read_cap (0.5.5: 0, 0.75).
+    # Tried for 0.5.6 and left at the 0.5.5 values (2 Dec 2026): kinder reads made risky passes look better, and turnovers went up.
+    'pass_read_cap': 1.0,
+    'pass_read_bias': 0.05,
+    'pass_read_scale': 0.15,
+    'loft_read_bias': 0.0,
+    'loft_read_cap': 0.75,
+    'within_kind_tau': 1.0,       # the second pick (which pass, which dribble) at this share of the softmax temperature (decisions.choose; 0.5/0.3 tried, no gain)
+    'pick_top_k': 0,              # each softmax pick only among this many best options (0 = all; 3 tried for 0.5.6: short passing all but vanished)
+    'open_min_pass_p': 0.0,       # open play: passes rated under this are left out when one rated open_min_pass_keep or better is on (0 = off)
+    'open_min_pass_keep': 0.25,
+    'open_min_pass_x': 70.0,      # ...only with the ball less than this far from his own goal line (the final third is left as it was)
+    # Engine 0.5.6 (B-58): final-third urgency. Once a move has had the ball beyond ft_x metres for ft_from seconds, a shot's appetite rises,
+    # fully (1 + ft_boost) x ft_span seconds later (decisions._shot_option; 0 = off).
+    'ft_x': 70.0,
+    'ft_from': 10.0,
+    'ft_span': 20.0,
+    'ft_boost': 0.0,             # (1.5 and 3.0 tried: no change; the shot was rarely on)
+    'ft_hold': 0.0,              # ...and keeping the ball there loses up to this much utility, so he goes at them or moves it on (0 = off)
+    # 0.5.6 (B-58): in the box. Holding the ball there costs box_hold utility, and a cut-back (from beyond cutback_from_x, wide, back into
+    # the central shooting zone) has its interception read scaled by cutback_read (1 = off).
+    'box_hold': 0.0,
+    'cutback_read': 1.0,
+    'cutback_from_x': 85.0,
+    # 0.5.6 (B-58): in possession, forwards hold fwd_line_gap m short of the opponents' offside line (attacking mids am_line_gap), at most
+    # fwd_line_max_ahead m ahead of the ball, rather than a fixed distance from the ball (0 = off).
+    'fwd_line_gap': 5.0,
+    'am_line_gap': 8.0,
+    'fwd_line_max_ahead': 35.0,
+    'fwd_line_k': 0.5,           # how far of the way from his usual place to that spot he goes (1 = all of it)
 }

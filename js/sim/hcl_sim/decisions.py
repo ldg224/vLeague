@@ -112,6 +112,12 @@ class Ctx:
         self.restart = m.restart_kind
         self.in_hands = m.ball.in_hands
         self.off_line = m.offside_x(T)
+        # Engine 0.5.6 (B-58): how long this move has had the ball in the final third (Match._ft_poss / _ft_t0, kept here as decisions are made).
+        self.ft_secs = 0.0
+        if self.ax > TUNING['ft_x'] and not self.restart:
+            if getattr(m, '_ft_poss', None) != m.poss_id:
+                m._ft_poss, m._ft_t0 = m.poss_id, m.t
+            self.ft_secs = m.t - m._ft_t0
 
     def to_pitch(self, ax, ay):
         return self.team.from_att(ax, ay)
@@ -148,6 +154,10 @@ def _pass_option(c, r, loft_angle=0.0, subtype=None, z0=0.0, max_speed=None):
     windup = 0.2 if d < 25 else 0.3
 
     sgn = 1 if T.direction == 1 else -1
+    # 0.5.6 (B-58): a cut-back. From in or by the box, wide, a ball back across into the central shooting zone: defenders are facing
+    # their own goal and the passer read it as far riskier than it is (cut out 80% of the time), so a winger by the byline kept the ball.
+    cutback = (TUNING['cutback_read'] < 1.0 and c.ax > TUNING['cutback_from_x'] and abs(c.ay - 34) > 9.0 and tx > 83.0
+               and abs(ty - 34) < 11.0 and tx <= c.ax + 2.0)
     if not loft_angle:
         arrival = clamp(4.0 + 0.12 * d, 4.5, 10.0) + (3.0 if subtype == 'through' else 0.0)
         v0 = physics.ground_speed_for(d, arrival, max_speed=power)
@@ -182,7 +192,9 @@ def _pass_option(c, r, loft_angle=0.0, subtype=None, z0=0.0, max_speed=None):
                 # nothing out. Where the receiver meets it he has to beat the receiver as well (it was 0.4 s after the ball at
                 # every point, which made most passes look hopeless to the passer, 0.4.0).
                 best_margin = min(best_margin, to - (max(times[i], t_recv[i]) if i == meet else times[i]))
-            pi = sigmoid((-best_margin - 0.05) / 0.15)
+            pi = TUNING['pass_read_cap'] * sigmoid((-best_margin - TUNING['pass_read_bias']) / TUNING['pass_read_scale'])
+            if cutback:
+                pi *= TUNING['cutback_read']   # 0.5.6 (B-58): see `cutback` above
             if pi > 0.01:
                 p_clear *= (1.0 - pi)
                 if worst is None or pi > worst[0]:
@@ -199,7 +211,9 @@ def _pass_option(c, r, loft_angle=0.0, subtype=None, z0=0.0, max_speed=None):
         # Contest at the landing spot: can an opponent get there first (or as well)?
         t_r = _reach_time(rx, ry, r.vmax(), tx, ty, react=0.15, vx=rvx, vy=rvy)
         t_o = min((_reach_time(ox, oy, ov, tx, ty, vx=o.vx * sgn, vy=o.vy * sgn) for ox, oy, ov, o in c.opps), default=99)
-        p_clear = sigmoid((min(t_o, flight + 0.6) - max(t_r, flight - 0.3)) / 0.35) * 0.75
+        p_clear = sigmoid((min(t_o, flight + 0.6) - max(t_r, flight - 0.3) + TUNING['loft_read_bias']) / 0.35) * TUNING['loft_read_cap']
+        if cutback:
+            p_clear = 1.0 - (1.0 - p_clear) * TUNING['cutback_read']
         worst = (1 - p_clear, tx, ty)
         lat_err = d * (TUNING['loft_error'] * (1.4 - passing))
 
@@ -281,6 +295,10 @@ def _shot_option(c, penalty=False, header=False, force=False, free_kick=False):
         utility *= max(0.0, 1 + TUNING['protect_shot'] * mood)   # S-40 (0.5.3): protecting a lead, only a good chance is worth giving the ball away
     if utility > 0 and not penalty and not free_kick and not force:
         utility *= _shot_selection(c, xg)
+    if utility > 0 and not penalty and not free_kick and TUNING['ft_boost'] > 0:
+        # Engine 0.5.6 (B-58): a move that has been in the final third a while is looking to finish: a patient side circulated the ball there
+        # for about a minute and 11 passes a visit and shot from 1 in 7 (dead 0-0s between two cautious sides). Up to (1 + ft_boost) x.
+        utility *= 1.0 + TUNING['ft_boost'] * clamp((getattr(c, 'ft_secs', 0.0) - TUNING['ft_from']) / TUNING['ft_span'], 0.0, 1.0)
     return {'kind': 'shoot', 'xg': xg, 'utility': utility, 'windup': 0.3 if not penalty else 1.0,
             'target': c.to_pitch(PITCH_LENGTH, 34), 'receiver': None, 'p': xg, 'subtype': 'penalty' if penalty else 'open'}
 
@@ -497,6 +515,12 @@ def options_for(m, p):
         safe = [o for o in opts if o['p'] >= TUNING['fk_min_pass_p']]
         if safe:
             opts = safe
+    if kind is None and TUNING['open_min_pass_p'] > 0 and c.ax < TUNING['open_min_pass_x']             and any(o['p'] >= TUNING['open_min_pass_keep'] for o in opts):
+        # Engine 0.5.6 (S-54): with a sensible ball on, a player doesn't try one he rates hopeless. 0.5.5 played 96 passes a match he rated
+        # under 10% (a crowd of them, one or two per teammate, outweighed the few good ones in the pick), 37% of them cut out. Not in the
+        # final third (open_min_pass_x), where a risky ball into a crowd is how a chance is made: there it took away the patient sides'
+        # chances (dead games 10% -> 17% of matches).
+        opts = [o for o in opts if o['p'] >= TUNING['open_min_pass_p']]
     if kind in (None, 'free_kick', 'corner'):
         opts += _cross_options(c)
     if kind == 'free_kick' and c.ax >= TUNING['fk_deliver_x']:
@@ -518,7 +542,9 @@ def options_for(m, p):
         if cl:
             opts.append(cl)
         opts.append({'kind': 'hold', 'utility': threat(c.ax, c.ay) * 0.96 - 0.006 * c.pressure - 0.002 * c.team.tactic('tempo') - TUNING['tempo_hold'] * (c.team.tactic('tempo') - 0.5) - _urgency(c) - TUNING['carry_penalty']
-                     - (TUNING['duel_hold_penalty'] if _nearest(c.ax, c.ay, c.opps) < TUNING['duel_r'] else 0.0),
+                     - (TUNING['duel_hold_penalty'] if _nearest(c.ax, c.ay, c.opps) < TUNING['duel_r'] else 0.0)
+                     - TUNING['ft_hold'] * clamp((c.ft_secs - TUNING['ft_from']) / TUNING['ft_span'], 0.0, 1.0)   # 0.5.6 (B-58): stop waiting
+                     - (TUNING['box_hold'] if c.ax > 88.5 and 13.8 < c.ay < 54.2 else 0.0),   # 0.5.6 (B-58): in the box, waiting isn't free
                      'receiver': None, 'target': (p.x, p.y), 'p': 1.0, 'windup': 0.0})
     return c, [o for o in opts if o]
 
@@ -564,11 +590,18 @@ def choose(m, p, rng):
         kinds.setdefault(o['kind'], []).append(o)
     groups = list(kinds.values())
     pick = _pick([max(g, key=lambda o: o['utility']) for g in groups], tau, rng)
-    return c, _pick(kinds[pick['kind']], tau, rng)
+    # Engine 0.5.6 (S-54): having chosen what to do, he is surer about which one: the second pick is sharper (within_kind_tau x tau), so a
+    # safe ball to a free man beats a hopeless one into a crowd far more often (0.5.5: a pass under 10% to arrive was a near coin toss).
+    return c, _pick(kinds[pick['kind']], tau * TUNING['within_kind_tau'], rng)
 
 
 def _pick(opts, tau, rng):
     """A random option, more likely the better it scores (softmax at temperature tau)."""
+    k = TUNING['pick_top_k']
+    if k and len(opts) > k:
+        # Engine 0.5.6 (S-54): a player weighs his few best options, not every one he has. One softmax over 10-20 passes let a crowd of
+        # poor ones (one or two per teammate) outweigh the one or two good ones by sheer number: 96 passes a match he rated under 10%.
+        opts = sorted(opts, key=lambda o: o['utility'], reverse=True)[:k]
     best = max(o['utility'] for o in opts)
     weights = [math.exp((o['utility'] - best) / tau) for o in opts]
     r = rng.random() * sum(weights)

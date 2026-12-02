@@ -277,6 +277,13 @@ def shape_target(p, team, bx, by, in_possession, off_line):
     if in_possession:
         if p.slot in WIDE_SLOTS and bx > 40:
             x += 6 + 8 * width
+        if line in ('FWD', 'AM') and TUNING['fwd_line_gap'] > 0:
+            # Engine 0.5.6 (B-58): the front men play off their back line, not off the ball. With the ball on halfway a deep side's striker
+            # stood about 2 m ahead of it, so the man on the ball was the furthest forward of his team, had nobody to find and played it back
+            # (CFC v LFC: 1,280 passes at 95% and 6 shots a side). They go fwd_line_k of the way toward fwd_line_gap metres short of the
+            # line (AM am_line_gap), never more than fwd_line_max_ahead metres ahead of the ball.
+            gap = TUNING['fwd_line_gap'] if line == 'FWD' else TUNING['am_line_gap']
+            x = max(x, x + (min(off_line - gap, bx + TUNING['fwd_line_max_ahead']) - x) * TUNING['fwd_line_k'])
         if line in ('FWD', 'AM'):
             x = min(x, off_line)
     elif p.slot in wing_backs(team):

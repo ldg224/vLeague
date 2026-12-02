@@ -989,7 +989,8 @@ class ShotSelection055(unittest.TestCase):
 
     def test_live_settings(self):
         # 0.5.5 ships shot selection and the dry-spell boost on; the on-top and free-forward knobs stay off (1 Dec 2026)
-        for k, v in {'sel_damp': 1.0, 'dry_boost': 1.5, 'free_fwd': 0.0, 'top_from': 99}.items():
+        # 0.5.6 (B-58): sel_damp 2.0 with the forwards playing off the line (more chances made, so the brake matters more)
+        for k, v in {'sel_damp': 2.0, 'dry_boost': 1.5, 'free_fwd': 0.0, 'top_from': 99}.items():
             self.assertEqual(self._old[k], v, k)
 
     def _ctx(self):
@@ -1110,3 +1111,71 @@ class OwnGoals(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class HopelessPasses056(unittest.TestCase):
+    """Engine 0.5.6 (S-54, B-56): with a sensible pass on, a player leaves out the ones he rates hopeless (decisions.options_for)."""
+
+    def test_live_settings(self):
+        self.assertEqual(TUNING['open_min_pass_p'], 0.0)    # off: with the forwards on the line (B-58) it cost more than it gave (tested 0.15)
+        self.assertEqual(TUNING['open_min_pass_keep'], 0.25)
+        self.assertEqual(TUNING['pick_top_k'], 0)   # tried, off
+
+    def _state(self, seed):
+        from hcl_sim import decisions
+        lg = synthetic_league()
+        m = Match(teams.build_team(lg, 'AAA'), teams.build_team(lg, 'BBB'), seed=seed)
+        m.period = 1
+        m.home.direction, m.away.direction = 1, -1
+        p = next(q for q in m.home.players if q.slot not in ('GK',) and q.line == 'MID')
+        m.ball.holder = p
+        m.restart_kind = None
+        return m, p, decisions
+
+    def test_hopeless_passes_are_left_out_only_when_a_sensible_one_is_on(self):
+        m, p, decisions = self._state(3)
+        old = TUNING['open_min_pass_p']
+        try:
+            TUNING['open_min_pass_p'] = 0.0
+            _, every = decisions.options_for(m, p)
+            TUNING['open_min_pass_p'] = 0.15   # the tested value (off in the live settings)
+            _, kept = decisions.options_for(m, p)
+        finally:
+            TUNING['open_min_pass_p'] = old
+        passes = [o for o in every if o['kind'] == 'pass']
+        left = [o for o in kept if o['kind'] == 'pass']
+        if any(o['p'] >= TUNING['open_min_pass_keep'] for o in passes):
+            self.assertTrue(all(o['p'] >= 0.15 for o in left))
+            self.assertEqual(len(left), sum(1 for o in passes if o['p'] >= 0.15))
+        else:
+            self.assertEqual(len(left), len(passes))   # nothing sensible on: he keeps every option
+        self.assertEqual(sorted(o['kind'] for o in kept if o['kind'] != 'pass'),
+                         sorted(o['kind'] for o in every if o['kind'] != 'pass'))   # only passes are ever left out
+
+
+class ForwardsOnTheLine056(unittest.TestCase):
+    """Engine 0.5.6 (B-58): in possession the front men play off the opponents' back line, not a fixed distance from the ball (tactics.shape_target)."""
+
+    def test_live_settings(self):
+        self.assertEqual(TUNING['fwd_line_gap'], 5.0)
+        self.assertEqual(TUNING['fwd_line_k'], 0.5)
+        self.assertEqual(TUNING['box_hold'], 0.0)       # tried, off
+        self.assertEqual(TUNING['cutback_read'], 1.0)   # tried, off
+
+    def test_striker_pushes_up_toward_the_line(self):
+        from hcl_sim import tactics
+        lg = synthetic_league()
+        m = Match(teams.build_team(lg, 'AAA'), teams.build_team(lg, 'BBB'), seed=1)
+        st = next(q for q in m.home.players if q.line == 'FWD')
+        old = TUNING['fwd_line_gap']
+        try:
+            TUNING['fwd_line_gap'] = 0.0
+            x0, _ = tactics.shape_target(st, m.home, 50.0, 34.0, True, 80.0)
+            TUNING['fwd_line_gap'] = old
+            x1, _ = tactics.shape_target(st, m.home, 50.0, 34.0, True, 80.0)
+        finally:
+            TUNING['fwd_line_gap'] = old
+        self.assertGreater(x1, x0 + 5)          # well up from about level with the ball
+        self.assertLessEqual(x1, 80.0)          # never beyond the line
+        x2, _ = tactics.shape_target(st, m.home, 50.0, 34.0, True, 40.0)
+        self.assertLessEqual(x2, 40.0)          # a deep line keeps him onside
