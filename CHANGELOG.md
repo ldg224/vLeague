@@ -3,7 +3,7 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
-## Unreleased (planned 1.56.0)
+## 1.56.0 (2026-12-04)
 
 Headlines: Summer Cup semi-final, Summer Cup Final and Elimination Final looks
 
