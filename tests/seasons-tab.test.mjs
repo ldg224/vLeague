@@ -116,3 +116,20 @@ test('a cup won mid-season shows on the in-progress card; only the league trophy
   const done = seasonsView(o({ history: { ...h, awards: [...h.awards, { id: 10, season: 8, competition: 1, place: 'winner', club: 'SKS', past_team: null, art_path: null }] } }));
   assert.doesNotMatch(done, /In progress/);
 });
+
+test('with trophy sources, the current season lists this season\'s trophies: recorded first, else from the results, else to be decided', () => {
+  const comps = [{ id: 1, name: 'Regular Season', source: 'final', winner_art: 'cup.png' }, { id: 2, name: 'Summer Cup', source: 'cup', winner_art: 'sc.png' },
+    { id: 3, name: 'vLeague Shield', source: 'shield' }, { id: 4, name: 'Wooden Spoon', source: 'spoon' }, { id: 5, name: 'Christmas Cup', source: null }];
+  const rec = { id: 8, name: 'Season 1', sort: 3, league: 2 };
+  const h = { ...history, comps, seasons: [rec, ...history.seasons], awards: [] };
+  const html = seasonsView(o({ history: h, cupFinals: { 'summer cup': null }, shield: { winner: 'NGY' } }));
+  for (const n of ['Regular Season', 'Summer Cup', 'vLeague Shield', 'Wooden Spoon']) assert.match(html, new RegExp(n));
+  assert.doesNotMatch(html, /Christmas Cup/);   // by hand and not recorded this season
+  assert.match(html, /In progress/); assert.match(html, /<crest NGY 28>/);
+  const noCup = seasonsView(o({ history: h }));   // no cup this season
+  assert.doesNotMatch(noCup, /Summer Cup<\/p>/);
+  const rec2 = { ...h, awards: [{ id: 1, season: 8, competition: 2, place: 'winner', club: 'LAU', past_team: null, art_path: null }] };
+  assert.match(seasonsView(o({ history: rec2, cupFinals: { 'summer cup': { winner: 'SKS', runnerUp: 'TUR' } } })), /<crest LAU 28>/);   // History's record wins
+  const won = seasonsView(o({ history: h, cupFinals: {}, final: { winner: 'SKS', runnerUp: 'TUR' } }));
+  assert.doesNotMatch(won, /In progress/); assert.match(won, /<crest TUR 28>/);
+});

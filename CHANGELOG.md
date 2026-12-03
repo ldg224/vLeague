@@ -3,6 +3,14 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.55.1 (2026-12-03)
+
+Headlines: the Seasons tab shows this season's trophies from History
+
+**Fixed:** the Seasons tab's card for the season being played only ever showed League, vLeague Shield and Wooden spoon, and ignored what the office saves in Editor, History. It now lists the same trophies as the Editor's "This season" (Regular Season, the Summer Cup, the Shield, the Wooden Spoon, and any other trophy recorded for it). Each place shows what History records, else what the results say (the Grand Final, the top and bottom of the table, the cup final, with hidden results still hidden), else "To be decided".
+
+Database change: none.
+
 ## 1.55.0 (2026-12-03)
 
 Headlines: Editor, History rebuilt around the season: winners fill in from the results, and nothing saves until you press Save

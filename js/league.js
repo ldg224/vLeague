@@ -286,7 +286,8 @@ if (ctx) {
     const now = tableNow(), all = season ? season.fixtures : [], hidden = new Set(all.filter(f => f.result && !f.test && spoilerHidden(f, season, now)).map(f => f.id));
     const gf = all.find(f => f.stage === 'GF' && !f.test && f.result);
     return seasonsView({
-      current: { label: picked?.label || 'Season 1', live: picked?.live !== false }, final: grandFinal(all.filter(f => f.result), { hidden }), shield: season ? shield(season, { now, hidden }) : null, spoon: season ? woodenSpoon(season, { now, hidden }) : null,history: honours,
+      current: { label: picked?.label || 'Season 1', live: picked?.live !== false }, final: grandFinal(all.filter(f => f.result), { hidden }), shield: season ? shield(season, { now, hidden }) : null, spoon: season ? woodenSpoon(season, { now, hidden }) : null, history: honours,
+      cupFinals: Object.fromEntries((season?.cups || []).map(c => { const f = grandFinal(all.filter(x => x.result), { hidden, cup: c.key }); return [c.name.trim().toLowerCase(), f?.hiddenFinal ? null : f]; })),
       club: code => clubRows?.get(code) || sctx.club(code), crest: sctx.crest, trophy: trophyUrl, hiddenCount: gf && hidden.has(gf.id) ? 1 : 0, preseason: preseasonOver(season, now),
     });
   };

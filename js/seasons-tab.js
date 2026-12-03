@@ -19,8 +19,8 @@
 const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ESC[c]);
 
-export function grandFinal(fixtures, { hidden = new Set() } = {}) {
-  const gf = fixtures.find(f => f.stage === 'GF' && !f.cup && !f.test);   // the league's Grand Final, not a cup final (S-51)
+export function grandFinal(fixtures, { hidden = new Set(), cup = null } = {}) {
+  const gf = fixtures.find(f => f.stage === 'GF' && (cup ? f.cup === cup : !f.cup) && !f.test);   // the league's Grand Final, or a cup's final (S-51)
   if (!gf?.result || gf.result.home == null) return null;
   if (hidden.has(gf.id)) return { hiddenFinal: true };
   const { home, away, pens } = gf.result;
@@ -34,6 +34,36 @@ const initials = n => String(n || '').split(/\s+/).filter(Boolean).slice(0, 3).m
 function who(code, o) {
   const c = o.club(code);
   return `<a class="cl ss-team" href="team.html?c=${esc(code)}">${o.crest(code, 28)}<b>${esc(c?.name || code)}</b></a>`;
+}
+
+// The season being played, with the same trophies as Editor -> History's "This season" (history_competitions.source, 0114):
+// each place shows what History records for it, else what the results say (the Grand Final, the table's top and bottom, the cup final), else "To be decided".
+// opts.cupFinals: { 'summer cup': grandFinal(..., { cup: key }) } for this season's cups, by lower-case name.
+function liveCard(o, h, record) {
+  const at = (c, place) => record && h.awards.find(a => a.season === record.id && a.competition === c.id && a.place === place);
+  const cupOf = c => o.cupFinals?.[c.name.trim().toLowerCase()];
+  const mine = h.comps.filter(c => ['final', 'shield', 'spoon'].includes(c.source) || (c.source === 'cup' && cupOf(c) !== undefined) || at(c, 'winner') || at(c, 'runner_up'));
+  const one = c => c.source === 'shield' || c.source === 'spoon' || /spoon|shield/i.test(c.name);
+  const fromResults = (c, place) => {
+    const r = c.source === 'final' ? o.final : c.source === 'cup' ? cupOf(c) : c.source === 'shield' ? o.shield : c.source === 'spoon' ? o.spoon : null;
+    return place === 'winner' ? r?.winner : r?.runnerUp;
+  };
+  const side = (a, code) => {
+    if (a?.club) return who(a.club, o);
+    if (a?.past_team) { const p = h.past.find(x => x.id === a.past_team) || { name: 'Unknown team' }; return `<span class="ss-team"><span class="ss-badge" aria-hidden="true">${esc(p.code || initials(p.name))}</span><b>${esc(p.name)}</b></span>`; }
+    return code ? who(code, o) : pending;
+  };
+  const cupPic = c => (c.winner_art ? `<img class="ss-cup" src="${esc(o.trophy(at(c, 'winner')?.art_path || c.winner_art))}" alt="" loading="lazy">` : '');
+  const main = mine.find(c => c.source === 'final');
+  const done = main && (at(main, 'winner') || fromResults(main, 'winner'));
+  const body = mine.map(c => {
+    const w = at(c, 'winner'), wc = w ? null : fromResults(c, 'winner'), decided = w || wc;
+    const label = c.source === 'spoon' || /spoon/i.test(c.name) ? 'Last place' : 'Winner';
+    return `<p class="ss-comp">${esc(c.name)}</p><dl class="ss-rows">${row(label, side(w, wc), decided ? cupPic(c) : '')}`
+      + `${one(c) ? '' : row('Runner-up', side(at(c, 'runner_up'), at(c, 'runner_up') ? null : fromResults(c, 'runner_up')))}</dl>`;
+  }).join('');
+  return `<section class="lg-card ss is-current" aria-label="${esc(o.current.label)}"><header class="ss-head"><h3>${esc(o.current.label)}</h3>`
+    + `${o.current.live && !done ? '<span class="ss-pill is-live">In progress</span>' : '<span class="ss-pill">Finished</span>'}</header>${body}${preseasonLink(o)}</section>`;
 }
 
 const row = (label, html, cup = '') => `<div class="ss-row"><dt>${label}</dt><dd>${html}${cup}</dd></div>`;
@@ -86,7 +116,9 @@ export function seasonsView(o) {
   const won = a => a.season === record?.id && a.place === 'winner';
   const decided = record && h.awards.some(a => won(a) && (!main || a.competition === main.id));
   const early = record && !decided ? h.comps.filter(c => !['final', 'shield', 'spoon'].includes(c.source) && h.awards.some(a => won(a) && a.competition === c.id)) : [];
-  const current = decided ? pastCard(record, h, o, true) : currentCard({ ...o, final: o.final?.hiddenFinal ? null : o.final, early: early.length ? pastCard(record, { ...h, comps: early }, o, false, true) : '' });
+  const final = o.final?.hiddenFinal ? null : o.final;
+  const current = h?.comps.some(c => c.source) ? liveCard({ ...o, final }, h, record)   // History knows where each trophy comes from (0114)
+    : decided ? pastCard(record, h, o, true) : currentCard({ ...o, final: o.final?.hiddenFinal ? null : o.final, early: early.length ? pastCard(record, { ...h, comps: early }, o, false, true) : '' });
   const cardsOf = l => seasons.filter(s => leagueOf(s) === l && s !== record).map(s => pastCard(s, h, o));
   const group = (title, cards, tone) => `<div class="sc-group">${title ? `<h3 class="ss-league is-${tone}">${esc(title)}</h3>` : ''}<div class="sc-grid">${cards.join('')}</div></div>`;
   const groups = leagues.length
