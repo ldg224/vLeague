@@ -9,7 +9,7 @@ import { icon } from './icons.js';
 import { loadKits } from './kits-data.js';
 import { FIELD_SLOTS, kitName } from './kit.js';
 import { lookPicker, mountLookPicker } from './look-picker.js';
-import { PRESET_ROWS } from './looks.js';
+import { PRESET_ROWS, stageLook, STAGE_LOOK_KEYS } from './looks.js';
 const { melbourneToIso, toLocalInput, addDays, addMinutes, dateOf, timeOf, shiftIso, mondayOf, daysBetween, WEEK_MAX } = R;
 
 const ZONE = R.ZONE;
@@ -719,12 +719,17 @@ export async function mountFixtures(ctx) {
     }
     // the teams, or the stage of a final
     if (t.dataset.k === 'home_kit' || t.dataset.k === 'away_kit') return run('Set the kit', async tx => setFx(tx, f, { [t.dataset.k]: t.value || null }));
-    if (t.dataset.k === 'stage') return run('Set the stage', async tx => setFx(tx, f, { stage: t.value || null }));
+    // a knockout stage dresses the match in its stage's look (Summer Cup semi-final / Final, Elimination final), unless the match has a look of its own
+    if (t.dataset.k === 'stage') {
+      const stage = t.value || null, patch = { stage }, cupLook = cups.find(c => c.key === f.cup)?.settings?.look || null;
+      if (hasFxLook && (!f.look || f.look === cupLook || STAGE_LOOK_KEYS.includes(f.look))) patch.look = stageLook(f.cup, stage) || (f.cup ? cupLook : null);
+      return run('Set the stage', async tx => setFx(tx, f, patch));
+    }
     // a cup: tagging a match gives it the cup's look (unless it has its own); taking it out of the cup drops that look and any cup stage
     if (t.dataset.k === 'cup') {
       const cup = cups.find(c => c.key === t.value), was = cups.find(c => c.key === f.cup), cupLook = c => c?.settings?.look || null;
       const patch = { cup: cup ? cup.key : null };
-      if (hasFxLook) { if (cup && (!f.look || f.look === cupLook(was))) patch.look = cupLook(cup) || f.look || null; else if (!cup && f.look && f.look === cupLook(was)) patch.look = null; }
+      if (hasFxLook) { if (cup && (!f.look || f.look === cupLook(was))) patch.look = cupLook(cup) || f.look || null; else if (!cup && f.look && (f.look === cupLook(was) || STAGE_LOOK_KEYS.includes(f.look))) patch.look = null; }
       if (!cup && f.stage && round(f.week).kind !== 'finals') patch.stage = null;
       return run(cup ? `Put the match in the ${cup.name}` : 'Take the match out of the cup', async tx => setFx(tx, f, patch));
     }

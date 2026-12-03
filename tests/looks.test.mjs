@@ -2,14 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { PRESETS, PRESET_ROWS, FX, ART, SPILL, EVENT_LOOKS, SCENES, isEventLook, spillOf, stageName, boardOf, pageSpillInk, artOf, resolveLook, cleanTheme, themeVars, fxHtml, swatch, fxNames, starPoints } from '../js/looks.js';
+import { PRESETS, PRESET_ROWS, FX, ART, SPILL, EVENT_LOOKS, SCENES, STAGE_LOOKS, STAGE_LOOK_KEYS, stageLook, isEventLook, spillOf, stageName, boardOf, pageSpillInk, artOf, resolveLook, cleanTheme, themeVars, fxHtml, swatch, fxNames, starPoints } from '../js/looks.js';
 import { lookInfo, scoreboard } from '../js/scoreboard.js';
 
 test('only the events change the match page: a normal week does not', () => {
   assert.equal(isEventLook('classic'), false);
   assert.equal(isEventLook('christmas'), false);
   assert.equal(isEventLook(undefined), false);
-  assert.deepEqual([...EVENT_LOOKS].sort(), ['australia_day', 'derby', 'festive', 'finals', 'grand_final', 'last_round', 'lunar_new_year', 'movember', 'new_year', 'opening_week', 'spring_blossom', 'summer_cup', 'summer_festive', 'third_place']);
+  assert.deepEqual([...EVENT_LOOKS].sort(), ['australia_day', 'derby', 'festive', 'finals', 'grand_final', 'last_round', 'lunar_new_year', 'movember', 'new_year', 'opening_week', 'spring_blossom', 'summer_cup', 'summer_cup_final', 'summer_cup_semi', 'summer_festive', 'third_place', 'elimination_final'].sort());
 });
 
 test('every event has a scene whose pictures are in the repo, and board colours', () => {
@@ -127,4 +127,13 @@ test('the Editor previews: every look has a swatch and a note about its effects'
   }
   assert.deepEqual(fxNames(resolveLook('new_year', null)), ['Falling confetti', 'Sparkle']);
   assert.deepEqual(fxNames(resolveLook('classic', { settings: {} })), []);
+});
+
+test('a knockout stage picks its look: Summer Cup semi-final and Final, the league Elimination final; other stages keep the round look', () => {
+  assert.equal(stageLook('summer_2026', 'SF'), 'summer_cup_semi');
+  assert.equal(stageLook('summer_2026', 'GF'), 'summer_cup_final');
+  assert.equal(stageLook(null, 'EF'), 'elimination_final');
+  assert.equal(stageLook(null, 'SF'), null); assert.equal(stageLook(null, 'GF'), null); assert.equal(stageLook('summer_2026', null), null);
+  for (const k of STAGE_LOOK_KEYS) { assert.ok(PRESETS[k], k); assert.ok(isEventLook(k), k); }
+  assert.deepEqual(Object.keys(STAGE_LOOKS).sort(), ['cup', 'league']);
 });

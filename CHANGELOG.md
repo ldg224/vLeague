@@ -3,6 +3,16 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## Unreleased (planned 1.56.0)
+
+Headlines: Summer Cup semi-final, Summer Cup Final and Elimination Final looks
+
+**Added:** three scoreboard looks, on the match page, the video score bug and in the Editor's look picker. **Summer Cup Semi-final:** the cup's ocean board with a coral edge and glow, floodlight beams and sparkles; the sun and a small trophy on the match page. **Summer Cup Final:** gold edge, score and plate, a coral clock, gold ticker tape and confetti; a big trophy and the sun. **Elimination Final:** vLeague navy with a silver plate and edge, a step below the Finals' gold; a trophy and crossed swords.
+
+**Changed:** in Editor, Fixtures, setting a Summer Cup match's stage to Semi-final or Final gives it that look, and a league match set to Elimination final gets the Elimination Final look (unless the match has a look of its own picked by hand). Clearing the stage puts the cup's look back.
+
+Database change: none (the Editor adds the three `looks` rows by itself the first time it opens).
+
 ## 1.55.1 (2026-12-03)
 
 Headlines: the Seasons tab shows this season's trophies from History

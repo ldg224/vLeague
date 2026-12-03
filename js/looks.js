@@ -64,8 +64,13 @@ export function boardOf(look) {
 export const stageName = fx => (fx?.cup && fx?.stage ? ({ SF: `${fx.cup_name || 'Summer Cup'} semi-final`, GF: `${fx.cup_name || 'Summer Cup'} Final` })[fx.stage] || null
   : ({ EF: 'Elimination final', SF: 'Semi-final', TP: 'Third place final', GF: 'Grand Final' })[fx?.stage] || null);
 
+// The look a knockout takes when the Editor sets its stage: a cup match by stage, the league's Elimination final. Other stages keep the round's look.
+export const STAGE_LOOKS = { cup: { SF: 'summer_cup_semi', GF: 'summer_cup_final' }, league: { EF: 'elimination_final' } };
+export const stageLook = (cup, stage) => (stage ? (cup ? STAGE_LOOKS.cup : STAGE_LOOKS.league)[stage] || null : null);
+export const STAGE_LOOK_KEYS = [...Object.values(STAGE_LOOKS.cup), ...Object.values(STAGE_LOOKS.league)];
+
 // The looks that dress the match page (the user's list, 5 Nov 2026). Any other look, Classic included, leaves the page as it always was.
-export const EVENT_LOOKS = ['summer_cup', 'summer_festive', 'opening_week', 'spring_blossom', 'movember', 'derby', 'festive', 'new_year', 'australia_day', 'last_round', 'finals', 'third_place', 'grand_final', 'lunar_new_year'];
+export const EVENT_LOOKS = ['summer_cup', 'summer_festive', 'summer_cup_semi', 'summer_cup_final', 'elimination_final', 'opening_week', 'spring_blossom', 'movember', 'derby', 'festive', 'new_year', 'australia_day', 'last_round', 'finals', 'third_place', 'grand_final', 'lunar_new_year'];
 export const isEventLook = key => EVENT_LOOKS.includes(key);
 
 // What stands in the bottom corners of an event's match page (assets/looks, Fluent Emoji 3D, MIT): side, height and distance from the edge in px at desktop size, later ones
@@ -84,6 +89,9 @@ export const SCENES = {
   third_place: { props: [PROP('3rd_place_medal', 'right', 150)] },
   grand_final: { props: [PROP('trophy', 'right', 230), PROP('1st_place_medal', 'left', 120)] },
   summer_cup: { props: [PROP('sun', 'right', 170), PROP('soccer_ball', 'left', 76)] },
+  summer_cup_semi: { props: [PROP('sun', 'right', 170), PROP('trophy', 'left', 96)] },
+  summer_cup_final: { props: [PROP('trophy', 'right', 230), PROP('sun', 'left', 130)] },
+  elimination_final: { props: [PROP('trophy', 'right', 150), PROP('crossed_swords', 'left', 100)] },
   summer_festive: { props: [PROP('christmas_tree', 'right', 240, 56, { lights: true }), PROP('wrapped_gift', 'right', 80, 16), PROP('sun', 'left', 120)] },
   lunar_new_year: { props: [PROP('red_paper_lantern', 'right', 170, 92), PROP('red_paper_lantern', 'right', 120, 20), PROP('firecracker', 'left', 110)] },
 };
@@ -110,6 +118,22 @@ export const PRESETS = {
   summer_festive: {
     name: 'Festive Summer Cup', banner: 'SUMMER CUP', accent: '#c4213f',
     theme: { bg: ['#0b2f3a', '#061a21'], edge: '#ffb627', ink: '#fff3df', score: ['#ffffff', '#ffe3b0'], plate: ['#c4213f', '#ff6b4a'], plateInk: '#ffffff', glow: '#ffb627', clock: '#22b8b0', clockInk: '#061a21', fx: ['lights', 'snow'], spill: 'snow' },
+  },
+  // The Summer Cup knockouts (the user, 4 Dec 2026). Semi-final: the cup's ocean board turned up, a coral edge and glow, floodlight beams. Final: gold
+  // everything (edge, score, plate), a coral clock, gold ticker tape.
+  summer_cup_semi: {
+    name: 'Summer Cup Semi-final', banner: 'SUMMER CUP SEMI-FINAL', accent: '#ff6b4a',
+    theme: { bg: ['#0d3644', '#04141a'], edge: '#ff6b4a', ink: '#fff3df', score: ['#ffffff', '#ffd9a0'], plate: ['#ff6b4a', '#ffb627'], plateInk: '#061a21', glow: '#ff6b4a', clock: '#22b8b0', clockInk: '#061a21', fx: ['shine', 'sparkle'], art: 'beams', spill: 'glints' },
+  },
+  summer_cup_final: {
+    name: 'Summer Cup Final', banner: 'SUMMER CUP FINAL', accent: '#ffb627',
+    theme: { bg: ['#0b2f3a', '#030d11'], edge: '#ffd76a', ink: '#fff3df', score: ['#fff3c4', '#ffb627'], plate: ['#ffe08a', '#ffb627'], plateInk: '#061a21', glow: '#ffb627', clock: '#ff6b4a', clockInk: '#ffffff', fx: ['shine', 'sparkle', 'confetti'], art: 'beams', spill: 'gold' },
+  },
+  // The league's Elimination Finals (the first week of the six-club finals, 1.49.0): win or go home. vLeague navy with a silver plate and edge, a
+  // step below the Finals' gold and the Grand Final's.
+  elimination_final: {
+    name: 'Elimination Final', banner: 'ELIMINATION FINAL', accent: '#c0c8d4',
+    theme: { bg: ['#152238', '#070c16'], edge: '#c0c8d4', ink: '#f2f5fa', score: ['#ffffff', '#c8d2e0'], plate: ['#e6ebf2', '#aab6c6'], plateInk: '#0b1424', glow: '#90caf9', clock: '#42a5f5', clockInk: '#04142b', fx: ['shine'], art: 'beams', spill: 'glints' },
   },
   summer_cup: {
     name: 'Summer Cup', banner: 'SUMMER CUP', accent: '#ff6b4a',
