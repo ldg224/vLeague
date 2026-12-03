@@ -91,6 +91,12 @@ if (ctx) {
       season.wage_bills = Object.fromEntries(season.teams.map((t, i) => [t.code, i === 1 ? 131200 : i === 4 ? 126800 : 112000 + i * 1300]));
       if (params.get('cap') === 'applied') season.adjustments = [{ team: season.teams[1].code, points: -3, reason: 'Cap penalty' }, { team: season.teams[4].code, points: -1, reason: 'Cap penalty' }];
     }
+    // &tbc: the last two demo matches become finals before their teams are known (1.57.0): "Game 3" with words for a side, "Game 4" with words for both
+    if (params.has('tbc')) {
+      const [g3, g4] = season.fixtures.filter(f => !f.test).slice(-2);
+      if (g3) Object.assign(g3, { home: null, home_label: 'Winner Game 1', name: 'Game 3', result: undefined });
+      if (g4) Object.assign(g4, { home: null, away: null, home_label: 'Winner Game 2', away_label: 'Loser Game 3', name: 'Game 4', result: undefined });
+    }
     // &cup: the Summer Cup's real groups (S-51) on the demo league, every demo match between two clubs of one group counting as a cup match
     if (params.has('cup')) {
       const codes = new Set(season.teams.map(t => t.code)), groups = Object.fromEntries(Object.entries({ A: ['SSF', 'TUR', 'DTP', 'LFC'], B: ['VVS', 'PRF', 'CFC', 'NGY'], C: ['LAU', 'SKS', 'CCF'] }).map(([k, v]) => [k, v.filter(c => codes.has(c))]));

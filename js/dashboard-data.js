@@ -47,7 +47,7 @@ export async function loadSeason() {
   const soft = q => Promise.resolve(q).then(r => (r?.error ? null : r?.data ?? null), () => null);
   const [cl, fx, rs, players, rd, lk, wn, adj, capRow, feeRows, cupRows, cupGroups] = await Promise.all([
     c.from('clubs').select('code, name, short_name, colour, crest_path, manager_name, status').order('name'),
-    c.from('fixtures').select('id, week, home, away, starts_at, stage, postponed, window_id, look, cup').order('week').order('starts_at').range(0, 1999),
+    c.from('fixtures').select('id, week, home, away, starts_at, stage, postponed, window_id, look, cup, name, home_label, away_label').order('week').order('starts_at').range(0, 1999),
     c.from('results').select('fixture, summary, file').range(0, 1999),
     loadPlayers().catch(() => []),
     c.from('rounds').select('*'), c.from('looks').select('key, name, settings'), c.from('match_windows').select('id, look').range(0, 1999),
@@ -77,10 +77,14 @@ export async function loadSeason() {
       groups: (cupGroups || []).filter(g => g.cup === x.key).reduce((o, g) => { (o[g.grp] ??= []).push(g.club); return o; }, {}) })),
     teams: cl.data.map(x => ({ code: x.code, name: x.name, short_name: x.short_name, colour: x.colour || '#475569', manager: x.manager_name || '',
       ...(x.status === 'withdrawn' || x.status === 'pending' ? { withdrawn: true } : {}) })),
-    fixtures: fx.data.map(f => ({ id: f.id, week: f.week, ...(f.week === 99 ? { test: true } : {}), look: lookOf(f), round: labels.get(f.week).label, ...(rounds.get(f.week)?.counts_for_ladder === false || rounds.get(f.week)?.kind === 'preseason' ? { exhibition: true } : {}), ...(rounds.get(f.week)?.kind === 'preseason' ? { preseason: true } : {}), ...(labels.get(f.week).name ? { round_name: labels.get(f.week).name } : {}), home: f.home, away: f.away, ...(f.starts_at ? melbParts(f.starts_at) : {}),
+    fixtures: fx.data.map(f => ({ id: f.id, week: f.week, ...(f.week === 99 ? { test: true } : {}), look: lookOf(f), round: labels.get(f.week).label, ...(rounds.get(f.week)?.counts_for_ladder === false || rounds.get(f.week)?.kind === 'preseason' ? { exhibition: true } : {}), ...(rounds.get(f.week)?.kind === 'preseason' ? { preseason: true } : {}), ...(labels.get(f.week).name ? { round_name: labels.get(f.week).name } : {}), home: f.home, away: f.away, ...(f.name ? { name: f.name } : {}), ...(!f.home ? { home_label: f.home_label || 'To be decided' } : {}), ...(!f.away ? { away_label: f.away_label || 'To be decided' } : {}), ...(f.starts_at ? melbParts(f.starts_at) : {}),
       ...(f.stage ? { stage: f.stage } : {}), ...(f.cup ? { cup: f.cup, cup_name: (cupRows || []).find(x => x.key === f.cup)?.name || 'Summer Cup' } : {}), ...(f.postponed ? { postponed: true } : {}), ...(result.has(f.id) ? { result: result.get(f.id) } : {}) })),
   };
 }
+
+// A side of a match with no club yet (a final before the teams are known, 1.57.0) shows the office's words, such as "Winner Game 1".
+export const sideText = (fx, side) => fx?.[`${side}_label`] || 'To be decided';
+export const teamsKnown = fx => !!(fx?.home && fx?.away);
 
 // ---------- Time and status ----------
 

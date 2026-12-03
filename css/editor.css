@@ -649,6 +649,14 @@ span.hi-pic svg { width: 45%; height: 45%; }
 .fx-v { color: var(--faint); font: 700 var(--fs-s) var(--font); text-transform: uppercase; }
 .fx-ko { display: grid; gap: 4px; color: var(--muted); font: 600 var(--fs-xs) var(--font); text-transform: uppercase; letter-spacing: .05em; }
 .fx-ko input { width: 100%; font-weight: 500; text-transform: none; letter-spacing: 0; }
+/* A match's name ("Game 1") and a side typed as words until the club is known ("Winner Game 1"), 1.57.0 */
+.fx-title { display: grid; gap: 4px; color: var(--muted); font: 600 var(--fs-xs) var(--font); text-transform: uppercase; letter-spacing: .05em; }
+.fx-title input { width: 100%; font-weight: 600; text-transform: none; letter-spacing: 0; }
+.fx-side { display: grid; gap: 6px; min-width: 0; }
+.fx-row .fx-teams:has(.fx-side) { grid-template-columns: minmax(0, 1fr); gap: 4px; }   /* words need the width: home over away */
+.fx-row .fx-teams:has(.fx-side) > .fx-v { justify-self: center; }
+.fx-side select { width: 100%; min-width: 0; color: var(--muted); font-weight: 500; }
+.fx-side input { width: 100%; min-width: 0; font-weight: 600; border-style: dashed; }
 .fx-row .fx-kits { flex: none; display: grid; gap: 6px; }
 .fx-row .fx-btns { margin-top: 2px; }
 .fx-row > select[data-k="stage"] { width: 100%; }

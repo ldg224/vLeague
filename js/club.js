@@ -213,11 +213,14 @@ async function teamSheet(box, { club, squad, userId, season }) {
   const hiddenIds = new Set((season.fixtures || []).filter(f => spoilerHidden(f, season)).map(f => f.id));
   const ordinal = n => `${n}${[, 'st', 'nd', 'rd'][(n % 100 >> 3) ^ 1 && n % 10] || 'th'}`;
   const chipsOf = form => (form.length ? `<span class="tb-form" role="img" aria-label="Last ${form.length}: ${form.join(', ')}">${form.map((o, i) => `<abbr class="res-${o}${i === form.length - 1 ? ' is-latest' : ''}" title="${o}">${o}</abbr>`).join('')}</span>` : '');
+  const oppName = (f, home) => { const o = home ? f.away : f.home; return o ? teamName(o) : (home ? f.away_label : f.home_label) || 'To be decided'; };
   function fixtureRow(f, now) {
     const home = f.home === club.code, opp = home ? f.away : f.home, k = kickoff(f), st = status(f, season, now), done = st === 'ft' && f.result;
     const mine = done ? (home ? f.result.home : f.result.away) : null, theirs = done ? (home ? f.result.away : f.result.home) : null;
     const right = done ? (hiddenIds.has(f.id) ? '<span class="ov-hidden">Hidden</span>' : `<span class="ov-score res-${mine > theirs ? 'W' : mine < theirs ? 'L' : 'D'}">${mine}–${theirs}</span>`) : st === 'live' ? '<span class="ov-live">Live</span>' : `<span class="ov-when">${k ? esc(when(k, now)) : 'TBC'}</span>`;
-    return `<a class="ov-fx" href="${esc(matchUrl(f))}"><img src="${esc(crestOf(opp))}" alt="" width="24" height="24" onerror="this.style.visibility='hidden'"><span class="ov-fx-name"><b>${esc(teamName(opp))}</b><small>${home ? 'Home' : 'Away'}${f.round ? ` · ${esc(f.round)}` : ''}</small></span>${right}</a>`;
+    // a final's other side may still be the office's words ("Winner Game 1", 1.57.0): a blank badge and the words
+    const badge = opp ? `<img src="${esc(crestOf(opp))}" alt="" width="24" height="24" onerror="this.style.visibility='hidden'">` : '<span class="crest is-tbc" style="--s:24px" aria-hidden="true"></span>';
+    return `<a class="ov-fx" href="${esc(matchUrl(f))}">${badge}<span class="ov-fx-name"><b>${esc(oppName(f, home))}</b><small>${home ? 'Home' : 'Away'}${f.round ? ` · ${esc(f.round)}` : ''}${f.name ? ` · ${esc(f.name)}` : ''}</small></span>${right}</a>`;
   }
   function drawInfo(now = new Date()) {
     const scope = scopeNow(season, now), rows = tableRows(season, { hidden: hiddenIds, now, scope }), me = rows.find(r => r.team.code === club.code);
@@ -403,7 +406,7 @@ async function teamSheet(box, { club, squad, userId, season }) {
       ${rounds.map(r => {
         const home = r.fx.home === club.code, opp = home ? r.fx.away : r.fx.home, k = kickoff(r.fx), sub = submitted.get(r.week);
         return `<label class="ts-round${pickWeek === r.week ? ' on' : ''}${season?.rounds?.[r.week]?.preseason ? ' ps-row' : ''}"><input type="radio" name="sub-week" value="${r.week}" ${pickWeek === r.week ? 'checked' : ''}>
-          <span class="ts-round-main"><b>${esc(wk(r.week))}${season?.rounds?.[r.week]?.preseason ? tag : ''}</b><span>${home ? 'v' : 'at'} ${esc(teamName(opp))}${k ? ` · ${esc(when(k, now))}` : ''}</span><small>Locks ${esc(when(r.locks, now))}</small></span>
+          <span class="ts-round-main"><b>${esc(wk(r.week))}${season?.rounds?.[r.week]?.preseason ? tag : ''}</b><span>${home ? 'v' : 'at'} ${esc(oppName(r.fx, home))}${k ? ` · ${esc(when(k, now))}` : ''}</span><small>Locks ${esc(when(r.locks, now))}</small></span>
           <span class="ts-round-state">${sub ? `Submitted<button type="button" class="link-btn" data-withdraw="${r.week}">Withdraw</button>` : 'Not submitted'}</span></label>`;
       }).join('')}</fieldset>
       ${boostSwitch()}

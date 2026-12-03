@@ -317,7 +317,7 @@ function nextGames(r, t) {
   const c = r.c, S = r.season, now = kickoff(r.fx) || new Date(0), k = easeOut(t / 0.6);
   r.bg(0.88); r.stripes(t, 0.4);
   r.text('NEXT UP', W / 2, 150, { size: 50, weight: 900, align: 'center', colour: LIME, spacing: 12, alpha: k });
-  const teamOf = code => S?.teams?.find(x => x.code === code) || { code, name: code, colour: '#1e88e5' };
+  const teamOf = code => S?.teams?.find(x => x.code === code) || { code, name: code || '', colour: '#1e88e5' };
   const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'], MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   const when = d => { const h = d.getHours(), m = d.getMinutes(); return `${DAYS[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}  ·  ${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
   [r.home, r.away].forEach((team, i) => {
@@ -329,9 +329,11 @@ function nextGames(r, t) {
     r.logoAt(team, W / 2 - 600, y + 125, 170);
     r.text(team.name.toUpperCase(), W / 2 - 470, y + 95, { size: 46, weight: 900 });
     if (next) {
-      const opp = teamOf(next.home === team.code ? next.away : next.home), home = next.home === team.code;
+      const home = next.home === team.code, oc = home ? next.away : next.home;
+      // a final whose other side isn't known yet shows the office's words ("Winner Game 1") on a grey badge marked "?" (1.57.0)
+      const opp = oc ? teamOf(oc) : { code: '?', name: (home ? next.away_label : next.home_label) || 'To be decided', colour: '#5f6b7a' };
       r.text(`${home ? 'HOME TO' : 'AWAY AT'}  ${opp.name.toUpperCase()}`, W / 2 - 470, y + 160, { size: 36, weight: 800, colour: 'rgba(255,255,255,.85)' });
-      r.text(`${next.round ? `${String(next.round).toUpperCase()}  ·  ` : ''}${when(kickoff(next))}`, W / 2 - 470, y + 212, { size: 28, weight: 800, colour: LIME, spacing: 2 });
+      r.text(`${next.round ? `${String(next.round).toUpperCase()}  ·  ` : ''}${next.name ? `${String(next.name).toUpperCase()}  ·  ` : ''}${when(kickoff(next))}`, W / 2 - 470, y + 212, { size: 28, weight: 800, colour: LIME, spacing: 2 });
       c.fillStyle = safeColour(opp.colour); c.beginPath(); c.arc(W / 2 + 640, y + 125, 56, 0, TAU); c.fill();
       r.text(opp.code, W / 2 + 640, y + 138, { size: 34, weight: 900, align: 'center', colour: onColour(safeColour(opp.colour)) });
     } else r.text('SEASON OVER', W / 2 - 470, y + 170, { size: 36, weight: 800, colour: 'rgba(255,255,255,.7)' });

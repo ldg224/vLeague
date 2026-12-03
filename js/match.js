@@ -75,6 +75,7 @@ try {
   demo = q.has('demo') && (preview || prof?.role === 'office') ? Number(q.get('demo') || 6) : null;
   if (demo != null) season = demoMatchSeason(rows, demo);
   if (demo != null && preview && q.has('pre')) season.fixtures.forEach(f => { f.preseason = true; f.exhibition = true; });   // localhost only: look at a preseason match page
+  if (demo != null && preview && q.has('tbc')) Object.assign(season.fixtures.find(f => String(f.id) === String(id)) || season.fixtures[0], { home: null, home_label: 'Winner Game 1', name: 'Game 3', result: undefined });   // localhost only: the match as a final before its teams are known (1.57.0)
   if (demo != null && q.get('boost')) for (const code of q.get('boost').split(',')) if (season.demoSheets[code]) season.demoSheets[code].boost = true;   // the demo (localhost or the office): ?boost=CCF,SKS to watch the Boosted Captain entrance
   if (demo != null && q.get('items')) for (const pair of q.get('items').split(',')) {   // the demo: ?items=CCF:golden_captain,SKS:sports_drink shows match items (S-53); a player item goes on the first outfield player
     const [code, item] = pair.split(':'), s = season.demoSheets[code];
@@ -123,14 +124,18 @@ try {
 main.setAttribute('aria-busy', 'false');
 
 function start() {
-  const home = teamOf(season, fx.home), away = teamOf(season, fx.away);
+  // A final before its teams are known (1.57.0): a side can be the office's words ("Winner Game 1") instead of a club. The page then shows the
+  // match's name, time and the words, and keeps the preview, line-ups and head-to-head until both clubs are in.
+  const tbc = !fx.home || !fx.away;
+  const sideTeam = k => (fx[k] ? teamOf(season, fx[k]) : { code: '', name: fx[`${k}_label`] || 'To be decided', colour: '#5f6b7a', tbc: true });
+  const home = sideTeam('home'), away = sideTeam('away');
   const club = code => rows.find(c => c.code === code);
   const state = () => {
     const now = demo != null ? new Date(q.get('now') || '2027-01-01T00:00:00') : new Date();   // the demo's matches are dated in the coming days: seen after all of them by default, or ?now=2026-10-14T12:00
     const st = (preview || demo != null) && q.has('as-upcoming') ? 'upcoming' : status(fx, season, now);   // as-upcoming: localhost or demo only, to see the Preview tab on a played match
     return { now, st, played: st === 'live' || st === 'ft', hid: spoilerHidden(fx, season, now) };
   };
-  const tabsFor = st => (st === 'live' || st === 'ft' ? TABS.played : TABS.upcoming);
+  const tabsFor = st => (tbc ? [['preview', 'Preview']] : st === 'live' || st === 'ft' ? TABS.played : TABS.upcoming);
   const tabNow = st => { const t = location.hash.slice(1), list = tabsFor(st); return list.some(x => x[0] === t) ? t : list[0][0]; };
   const redsOf = code => (fx.result?.cards || []).filter(c => c.team === code && (c.card === 'red' || c.card === 'second_yellow')).length;
 
@@ -198,6 +203,7 @@ function start() {
   const header = s => {
     const k = kickoff(fx), ground = club(fx.home)?.stadium || '', list = tabsFor(s.st), cur = tabNow(s.st);
     const side = (code, t, cls) => {
+      if (t.tbc) return `<span class="mh-team ${cls} is-tbc"><span class="mh-nm"><b class="mh-name"><span class="mh-full">${esc(t.name)}</span><span class="mh-short">${esc(t.name)}</span></b></span><span class="mh-badge"><span class="crest is-tbc" style="--s:88px" aria-hidden="true"></span></span></span>`;
       const mgr = club(code)?.manager_name || '';
       return `<a class="mh-team ${cls}" href="team.html?c=${esc(code)}"><span class="mh-nm"><b class="mh-name"><span class="mh-full">${esc(fullNameOf(t))}</span><span class="mh-short">${esc(nameOf(t))}</span></b>${mgr ? `<small class="mh-mgr">${esc(mgr)}</small>` : ''}</span>`
         + `<span class="mh-badge">${crest(t, 88)}</span></a>`;
@@ -205,7 +211,7 @@ function start() {
     const ghost = (code, t, cls) => `<span class="mh-ghost ${cls}" aria-hidden="true"><b class="mh-full">${esc(fullNameOf(t))}</b><b class="mh-code">${esc(code)}</b></span>`;
     return `<section class="lg-card mh-head${fx.preseason ? ' is-pre' : ''}${look ? ` has-look look-${esc(look.key)}` : ''}" aria-label="Match"${look ? ` style="${lookVars()}"` : ''}>
       <div class="mh-band">${look ? `<canvas class="mh-art" aria-hidden="true"></canvas>${SCENES[look.key]?.fireworks ? '<canvas class="mh-fire" aria-hidden="true"></canvas>' : ''}` : ''}
-        <p class="mh-round">${look ? esc(plateText()) : esc(fx.round || `Round ${fx.week}`)}${fx.preseason ? tag : ''}</p>
+        <p class="mh-round">${look ? esc(plateText()) : esc(fx.round || `Round ${fx.week}`)}${fx.name ? ` · ${esc(fx.name)}` : ''}${fx.preseason ? tag : ''}</p>
         <p class="mh-info">${k ? `<span>${icon('calendar-days')}${esc(when(k))}</span>` : ''}${ground ? `<span>${icon('map-pin')}${esc(ground)}</span>` : ''}</p>
         <div class="mh-teams">${ghost(fx.home, home, 'is-home')}${ghost(fx.away, away, 'is-away')}${side(fx.home, home, 'is-home')}<div class="mh-mid">${middle(s)}</div>${side(fx.away, away, 'is-away')}</div>
         ${scorers(s)}
@@ -242,6 +248,7 @@ function start() {
     const sheets = chanceSheets.length ? chanceSheets.filter(r => r.week === fx.week) : own;   // the same sheets the fixtures and matches pages use, so the win chance agrees everywhere
     const sctx = { st: s.st, club, team, crest, accent: acc, hide: f => spoilerHidden(f, season, s.now), now: s.now, sheets };
     let main, extra = '';
+    if (tbc) return { main: `<section class="lg-card mh-soon"><p class="empty">The teams for this match aren’t decided yet. The preview, line-ups and win chances show once both clubs are in.</p></section>`, chance: '', venue: '', extra: '' };
     if (tab === 'preview') {
       const form = formCard(season, fx, { club, team, crest, hide: sctx.hide, url: matchUrl }, s.now);
       formHidden = form.hidden;
@@ -285,11 +292,11 @@ function start() {
   const shotMap = { sel: null, period: 'all' };   // the shot map's picks, kept across redraws
   const draw = () => {
     const s = state();
-    document.title = `${nameOf(home)} v ${nameOf(away)} | vLeague`;
+    document.title = `${fx.name ? `${fx.name}: ` : ''}${home.tbc ? home.name : nameOf(home)} v ${away.tbc ? away.name : nameOf(away)} | vLeague`;
     const ha = acc(fx.home), aa = acc(fx.away), page = document.getElementById('mh'), b = body(s);
     if (ha) page.style.setProperty('--ha', ha); if (aa) page.style.setProperty('--aa', aa);
     // The header is the match's scoreboard, so it wears this match's shirts. The cards under it keep the clubs' own colours.
-    const worn = wear(), head = document.getElementById('mh-head'), hw = accentOf(worn.home.field?.main), aw = accentOf(worn.away.field?.main);
+    const worn = tbc ? { home: {}, away: {} } : wear(), head = document.getElementById('mh-head'), hw = accentOf(worn.home.field?.main), aw = accentOf(worn.away.field?.main);
     if (hw) head.style.setProperty('--ha', hw); else head.style.removeProperty('--ha');
     if (aw) head.style.setProperty('--aa', aw); else head.style.removeProperty('--aa');
     // Header, content and side column are painted apart, so a pill or a tab only redraws what it changes: the header's colour washes keep drifting and the
@@ -336,10 +343,12 @@ function start() {
     // The event's confetti, fireworks and props on the page. They hold still while the video plays, as the silk and the contour lines do, so the picture doesn't stutter.
     startPageLook(look,document.documentElement.dataset.theme === 'light' ? 'light' : 'dark', { paused: () => Boolean(viewer?.playing || viewer?.tactical?.playing) });
   }
-  loadLineups(fx, season, rows, { fake: preview && q.has('fake'), mine: mine?.code || null }).then(l => { lineups = l; draw(); }).catch(() => { lineups = { home: { sheet: null, locked: false }, away: { sheet: null, locked: false }, kits: {} }; draw(); });
-  Promise.all([loadKits(), loadFixtureKits(fx.id, fx.home, fx.away)]).then(([k, e]) => { kitsAll = k; editorKits = e; draw(); });
-  loadChanceSheets().then(x => { chanceSheets = x; draw(); });
-  loadHistory().then(h => { history = h; draw(); }).catch(() => {});   // the league's past seasons, for the Insights
+  if (!tbc) {   // nothing to load for a final whose clubs aren't in yet (1.57.0)
+    loadLineups(fx, season, rows, { fake: preview && q.has('fake'), mine: mine?.code || null }).then(l => { lineups = l; draw(); }).catch(() => { lineups = { home: { sheet: null, locked: false }, away: { sheet: null, locked: false }, kits: {} }; draw(); });
+    Promise.all([loadKits(), loadFixtureKits(fx.id, fx.home, fx.away)]).then(([k, e]) => { kitsAll = k; editorKits = e; draw(); });
+    loadChanceSheets().then(x => { chanceSheets = x; draw(); });
+    loadHistory().then(h => { history = h; draw(); }).catch(() => {});   // the league's past seasons, for the Insights
+  }
   addEventListener('hashchange', draw);
   main.addEventListener('click', e => { if (shotMapClick(e.target, shotMap)) draw(); });
   main.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-sm-shot]')) { e.preventDefault(); if (shotMapClick(e.target, shotMap)) draw(); } });

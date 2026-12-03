@@ -69,6 +69,8 @@ type Row = { user_id: string; email: string; name: string; kind: string; key: st
 type Season = { teams: any[]; players: any[]; fixtures: any[] };
 
 const teamName = (s: Season | null, code: string) => s?.teams.find(t => t.code === code)?.name || code;
+// A side of a match: its club, or the office's words while a final's club isn't known yet ("Winner Game 1", migration 0115).
+const sideName = (s: Season | null, f: any, k: 'home' | 'away') => (f[k] ? teamName(s, f[k]) : f[`${k}_label`] || 'To be decided');
 const fixtureOf = (s: Season | null, club: string, week: number) =>
   s?.fixtures.find(f => f.week === week && (f.home === club || f.away === club)) || null;
 const kickoff = (f: any) => new Date(f.starts_at);
@@ -79,7 +81,7 @@ async function loadSeason(admin: any): Promise<Season | null> {
   const [clubs, players, fixtures, results] = await Promise.all([
     admin.from('clubs').select('code, name'),
     admin.from('players').select('id, name'),
-    admin.from('fixtures').select('id, week, home, away, starts_at, postponed').range(0, 1999),
+    admin.from('fixtures').select('id, week, home, away, home_label, away_label, starts_at, postponed').range(0, 1999),
     admin.from('results').select('fixture, summary').range(0, 1999),
   ]);
   if (clubs.error || players.error || fixtures.error || results.error) return null;
@@ -98,7 +100,7 @@ async function compose(r: Row, s: Season | null, admin: any): Promise<Mail | nul
   const d = r.data;
   if (r.kind === 'deadline') {
     const fx = fixtureOf(s, d.club, d.week);
-    const vs = fx ? `${teamName(s, fx.home)} v ${teamName(s, fx.away)}` : `week ${d.week}`;
+    const vs = fx ? `${sideName(s, fx, 'home')} v ${sideName(s, fx, 'away')}` : `week ${d.week}`;
     return {
       subject: `Pick your XI: week ${d.week} locks ${shortWhen(d.locks_at)}`,
       heading: `Pick your XI for week ${d.week}`,
@@ -119,6 +121,7 @@ async function compose(r: Row, s: Season | null, admin: any): Promise<Mail | nul
     const fx = fixtureOf(s, d.club, d.week);
     if (!fx) return null;
     const opp = fx.home === d.club ? fx.away : fx.home;
+    if (!opp) return null;   // the other side isn't known yet: no line-up to show
     const { data: sheet } = await admin.from('week_sheets').select('*').eq('week', d.week).eq('club', opp).maybeSingle();
     const names = new Map((s?.players || []).map((p: any) => [String(p.id), p.name]));
     const xi = sheet && Object.keys(sheet.lineup || {}).length

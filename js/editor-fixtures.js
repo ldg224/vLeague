@@ -45,6 +45,7 @@ export async function mountFixtures(ctx) {
 
   // ---------------------------------------------------------------- state
   let fixtures = [], results = new Map(), rounds = [], looks = [], deadlines = new Map(), sheets = [];
+  let hasLabels = false;   // a match's name and words instead of a club (0115_fixture_labels.sql)
   let busy = false, msg = '', msgKind = '', hasRoster = true, hasLadder = true, hasByes = true, hasFxLook = false, hasCup = false, cups = [];
   const open = new Set();   // rounds the office has opened (the next round to play opens on its own)
   const setOpen = new Set(); let moreOpen = false, plan = null;   // which round-settings panels and the More menu are open, so a redraw leaves them as they were
@@ -85,6 +86,9 @@ export async function mountFixtures(ctx) {
     const fl = await c.from('fixtures').select('id, look').range(0, 1999);   // a match's own look (0071_match_looks.sql)
     hasFxLook = !fl.error;
     if (hasFxLook) { const m = new Map(fl.data.map(r => [r.id, r.look])); for (const f of fixtures) f.look = m.get(f.id) ?? null; }
+    const lb = await c.from('fixtures').select('id, name, home_label, away_label').range(0, 1999);
+    hasLabels = !lb.error;
+    if (hasLabels) { const m = new Map(lb.data.map(r => [r.id, r])); for (const f of fixtures) Object.assign(f, { name: m.get(f.id)?.name ?? null, home_label: m.get(f.id)?.home_label ?? null, away_label: m.get(f.id)?.away_label ?? null }); }
     hasByes = !(await c.from('rounds').select('byes').limit(1)).error;   // false until 0028_byes.sql is run
     const [cf, cl] = await Promise.all([c.from('fixtures').select('id, cup').range(0, 1999), c.from('cups').select('key, name, settings').order('created_at', { ascending: false })]);   // cups (0099_summer_cup.sql)
     hasCup = !cf.error && !cl.error; cups = hasCup ? cl.data : [];
@@ -93,7 +97,7 @@ export async function mountFixtures(ctx) {
 
   const real = () => fixtures.filter(f => f.week !== TEST_WEEK);
   const isPre = w => round(w).kind === 'preseason';
-  const counted = () => real().filter(f => !isPre(f.week));   // the real season: preseason games don't count towards who has played whom, home and away, or byes   // the season, without any test match
+  const counted = () => real().filter(f => !isPre(f.week) && teamsIn(f));   // the real season: preseason games don't count towards who has played whom, home and away, or byes   // the season, without any test match
   const model = () => {
     const weeks = R.weekNumbers(fixtures, rounds), labels = R.roundLabels(weeks, rounds);
     return { weeks, labels, by: new Map(weeks.map(w => [w, fixtures.filter(f => f.week === w).sort(byKick)])) };
@@ -113,7 +117,8 @@ export async function mountFixtures(ctx) {
   const isLocked = w => !!deadlines.get(w)?.locked_at;
   const played = list => list.filter(f => results.has(f.id));
   const lastWeek = () => Math.max(0, ...real().map(f => f.week), ...rounds.filter(r => r.week !== TEST_WEEK).map(r => r.week));
-  const todo = week => fixtures.filter(f => !f.postponed && !results.has(f.id) && (week == null ? f.week !== TEST_WEEK : f.week === week));
+  const teamsIn = f => !!(f.home && f.away);   // a side can be words ("Winner Game 1") until the office picks the club
+  const todo = week => fixtures.filter(f => teamsIn(f) && !f.postponed && !results.has(f.id) && (week == null ? f.week !== TEST_WEEK : f.week === week));
 
   function lockText(w, list) {
     const first = list.filter(f => f.starts_at && !f.postponed).map(f => f.starts_at).sort()[0], r = round(w), d = deadlines.get(w);
@@ -181,7 +186,7 @@ export async function mountFixtures(ctx) {
     if (!list.length) return;
     const dead = played(list);
     if (dead.length) { const sim = await import('./simulate.js'), c = await ctx.db(); for (const f of dead) await sim.removeResult(c, f); }
-    const keep = list.map(f => ({ id: f.id, week: f.week, home: f.home, away: f.away, starts_at: f.starts_at, stage: f.stage, postponed: f.postponed, ...(hasFxLook ? { look: f.look ?? null } : {}), ...(hasCup ? { cup: f.cup ?? null } : {}) }));
+    const keep = list.map(f => ({ id: f.id, week: f.week, home: f.home, away: f.away, starts_at: f.starts_at, stage: f.stage, postponed: f.postponed, ...(hasLabels ? { name: f.name ?? null, home_label: f.home_label ?? null, away_label: f.away_label ?? null } : {}), ...(hasFxLook ? { look: f.look ?? null } : {}), ...(hasCup ? { cup: f.cup ?? null } : {}) }));
     await step(tx, async () => walk(keep, 100, async part => (await ctx.db()).from('fixtures').delete().in('id', part.map(f => f.id))),
       async () => walk(keep, 100, async part => (await ctx.db()).from('fixtures').insert(part)));
   }
@@ -223,7 +228,7 @@ export async function mountFixtures(ctx) {
   // ---------------------------------------------------------------- drawing
   function warnings(list) {
     const out = [], count = new Map();
-    for (const f of list) for (const c of [f.home, f.away]) count.set(c, (count.get(c) || 0) + 1);
+    for (const f of list) for (const c of [f.home, f.away]) if (c) count.set(c, (count.get(c) || 0) + 1);
     const twice = [...count].filter(([, n]) => n > 1).map(([c]) => name(c));
     if (twice.length) out.push(`${twice.join(', ')} ${twice.length > 1 ? 'play' : 'plays'} more than once this round.`);
     const none = list.filter(f => !f.starts_at && !f.postponed).length;
@@ -236,21 +241,30 @@ export async function mountFixtures(ctx) {
   function matchState(f, done) {
     if (f.postponed) return ['postponed', 'Postponed', ''];
     if (done) return ['done', 'Simulated', f.starts_at && new Date(f.starts_at) > new Date() ? 'Hidden until kick-off' : ''];
+    if (!teamsIn(f)) return ['tba', 'Teams to come', f.starts_at ? '' : 'No kick-off yet'];
     if (!f.starts_at) return ['tba', 'No kick-off yet', ''];
     return new Date(f.starts_at) < new Date() ? ['overdue', 'Kicked off, not simulated', ''] : ['todo', 'To simulate', ''];
+  }
+  // One side of a match: a club, or (with 0115) words such as "Winner Game 1" until the club is known.
+  const TBC = '__words';
+  function side(f, k) {
+    const code = f[k], label = f[`${k}_label`] || '', what = k === 'home' ? 'Home' : 'Away';
+    const pick = `<select data-k="${k}" aria-label="${what} club">${hasLabels ? `<option value="${TBC}" ${code ? '' : 'selected'}>Not decided yet</option>` : ''}${clubOpts(code)}</select>`;
+    return code ? pick : `<span class="fx-side"><input data-k="${k}_label" maxlength="40" value="${esc(label)}" placeholder="e.g. Winner Game 1" aria-label="${what} team, as shown" title="Shown on the site until you pick the club">${pick}</span>`;
   }
   function matchRow(f, r) {
     const res = results.get(f.id), done = !!res, [state, label, hint] = matchState(f, done);
     return `<div class="fx-row is-${state}" data-id="${esc(f.id)}">
       <div class="fx-rtop"><span class="fx-chip">${esc(label)}</span>${hint ? `<span class="fx-hint">${esc(hint)}</span>` : ''}${hasFxLook ? lookPicker({ scope: 'match', id: f.id, looks, value: f.look || '', roundLook: r.look || 'classic' }) : ''}</div>
-      <span class="fx-teams"><select data-k="home" aria-label="Home club">${clubOpts(f.home)}</select><span class="fx-v">v</span><select data-k="away" aria-label="Away club">${clubOpts(f.away)}</select></span>
+      ${hasLabels ? `<label class="fx-title"><span>Match name</span><input data-k="name" maxlength="40" value="${esc(f.name || '')}" placeholder="Optional, e.g. Game 1" aria-label="Match name"></label>` : ''}
+      <span class="fx-teams">${side(f, 'home')}<span class="fx-v">v</span>${side(f, 'away')}</span>
       <label class="fx-ko"><span>Kick-off</span><input type="datetime-local" value="${toLocalInput(f.starts_at)}" aria-label="Kick-off (Melbourne time)"></label>
-      ${hasKitPick && (kits[f.home] || kits[f.away]) ? `<span class="fx-kits"><label>${esc(name(f.home))} kit <select data-k="home_kit">${kitOpts(f.home, f.home_kit)}</select></label><label>${esc(name(f.away))} kit <select data-k="away_kit">${kitOpts(f.away, f.away_kit)}</select></label></span>` : ''}
+      ${hasKitPick && ((f.home && kits[f.home]) || (f.away && kits[f.away])) ? `<span class="fx-kits">${f.home ? `<label>${esc(name(f.home))} kit <select data-k="home_kit">${kitOpts(f.home, f.home_kit)}</select></label>` : ''}${f.away ? `<label>${esc(name(f.away))} kit <select data-k="away_kit">${kitOpts(f.away, f.away_kit)}</select></label>` : ''}</span>` : ''}
       ${hasCup && cups.length ? `<select data-k="cup" aria-label="Cup">${opts([['', 'League only'], ...cups.map(c => [c.key, c.name])], f.cup || '')}</select>` : ''}
       ${f.cup && r.kind !== 'finals' ? `<select data-k="stage" aria-label="Cup stage">${opts(CUP_STAGES, f.stage || '')}</select>` : r.kind === 'finals' ? `<select data-k="stage" aria-label="Stage">${opts(STAGES, f.stage || '')}</select>` : ''}
       ${f.cup && f.stage ? '<span class="fx-hint">Cup only: doesn’t count for the table</span>' : ''}
       <span class="fx-btns">
-        ${f.postponed ? '' : done ? '<button class="btn ghost small" type="button" data-act="again">Play again</button><button class="btn ghost small" type="button" data-act="unplay">Remove result</button>' : '<button class="btn small" type="button" data-act="sim">Simulate</button>'}
+        ${f.postponed ? '' : !teamsIn(f) && !done ? '<span class="fx-hint">Pick both clubs to simulate</span>' : done ? '<button class="btn ghost small" type="button" data-act="again">Play again</button><button class="btn ghost small" type="button" data-act="unplay">Remove result</button>' : '<button class="btn small" type="button" data-act="sim">Simulate</button>'}
         <button class="btn ghost small" type="button" data-act="postpone">${f.postponed ? 'Restore' : 'Postpone'}</button>
         <button class="btn ghost small" type="button" data-act="del">Remove</button></span></div>`;
   }
@@ -524,7 +538,7 @@ export async function mountFixtures(ctx) {
   const csvCell = v => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
   function toCsv() {
     const m = model();
-    return ['round,label,home,away,date,time,stage,postponed', ...real().slice().sort((a, b) => a.week - b.week || byKick(a, b)).map(f => [f.week, m.labels.get(f.week).label, f.home, f.away, f.starts_at ? dateOf(f.starts_at) : '', f.starts_at ? timeOf(f.starts_at) : '', f.stage || '', f.postponed ? 'yes' : ''].map(csvCell).join(','))].join('\n');
+    return ['round,label,home,away,date,time,stage,postponed', ...real().filter(teamsIn).sort((a, b) => a.week - b.week || byKick(a, b)).map(f => [f.week, m.labels.get(f.week).label, f.home, f.away, f.starts_at ? dateOf(f.starts_at) : '', f.starts_at ? timeOf(f.starts_at) : '', f.stage || '', f.postponed ? 'yes' : ''].map(csvCell).join(','))].join('\n');
   }
   async function copy(text, say) {
     try { await navigator.clipboard.writeText(text); say('Copied.'); }
@@ -619,7 +633,7 @@ export async function mountFixtures(ctx) {
     if (act === 'postpone') return run(f.postponed ? 'Restore a match' : 'Postpone a match', async tx => setFx(tx, f, { postponed: !f.postponed }));
     if (act === 'del') {
       const n = results.has(f.id);
-      if ((await ask(`Remove ${name(f.home)} v ${name(f.away)}${n ? ' and its result' : ''}?`, ['Remove it'])) !== 0) return;
+      if ((await ask(`Remove ${f.home ? name(f.home) : f.home_label || 'To be decided'} v ${f.away ? name(f.away) : f.away_label || 'To be decided'}${n ? ' and its result' : ''}?`, ['Remove it'])) !== 0) return;
       return run('Remove a match', async tx => deleteFx(tx, [f]));
     }
 
@@ -733,11 +747,25 @@ export async function mountFixtures(ctx) {
       if (!cup && f.stage && round(f.week).kind !== 'finals') patch.stage = null;
       return run(cup ? `Put the match in the ${cup.name}` : 'Take the match out of the cup', async tx => setFx(tx, f, patch));
     }
+    // a match's name, shown above it on the site ("Game 1")
+    if (t.dataset.k === 'name') return run('Name the match', async tx => setFx(tx, f, { name: t.value.trim().slice(0, 40) || null }));
+    // words in place of a club, until the club is known ("Winner Game 1")
+    if (t.dataset.k === 'home_label' || t.dataset.k === 'away_label') {
+      const v = t.value.trim().slice(0, 40);
+      if (!v) { notify('Type what to show for this team, or pick a club.', 'bad'); return draw(); }
+      return run('Change the team’s words', async tx => setFx(tx, f, { [t.dataset.k]: v }));
+    }
     if (t.dataset.k === 'home' || t.dataset.k === 'away') {
-      const h = row.querySelector('[data-k="home"]').value, a = row.querySelector('[data-k="away"]').value;
-      if (h === a) { notify('Pick two different clubs.', 'bad'); return draw(); }
+      const val = k => { const v = row.querySelector(`[data-k="${k}"]`).value; return v === TBC ? null : v; };
+      const h = val('home'), a = val('away');
+      if (h && h === a) { notify('Pick two different clubs.', 'bad'); return draw(); }
       if (!(await confirmPlayed([f], 'Changing the teams'))) return draw();
-      return run('Change teams', async tx => { await clearResult(f); await setFx(tx, f, { home: h, away: a, ...(hasKitPick ? { home_kit: null, away_kit: null } : {}) }); });
+      const k = t.dataset.k, words = val(k) ? {} : { [`${k}_label`]: f[`${k}_label`] || (k === 'home' ? 'Home team to come' : 'Away team to come') };
+      const labels = hasLabels ? { home_label: h ? null : f.home_label || null, away_label: a ? null : f.away_label || null, ...words } : {};
+      const ok = await run('Change teams', async tx => { await clearResult(f); await setFx(tx, f, { home: h, away: a, ...labels, ...(hasKitPick ? { home_kit: null, away_kit: null } : {}) }); });
+      // the match's id follows its clubs, so find the new words box by its placeholder words, ready to type over
+      if (ok && words[`${k}_label`] && !f[`${k}_label`]) requestAnimationFrame(() => { const i = [...root.querySelectorAll(`[data-k="${k}_label"]`)].find(x => x.value === words[`${k}_label`]); if (i) { i.focus(); i.select(); } });
+      return ok;
     }
   });
 

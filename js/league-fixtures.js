@@ -16,7 +16,7 @@
 // win-chance bar, and a wide screen also gets the ground. A row is a link to the match page. Test matches never show. A hidden score shows a dash and nothing is given away
 // (no red cards, no result letters, no winner); opening the match reveals it.
 import { tag } from './preseason.js';
-import { status, kickoff, shownScore, liveMinute, liveState, byKickoff, matchUrl, activeWeek } from './dashboard-data.js';
+import { status, kickoff, shownScore, liveMinute, liveState, byKickoff, matchUrl, activeWeek, sideText } from './dashboard-data.js';
 import { addDays, mondayOf } from './roster.js';
 import { accentFor, isHex } from './club-colour.js';
 import { cupTag, activeCup, EMBLEM } from './summer-cup.js';
@@ -79,7 +79,12 @@ const outcome = (fx, code) => {
 };
 
 function team(fx, side, ctx, live, hid, edge, st) {
-  const code = fx[side], club = ctx.club(code);
+  const code = fx[side];
+  if (!code) {   // not decided yet: the office's words ("Winner Game 1") and a blank badge (1.57.0)
+    const words = `<span class="fx-name is-tbc"><b class="fx-full">${esc(sideText(fx, side))}</b><b class="fx-short">${esc(sideText(fx, side))}</b></span>`;
+    return side === 'home' ? `<span class="fx-team is-home is-tbc">${words}${TBC_CREST}</span>` : `<span class="fx-team is-away is-tbc">${TBC_CREST}${words}</span>`;
+  }
+  const club = ctx.club(code);
   const reds = hid ? 0 : live ? live.reds[side] : st === 'ft' ? redCount(fx, code) : 0;   // only a finished match: a match simulated ahead of time must show nothing before kick-off
   const marks = reds ? `<span class="fx-reds" aria-label="${reds === 1 ? 'Sent off' : `${reds} sent off`}">${'<i></i>'.repeat(Math.min(reds, 3))}</span>` : '';
   const name = `<span class="fx-name${ctx.mine === code ? ' is-mine' : ''}"><b class="fx-full">${esc(club?.name || code)}</b><b class="fx-short">${esc(club?.short_name || club?.name || code)}</b></span>`;
@@ -89,7 +94,11 @@ function team(fx, side, ctx, live, hid, edge, st) {
 
 // The club's name in huge hollow capitals behind its half of the row (decoration only; the real name is in the foreground). A phone gets the club's
 // code instead, which is short enough to show whole.
+// A side with no club yet (1.57.0): the office's words, and a blank dashed badge where the crest goes.
+const TBC_CREST = '<span class="crest is-tbc" style="--s:40px" aria-hidden="true"></span>';
+
 const ghost = (code, side, ctx) => {
+  if (!code) return `<span class="fx-ghost is-${side}" aria-hidden="true"></span>`;
   const club = ctx.club(code);
   return `<span class="fx-ghost is-${side}" aria-hidden="true"><b class="fx-full">${esc(club?.name || code)}</b><b class="fx-short">${esc(club?.short_name || club?.name || code)}</b><b class="fx-code">${esc(code)}</b></span>`;
 };
@@ -113,16 +122,17 @@ export function rowHtml(fx, season, ctx, opts = {}) {
       mid = '<strong class="fx-score is-hidden" aria-label="Score hidden"><b>–</b><i>·</i><b>–</b></strong>';
     }
   } else {
-    mid = `<strong class="fx-ko">${k ? esc(ctx.time(k)) : st === 'postponed' ? '–' : 'TBA'}</strong>${st !== 'postponed' ? chanceBar(ctx.chance?.(fx)) : ''}`;
+    mid = `<strong class="fx-ko">${k ? esc(ctx.time(k)) : st === 'postponed' ? '–' : 'TBA'}</strong>${st !== 'postponed' && fx.home && fx.away ? chanceBar(ctx.chance?.(fx)) : ''}`;
   }
   if (opts.forTeam && fx.date) mid = `<span class="fx-date">${esc(noon(fx.date).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }))}</span>${mid}`;   // by team, rows aren't under a day heading, so each shows its own date
   mid += cupTag(fx, season);   // a Summer Cup match says so under the time or score (S-51)
+  if (fx.name) mid += `<span class="fx-mname">${esc(fx.name)}</span>`;   // the office's name for the match ("Game 1", 1.57.0)
   let res = '';
   if (opts.forTeam) {
     res = st === 'ft' && !hid ? `<abbr class="fx-res res-${outcome(fx, opts.forTeam)}" title="${{ W: 'Won', D: 'Drew', L: 'Lost' }[outcome(fx, opts.forTeam)]}">${outcome(fx, opts.forTeam)}</abbr>` : '<span class="fx-res"></span>';
   }
-  const home = ctx.club(fx.home)?.name || fx.home, away = ctx.club(fx.away)?.name || fx.away;
-  const label = `${home} against ${away}`;
+  const home = fx.home ? ctx.club(fx.home)?.name || fx.home : sideText(fx, 'home'), away = fx.away ? ctx.club(fx.away)?.name || fx.away : sideText(fx, 'away');
+  const label = `${fx.name ? `${fx.name}: ` : ''}${home} against ${away}`;
   const mine = ctx.mine && (fx.home === ctx.mine || fx.away === ctx.mine);
   const ground = ctx.venue?.(fx.home);
   return `<li class="fx-row is-${st}${fx.preseason ? ' ps-row' : ''}${fx.cup ? ' is-cup' : ''}${mine ? ' has-mine' : ''}${opts.forTeam ? ' with-res' : ''}" style="${hues(ctx, fx)}"><a href="${esc(matchUrl(fx))}" aria-label="${esc(label)}">${ghost(fx.home, 'home', ctx)}${ghost(fx.away, 'away', ctx)}${tag}${team(fx, 'home', ctx, live, hid, edge[0], st)}<span class="fx-mid">${mid}</span>${team(fx, 'away', ctx, live, hid, edge[1], st)}<span class="fx-venue">${ground ? esc(ground) : ''}</span>${res}</a></li>`;
