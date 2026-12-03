@@ -3,6 +3,18 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.57.0 (2026-12-04)
+
+Headlines: name a match ("Game 1") and show words for a team that isn't known yet ("Winner Game 1")
+
+Database change: migration 0115 (applied). If anything goes wrong, `v1.56.0` is the version to go back to.
+
+**Added, Editor → Fixtures:** every match has a Match name box. A team picker has "Not decided yet": pick it and type what to show, such as "Winner Game 1". Pick the club later and it takes the words' place. Such a match can't be simulated until both clubs are in.
+
+**Added, site:** the words show in place of the club with a blank dashed badge, and the match's name shows under its kick-off time. This covers Fixtures, the Overview round, the table's Next column, My club, the match page, the Summer Cup bracket, the full-time show and reminder emails. The match page says the preview and line-ups come once both clubs are in.
+
+**Changed:** a match with words for a side gets no result and no Stakes lines until both clubs are in.
+
 ## 1.56.0 (2026-12-04)
 
 Headlines: Summer Cup semi-final, Summer Cup Final and Elimination Final looks
