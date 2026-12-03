@@ -3,6 +3,21 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.55.0 (2026-12-03)
+
+Headlines: Editor, History rebuilt around the season: winners fill in from the results, and nothing saves until you press Save
+
+**Changed:** Editor, History is rebuilt so it follows how a season is recorded.
+- **This season** sits at the top, always open. Each trophy fills in from the results once it's decided (the Grand Final, the top and bottom of the table, the Summer Cup Final). Check the picks and press Save: the first save puts the season into History. "Use this" puts the results' answer back if you changed it.
+- **Past seasons** list only the trophies each season actually had. Add one with "Add a trophy", take one off with "Remove". No more "3 to fill in" for trophies a season never had.
+- **Saving:** a season form, the league names, the trophies and the teams that have left each have their own Save button, with "Unsaved changes", "Saved" or what went wrong written right beside it (it used to appear at the top of the page, off screen). "Undo changes" puts things back. Pictures, moving, deleting and the Add forms still act straight away.
+- **League names** have their own card: fix a spelling in place, or start a new name after a rebrand (the seasons so far keep the old one). Typing in the old "name the league uses now" box no longer turns a spelling fix into a rebrand.
+- **Trophies** say where their winner comes from (the Grand Final, top or bottom of the table, the cup final, or by hand).
+
+**Fixed:** the Seasons tab treated the season being played as finished as soon as any trophy was recorded for it, for example the Summer Cup. Now only the league's own trophy ends it, and a trophy won mid-season shows on its in-progress card.
+
+Database change: yes, migration 0114 (`history_competitions.source`: where a trophy's winner comes from; set for Regular Season, Summer Cup, vLeague Shield and Wooden Spoon). Additive, already applied.
+
 ## 1.54.3 (2026-12-02)
 
 Headlines: Advent calendar: the office can set what a door shows

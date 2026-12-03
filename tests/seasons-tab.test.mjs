@@ -106,3 +106,13 @@ test('the current season has a wooden spoon row: to be decided, then the club bo
   assert.match(seasonsView(o()), /<p class="ss-comp">Wooden spoon<\/p>/);
   assert.match(seasonsView(o({ spoon: { winner: 'AAA' } })), /Wooden spoon[\s\S]*<crest AAA 28><b>AAA FC<\/b>/);
 });
+
+test('a cup won mid-season shows on the in-progress card; only the league trophy (source final) ends the season', () => {
+  const rec = { id: 8, name: 'Season 1', sort: 3, league: 2 };
+  const comps = [{ ...history.comps[0], source: 'final' }, { id: 2, name: 'Summer Cup', source: 'cup', winner_art: 'sc.png' }];
+  const h = { ...history, comps, seasons: [rec, ...history.seasons], awards: [...history.awards, { id: 9, season: 8, competition: 2, place: 'winner', club: 'LAU', past_team: null, art_path: null }] };
+  const html = seasonsView(o({ history: h }));
+  assert.match(html, /In progress/); assert.match(html, /Summer Cup/); assert.match(html, /<crest LAU 28>/);
+  const done = seasonsView(o({ history: { ...h, awards: [...h.awards, { id: 10, season: 8, competition: 1, place: 'winner', club: 'SKS', past_team: null, art_path: null }] } }));
+  assert.doesNotMatch(done, /In progress/);
+});

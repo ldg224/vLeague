@@ -47,10 +47,10 @@ function currentCard(o) {
     + `<p class="ss-comp">League</p><dl class="ss-rows">`
     + row('Winner', decided ? who(f.winner, o) : pending) + row('Runner-up', decided ? who(f.runnerUp, o) : pending) + '</dl>'
     + `<p class="ss-comp">vLeague Shield</p><dl class="ss-rows">${row('Winner', o.shield?.winner ? who(o.shield.winner, o) : pending)}</dl>`
-    + `<p class="ss-comp">Wooden spoon</p><dl class="ss-rows">${row('Last place', o.spoon?.winner ? who(o.spoon.winner, o) : pending)}</dl>${preseasonLink(o)}</section>`;
+    + `<p class="ss-comp">Wooden spoon</p><dl class="ss-rows">${row('Last place', o.spoon?.winner ? who(o.spoon.winner, o) : pending)}</dl>${o.early || ''}${preseasonLink(o)}</section>`;
 }
 
-function pastCard(season, h, o, live = false) {
+function pastCard(season, h, o, live = false, bodyOnly = false) {
   const at = (comp, place) => h.awards.find(a => a.season === season.id && a.competition === comp.id && a.place === place);
   const side = a => {
     if (!a) return '<span class="ss-tbd">Not recorded</span>';
@@ -69,6 +69,7 @@ function pastCard(season, h, o, live = false) {
   const has = re => comps.some(c => re.test(c.name));
   const extra = !live ? '' : (has(/shield/i) ? '' : `<p class="ss-comp">vLeague Shield</p><dl class="ss-rows">${row('Winner', o.shield?.winner ? who(o.shield.winner, o) : pending)}</dl>`)
     + (has(/spoon/i) ? '' : `<p class="ss-comp">Wooden spoon</p><dl class="ss-rows">${row('Last place', o.spoon?.winner ? who(o.spoon.winner, o) : pending)}</dl>`);
+  if (bodyOnly) return body;   // trophies already decided in the season being played (its card is still the in-progress one)
   return `<section class="lg-card ss" aria-label="${esc(season.name)}"><header class="ss-head"><h3>${esc(season.name)}</h3><span class="ss-pill">Finished</span></header>`
     + `${body || '<p class="ss-comp">No winners recorded yet</p>'}${extra}${live ? preseasonLink(o) : ''}</section>`;
 }
@@ -79,8 +80,13 @@ export function seasonsView(o) {
   const newest = leagues.at(-1);
   const leagueOf = s => leagues.find(l => l.id === s.league) || newest;   // a season with no league counts as the newest name
   const record = seasons.find(s => leagueOf(s) === newest && s.name === o.current.label);   // the current season, already recorded in History
-  const decided = record && h.awards.some(a => a.season === record.id && a.place === 'winner');
-  const current = decided ? pastCard(record, h, o, true) : currentCard({ ...o, final: o.final?.hiddenFinal ? null : o.final });
+  // Finished once the league's own trophy (source 'final', 0114) has a winner; a trophy decided mid-season (the Summer Cup) doesn't end it.
+  // A History with no 'final' trophy marked keeps the old rule: any winner recorded.
+  const main = h?.comps.find(c => c.source === 'final');
+  const won = a => a.season === record?.id && a.place === 'winner';
+  const decided = record && h.awards.some(a => won(a) && (!main || a.competition === main.id));
+  const early = record && !decided ? h.comps.filter(c => !['final', 'shield', 'spoon'].includes(c.source) && h.awards.some(a => won(a) && a.competition === c.id)) : [];
+  const current = decided ? pastCard(record, h, o, true) : currentCard({ ...o, final: o.final?.hiddenFinal ? null : o.final, early: early.length ? pastCard(record, { ...h, comps: early }, o, false, true) : '' });
   const cardsOf = l => seasons.filter(s => leagueOf(s) === l && s !== record).map(s => pastCard(s, h, o));
   const group = (title, cards, tone) => `<div class="sc-group">${title ? `<h3 class="ss-league is-${tone}">${esc(title)}</h3>` : ''}<div class="sc-grid">${cards.join('')}</div></div>`;
   const groups = leagues.length
