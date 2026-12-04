@@ -3,6 +3,16 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.57.2 (2026-12-05)
+
+Headlines: a Lock line-ups now button
+
+**Added:** in Editor, Fixtures, each round that isn't locked yet has a **Lock line-ups now** button next to its lock time. It locks the round's line-ups straight away, exactly as the timed lock does: each club's submitted team sheet is kept (a club with none gets a random XI) and managers can't change it any more. Unlock line-ups still works until a match in the round is played.
+
+**Removed:** Simulate no longer locks the week by itself (1.57.1). Before the lock it says when the line-ups lock again; lock the round with the new button first.
+
+Database change: none (the button uses `office_lock_week` from `0116_office_lock_week.sql`, already applied).
+
 ## 1.57.1 (2026-12-05)
 
 Headlines: Simulate locks the week

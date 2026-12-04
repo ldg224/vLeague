@@ -78,15 +78,14 @@ export function suspensions(season) {
   return out;
 }
 
-// { CODE: sheet } for a week. Simulating before the week's line-up lock locks it now (user, 5 Dec 2026): the database copies
-// every club's submitted sheet (or a random XI) as the timed lock does, so the match is played with the managers' line-ups.
+// { CODE: sheet } for a week, or an error saying why Simulate has to wait.
 async function weekSheets(c, week) {
   const dl = await c.from('deadlines').select('locks_at, locked_at').eq('week', week).maybeSingle();
   if (dl.error) throw new Error(`Couldn't read week ${week}'s line-ups. Try again.`);
   if (!dl.data) throw new Error(`Week ${week} has no line-up deadline yet. Add a kick-off to the week and it gets one.`);
   if (!dl.data.locked_at) {
-    const r = await c.rpc('office_lock_week', { p_week: week });
-    if (r.error) throw new Error(/office_lock_week|schema cache/i.test(r.error.message || '') ? 'This needs the database update from 0116_office_lock_week.sql.' : `Couldn't lock week ${week}'s line-ups: ${r.error.message}`);
+    const at = new Date(dl.data.locks_at).toLocaleString('en-AU', { timeZone: 'Australia/Melbourne', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    throw new Error(`Week ${week}'s line-ups lock ${at}. Simulate after that.`);
   }
   const rows = await c.from('week_sheets').select('*').eq('week', week);
   if (rows.error) throw new Error(`Couldn't read week ${week}'s line-ups. Try again.`);

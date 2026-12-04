@@ -278,7 +278,7 @@ export async function mountFixtures(ctx) {
     return `<details class="fx-round${locked ? ' is-locked' : ''}${r.kind === 'preseason' ? ' is-pre' : ''}" data-week="${w}" ${isOpen ? 'open' : ''}>
       <summary>${w === TEST_WEEK ? '' : `<span class="fx-grip" role="button" tabindex="${locked ? -1 : 0}" draggable="${!locked}" data-grip="${w}" aria-disabled="${locked}" aria-label="Move ${esc(L.label)}: drag onto another round, or press the up and down arrow keys" title="${locked ? 'Locked: this round can’t be moved' : 'Drag to reorder the rounds'}">${icon('grip-vertical')}</span>`}<b>${esc(L.label)}</b> <span>${esc(span)} · ${list.length ? `${done} of ${list.length} played` : 'no matches'}</span>${locked ? '<span class="ed-pill approved">Locked</span>' : ''}${r.kind === 'preseason' ? '<span class="ed-pill fx-pre">Preseason</span>' : r.counts_for_ladder === false && w !== TEST_WEEK ? '<span class="ed-pill warn">Not on the table</span>' : ''}${lookPicker({ scope: 'round', id: w, looks, value: r.look || 'classic' })}</summary>
       <div class="fx-body">
-        <p class="fx-lock">${esc(lockText(w, list))}${locked ? ' <button class="btn ghost small" type="button" data-act="unlock">Unlock line-ups</button>' : ''}</p>
+        <p class="fx-lock">${esc(lockText(w, list))}${locked ? ' <button class="btn ghost small" type="button" data-act="unlock">Unlock line-ups</button>' : deadlines.has(w) ? ' <button class="btn" type="button" data-act="lock-now">Lock line-ups now</button>' : ''}</p>
         <div class="fx-cards">${list.map(f => matchRow(f, r)).join('') || '<p class="quiet">No matches yet. Add one below.</p>'}</div>
         ${warn.map(t => `<p class="fx-warn">${esc(t)}</p>`).join('')}
         <p class="fx-foot">${resting.length && list.length ? `<span class="fx-rest">Not playing: ${resting.map(c => esc(c.name)).join(', ')}</span>` : ''}
@@ -394,12 +394,6 @@ export async function mountFixtures(ctx) {
       status.textContent = e.message;
     }
     cancel.textContent = 'Close'; cancel.disabled = false; cancel.onclick = () => { panel.hidden = true; };
-    // Simulating before the lock locks the week (js/simulate.js weekSheets), so its round shows Locked straight away.
-    try {
-      const c = await ctx.db(), [dl, ws] = await Promise.all([c.from('deadlines').select('week, locks_at, locked_at'), c.from('week_sheets').select('week, club').range(0, 1999)]);
-      if (!dl.error) deadlines = new Map(dl.data.map(d => [d.week, d]));
-      if (!ws.error) sheets = ws.data;
-    } catch { /* the round shows Locked on the next load */ }
     busy = false;
     draw();
   }
@@ -647,6 +641,11 @@ export async function mountFixtures(ctx) {
     if (act === 'unlock') {
       if ((await ask(`Unlock ${m.labels.get(week).label}'s line-ups? The saved copies of the club team sheets for this round are dropped, and the lock time is worked out again from its kick-offs. If that time is already in the past it locks again within a minute, so set the kick-offs or the lock time first. This can't be undone, and a round with played matches can't be unlocked.`, ['Unlock it'])) !== 0) return;
       return run(`Unlock ${m.labels.get(week).label}`, async () => { const r = await (await ctx.db()).rpc('office_unlock_week', { p_week: week }); if (r.error) throw r.error; });
+    }
+    // Lock now (user, 5 Dec 2026): the round's line-ups lock straight away, exactly as at the timed lock (db 0116).
+    if (act === 'lock-now') {
+      if ((await ask(`Lock ${m.labels.get(week).label}'s line-ups now? Each club's submitted team sheet is kept (a club with none gets a random XI) and managers can't change it any more. You can unlock it again until a match in the round is played.`, ['Lock them'])) !== 0) return;
+      return run(`Lock ${m.labels.get(week).label}`, async () => { const r = await (await ctx.db()).rpc('office_lock_week', { p_week: week }); if (r.error) throw r.error; });
     }
     if (act === 'lock-auto') return run('Lock automatically', async tx => setRound(tx, week, { lock_at_override: null }));
     if (act === 'round-date') {

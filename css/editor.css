@@ -373,6 +373,7 @@
 .fx-round.is-over { outline: 2px dashed var(--brand); outline-offset: 2px; }
 .fx-body { padding: 0 14px 12px; }
 .fx-lock { margin: 0 0 8px; color: var(--muted); font-size: var(--fs-s); }
+.fx-lock .btn { margin-left: 8px; vertical-align: middle; }
 .fx-row.is-postponed .fx-teams { opacity: .6; }
 .fx-teams { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .fx-teams select { min-width: 0; max-width: 100%; flex: 1 1 120px; }
