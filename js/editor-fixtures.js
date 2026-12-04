@@ -394,6 +394,12 @@ export async function mountFixtures(ctx) {
       status.textContent = e.message;
     }
     cancel.textContent = 'Close'; cancel.disabled = false; cancel.onclick = () => { panel.hidden = true; };
+    // Simulating before the lock locks the week (js/simulate.js weekSheets), so its round shows Locked straight away.
+    try {
+      const c = await ctx.db(), [dl, ws] = await Promise.all([c.from('deadlines').select('week, locks_at, locked_at'), c.from('week_sheets').select('week, club').range(0, 1999)]);
+      if (!dl.error) deadlines = new Map(dl.data.map(d => [d.week, d]));
+      if (!ws.error) sheets = ws.data;
+    } catch { /* the round shows Locked on the next load */ }
     busy = false;
     draw();
   }

@@ -3,6 +3,14 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.57.1 (2026-12-05)
+
+Headlines: Simulate locks the week
+
+**Changed:** in Editor, Fixtures, pressing Simulate (one match, the round, or all unplayed) before a week's line-up lock no longer stops with "Simulate after that". It locks that week's line-ups there and then, exactly as the timed lock would: each club's submitted team sheet is kept (a club with none gets a random XI), managers can't change it any more, and the match is played with those line-ups. The round shows Locked straight away. "Unlock line-ups" still works only while none of the week's matches has been played.
+
+Database change: `0116_office_lock_week.sql` (new function `office_lock_week`, office only). Already applied to the live project.
+
 ## 1.57.0 (2026-12-04)
 
 Headlines: name a match ("Game 1") and show words for a team that isn't known yet ("Winner Game 1")
