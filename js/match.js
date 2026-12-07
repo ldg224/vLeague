@@ -191,10 +191,10 @@ function start() {
     if (!goals.length) return '';
     const side = code => goals.filter(g => g.team === code)   // B-51: an own goal's team is the side it counts for
       .sort((a, b) => a.t - b.t);
-    // One line per scorer with every minute after the name (Grimaldo 53′ (pen), 71′), as FotMob does.
+    // One line per scorer with every minute after the name (Grimaldo 53′ (p), 71′), as FotMob does.
     const lines = list => {
       const by = new Map();
-      for (const g of list) { const k = g.scorer_name || 'Goal'; (by.get(k) || by.set(k, []).get(k)).push(`${g.minute}′${g.own_goal ? ' (og)' : g.pen ? ' (pen)' : ''}`); }
+      for (const g of list) { const k = g.scorer_name || 'Goal'; (by.get(k) || by.set(k, []).get(k)).push(`${g.minute}′${g.own_goal ? ' (og)' : g.pen ? ' (p)' : ''}`); }
       return [...by].map(([name, mins]) => `<li>${esc(name)} <small>${esc(mins.join(', '))}</small></li>`).join('');
     };
     return `<div class="mh-scorers"><ul class="is-home">${lines(side(fx.home))}</ul><span class="mh-ball">${goalMark()}</span><ul class="is-away">${lines(side(fx.away))}</ul></div>`;
