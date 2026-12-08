@@ -454,6 +454,14 @@ class Match:
                 self._free_ball_contacts(prev)
                 if b.holder is None and self.phase == 'play':
                     self._check_boundaries(prev)
+                f = b.flight
+                if b.holder is None and self.phase == 'play' and f and f.get('kind') == 'shot' and b.z < 0.05 and b.speed() < 2.0:
+                    # A shot that dies on the pitch (stops short of the goal line) is a loose ball: anyone may chase and play it.
+                    # Before 0.5.5.1 nobody chased a ball in a shot's flight, so one that stopped inside the field froze the match
+                    # until the end of the half (CFC v PRF, 8 Dec 2026: 42:46 to half-time).
+                    if self.pending_shot is not None and not self.pending_shot.get('on_target'):
+                        self._resolve_shot('off_target')
+                    b.flight = {'kind': 'loose', 'kicker': f.get('kicker'), 'receiver': None, 'event': None, 't': self.t}
             if self.phase == 'play':
                 self.in_play_time += TICK
                 if self.possession is not None:
