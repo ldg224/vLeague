@@ -3,6 +3,16 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.58.0 (2026-12-09)
+
+Headlines: penalty missed and penalty saved icons; keepers may handle a headed back pass
+
+**Added:** a penalty that isn't scored has its own mark: the football with a small red cross, for the taker, whether it was saved or went wide (it used to be the red football, the own goal's mark). A saved penalty also gives the keeper a green glove mark on the line-up, and Events say who saved it ("Penalty saved by Murphy"). Keepers' stats gain **Penalties saved** (this season's two are already counted: Aidan Murphy, PRF, and Robert Freeman, SKS). B-53, B-58.
+
+**Fixed:** match engine 0.5.5.2. A keeper may now pick up a teammate's headed back pass, as the laws allow. A kicked back pass or a throw-in still can't be handled. Matches already played are unchanged. B-56.
+
+Database change: none (two past results were given their keepers' penalty saves).
+
 ## 1.57.4 (2026-12-09)
 
 Headlines: no more bodyless players after switching tabs on a phone
