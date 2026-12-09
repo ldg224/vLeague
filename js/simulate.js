@@ -10,6 +10,7 @@
 // gets the engine's own picks. Players suspended by a red card are left out. Finals use their round's locked sheets too (S-33).
 
 import { isFormation } from './pitch.js';
+import { penaltySaver } from './match-marks.js';
 
 const POSITIONS = ['GK', 'DEF', 'MID', 'FWD'];
 const BAN_MATCHES = 1;                       // games a red card or two yellows costs
@@ -254,6 +255,9 @@ export function summariseMatch(d) {
       fl: s.fouls, fd: s.fouled, dr: s.take_ons, aw: s.aerials_won, off: s.offsides, cr: s.crosses, tch: s.touches, pw: 0, pcn: 0,
     };
   }
+  d.events.forEach((e, i) => {
+    if (e.type === 'shot' && e.subtype === 'penalty' && e.outcome === 'saved') { const k = penaltySaver(d.events, i); if (players[k]) players[k].ps = (players[k].ps || 0) + 1; }   // B-58: the keeper's penalty saves
+  });
   for (const e of d.events) {
     if (e.type === 'shot' && e.subtype === 'penalty' && (e.outcome === 'saved' || e.outcome === 'off_target') && players[e.player]) players[e.player].pm = (players[e.player].pm || 0) + 1;   // S-33: penalties not scored
     if (e.type !== 'foul' || !e.penalty) continue;

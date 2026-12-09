@@ -126,6 +126,11 @@
 @keyframes ml-boost { 0% { opacity: .9; transform: scale(.75); } 100% { opacity: 0; transform: scale(1.35); } }
 .ev-ic .mk { width: 26px; height: 26px; } .ev-ic .mk svg { width: 18px; height: 18px; } .ev-ic .mk-c { width: 9px; height: 13px; }
 .mk.is-red { background: #e5322d; }
+/* B-53, B-58: a penalty not scored (the football with a red cross badge) and a penalty saved (the keeper's green glove) */
+.mk-x { position: absolute; right: -4px; bottom: -4px; display: grid; place-items: center; width: 11px; height: 11px; border-radius: 50%; background: #e5322d; color: #fff; box-shadow: 0 0 0 1.5px var(--surface); }
+.mk .mk-x svg { width: 7px; height: 7px; }
+.ev-ic .mk-x { width: 13px; height: 13px; } .ev-ic .mk .mk-x svg { width: 8px; height: 8px; }
+.mk-save { background: var(--res-w); color: #fff; }
 .mk-sub { background: var(--surface); } .mk-sub.is-on { color: var(--res-w); } .mk-sub.is-off { color: #e5322d; }
 
 .ml-kit { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: none; box-shadow: 0 0 0 1px var(--line, rgba(0,0,0,.15)); }

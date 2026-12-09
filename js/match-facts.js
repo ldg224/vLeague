@@ -8,11 +8,11 @@
 // Top stats: a possession bar, then expected goals, total shots, shots on target and big chances, the leader's figure in a pill in its club colour. (The engine does not
 // save touches in the box, so that row is not here; while a match is live there is no possession bar, since it would need the ball's whole history.)
 // Events: the goals (score after, assist, penalty, own goal), cards and woodwork in a timeline, the minute in a round badge in the middle, the home side's events on
-// the left and the away side's on the right, "+4 minutes added" and "HT 1 - 0" between. Only what the engine really records: no substitutions, VAR or injuries exist. An own goal and a penalty saved or missed wear the red football.
+// the left and the away side's on the right, "+4 minutes added" and "HT 1 - 0" between. Only what the engine really records: no substitutions, VAR or injuries exist. An own goal wears the red football; a penalty saved or missed, the football with a red cross (B-53), and a saved one names the keeper (B-58).
 import { esc } from './member.js';
 import { possPair } from './possession.js';
 import { icon } from './icons.js';
-import { subMark, goalMark, cardMark, redBallMark } from './match-marks.js';
+import { subMark, goalMark, cardMark, redBallMark, penMissMark, penaltySaver } from './match-marks.js';
 import { onColour } from './club-colour.js';
 import { portrait } from './portrait.js';
 import { plink } from './player-link.js';
@@ -91,14 +91,14 @@ function topStats(fx, file, ctx) {
 function events(fx, file, ctx) {
   const shots = new Map(file.events.filter(e => e.type === 'shot').map(e => [e.id, e]));
   const list = [];
-  for (const e of file.events) {
+  for (const [i, e] of file.events.entries()) {
     if (e.t > ctx.horizon) break;
     if (e.type === 'goal') {
       const own = e.own_goal, side = e.team === fx.home ? 'home' : 'away', s = shots.get(e.shot), pen = s?.subtype === 'penalty';
       const assist = !own && e.assist ? `Assist: ${surname(nameOf(file, e.assist))}` : '';
       list.push({ t: e.t, minute: e.minute, side, icon: own ? 'own' : 'ball', pid: e.scorer, who: nameOf(file, e.scorer), sub: [Array.isArray(e.score) ? `${e.score[0]} – ${e.score[1]}` : '', own ? 'Own goal' : pen ? 'Penalty' : '', assist].filter(Boolean).join(' · '), goal: true });
     } else if (e.type === 'shot' && e.subtype === 'penalty' && (e.outcome === 'saved' || e.outcome === 'off_target')) {   // a penalty that did not go in (one that hit the post has its own row)
-      list.push({ t: e.t, minute: e.minute, side: e.team === fx.home ? 'home' : 'away', icon: 'miss', pid: e.player, who: nameOf(file, e.player), sub: e.outcome === 'saved' ? 'Penalty saved' : 'Penalty missed' });
+      list.push({ t: e.t, minute: e.minute, side: e.team === fx.home ? 'home' : 'away', icon: 'miss', pid: e.player, who: nameOf(file, e.player), sub: e.outcome === 'saved' ? (k => (k ? `Penalty saved by ${surname(nameOf(file, k))}` : 'Penalty saved'))(penaltySaver(file.events, i)) : 'Penalty missed' });
     } else if (e.type === 'card') {
       const red = e.card !== 'yellow';
       list.push({ t: e.t, minute: e.minute, side: e.team === fx.home ? 'home' : 'away', icon: red ? 'red' : 'yellow', pid: e.player, who: nameOf(file, e.player), sub: e.card === 'second_yellow' ? 'Second yellow card' : red ? 'Red card' : 'Yellow card' });
@@ -125,7 +125,7 @@ function events(fx, file, ctx) {
     pens.kicks.forEach((k, i) => list.push({ t: t + 0.001 * (i + 1), minute: '', side: k.team === fx.home ? 'home' : 'away', icon: k.outcome === 'scored' ? 'ball' : 'miss',
       pid: k.player, who: nameOf(file, k.player), sub: `${said[k.outcome] || k.outcome} · ${k.score[0]} – ${k.score[1]}` }));
   }
-  const ic = { ball: goalMark(), own: redBallMark('Own goal'), miss: redBallMark('Penalty not scored'), yellow: cardMark('yellow'), red: cardMark('red'), wood: icon('map-pin'), sub: subMark(true) };
+  const ic = { ball: goalMark(), own: redBallMark('Own goal'), miss: penMissMark(), yellow: cardMark('yellow'), red: cardMark('red'), wood: icon('map-pin'), sub: subMark(true) };
   const byPlayer = new Map((ctx.players || []).map(p => [String(p.id), p]));
   const face = it => { const p = byPlayer.get(String(it.pid)); return p ? `<span class="ev-face">${portrait(p, ctx.club(p.team), undefined, true)}</span>` : ''; };
   const row = it => it.divider

@@ -7,8 +7,20 @@ const BALL = glyph('M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm8,
 const BOOT = glyph('M228.65,129.11l-28.06-9.35a4,4,0,0,0-2.63,0l-43.23,15.72A8.14,8.14,0,0,1,152,136a8,8,0,0,1-7.71-5.88,8.17,8.17,0,0,1,5.22-9.73L168,113.67a2.54,2.54,0,0,0-.06-4.8,23.93,23.93,0,0,1-8.8-5.25,4,4,0,0,0-4.17-.91l-24.22,8.8a8,8,0,0,1-10.44-5.39,8.17,8.17,0,0,1,5.22-9.73L146,88.93a4,4,0,0,0,2.31-5.34l-3.06-7.16a4,4,0,0,0-5.05-2.19l-25.5,9.27a8,8,0,0,1-10.44-5.39,8.17,8.17,0,0,1,5.22-9.73l24-8.73a4,4,0,0,0,2.31-5.33L130.39,41.6s0-.07,0-.1A16,16,0,0,0,110.25,33L34.53,60.49A16.05,16.05,0,0,0,24,75.53V192a16,16,0,0,0,16,16H240a16,16,0,0,0,16-16V167.06A40,40,0,0,0,228.65,129.11ZM240,192H40V176H240Z');
 const chip = (cls, inner, label, n = 1) => `<b class="mk ${cls}" role="img" aria-label="${n > 1 ? `${n} ${label}s` : label}">${inner}${n > 1 ? `<small>${n}</small>` : ''}</b>`;
 export const goalMark = n => chip('mk-goal', BALL, 'Goal', n);
-// The red football: an own goal, or a penalty that was saved or missed (as FotMob).
+// The red football: an own goal (as FotMob).
 export const redBallMark = (label, n) => chip('mk-goal is-red', BALL, label, n);
+// B-53, B-58: a penalty not scored is the football with a small red cross on it (the taker's, whether it was saved or missed); a penalty saved is a green
+// chip with a goalkeeper's glove (the keeper's). Phosphor "x" (Bold) and "hand-palm" (Fill), MIT licence.
+const X = glyph('M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z');
+const GLOVE = glyph('M216,104v48a88,88,0,0,1-176,0V64a16,16,0,0,1,32,0v56a8,8,0,0,0,16,0V32a16,16,0,0,1,32,0v80a8,8,0,0,0,16,0V48a16,16,0,0,1,32,0v80.67A48.08,48.08,0,0,0,128,176a8,8,0,0,0,16,0,32,32,0,0,1,32-32,8,8,0,0,0,8-8V104a16,16,0,0,1,32,0Z');
+export const penMissMark = n => chip('mk-goal mk-pm', `${BALL}<i class="mk-x">${X}</i>`, 'Penalty missed', n);
+export const penSaveMark = n => chip('mk-save', GLOVE, 'Penalty saved', n);
+// Who saved a penalty: the keeper's save event straight after the kick (a save does not name its shot). events[i] is the penalty; null if none follows.
+export function penaltySaver(events, i) {
+  const k = events[i];
+  for (let j = i + 1; j < events.length && events[j].t - k.t < 2; j++) if (events[j].type === 'save' && events[j].team !== k.team) return events[j].player;
+  return null;
+}
 export const assistMark = n => chip('mk-assist', BOOT, 'Assist', n);
 export const cardMark = which => chip('mk-card', `<i class="mk-c is-${which === 'red' ? 'r' : 'y'}"></i>`, which === 'red' ? 'Red card' : 'Yellow card');
 // A substitution (the backup keeper on when the keeper is sent off): a green arrow up for the player on, a red arrow down for the player off, as FotMob.
