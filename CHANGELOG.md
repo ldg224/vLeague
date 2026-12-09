@@ -3,6 +3,15 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.61.0 (9 Dec 2026)
+### Added
+- Match engine survey: four more one-tap questions: what matters most in a match (realistic, exciting or fair), the pace of a match, how you follow your matches, and whether matches play smoothly on your device.
+- "Something else" in what bothers you, with a box to say what.
+- "Another match" under your recent matches: every played match this season, grouped by day, so an example can come from any game, not just your own last six.
+- The office's summary counts the new questions and shows the "something else" answers.
+
+Database change: yes, `0119_engine_survey_more.sql` (applied; new columns only, answers already sent are kept).
+
 ## 1.60.0 (9 Dec 2026)
 ### Added
 - Match engine survey (`survey.html`), a page only reached by its link. Managers answer in about a minute: how happy they are with matches, whether results feel random, whether there are too many goals, whether tactics matter, up to three things that bother them, one moment from a recent match (optional), and a vote on which way to take the engine. Each account answers once for its own club and can come back to change it.

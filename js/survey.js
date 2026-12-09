@@ -8,14 +8,22 @@ import { db } from './auth.js';
 
 const HAPPY = [[1, 'Very unhappy'], [2, 'Unhappy'], [3, 'Okay'], [4, 'Happy'], [5, 'Very happy']];
 const PICKS = {
+  priority: { q: 'What matters most to you in a match?', opts: [['real', 'Realistic'], ['exciting', 'Exciting'], ['fair', 'Fair']], note: 'Realistic: like real football. Exciting: goals and drama. Fair: the better team usually wins.' },
   fair: { q: 'How do results feel?', opts: [['random', 'Too random'], ['right', 'About right'], ['predictable', 'Too predictable']] },
   goals: { q: 'How many goals are there?', opts: [['few', 'Too few'], ['right', 'About right'], ['many', 'Too many']] },
+  pace: { q: 'How does the pace of a match feel?', opts: [['slow', 'Too slow'], ['right', 'About right'], ['frantic', 'Too frantic']] },
   tactics: { q: 'Do your tactics and line-up change results?', opts: [['no', 'Not really'], ['bit', 'A bit'], ['lot', 'A lot']] },
 };
+const WATCH = {
+  follow: { q: 'How do you usually follow your matches?', opts: [['live', 'Watch live'], ['later', 'Watch later'], ['result', 'Just the result']] },
+  device: { q: 'Do matches play smoothly on your device?', opts: [['smooth', 'Yes'], ['stutter', 'Sometimes stutters'], ['struggle', 'Struggles or crashes']] },
+};
+const REQUIRED = ['priority', 'happy', 'fair', 'goals', 'pace', 'tactics', 'follow', 'device', 'direction'];
 const ISSUES = [
   ['crosses', 'Goals from crosses and headers'], ['offside', 'Offside calls'], ['keepers', 'Goalkeepers'],
   ['shots', 'Too many shots, or silly ones'], ['passing', 'Passing and giving the ball away'], ['shape', 'Players out of position'],
   ['dead', 'Dead, slow games'], ['runaway', 'Runaway scorelines'], ['strong', 'One club is too strong'], ['broadcast', 'How the broadcast looks'],
+  ['other', 'Something else'],
 ];
 const WAYS = [
   ['A', 'Keep fixing it', 'Keep the engine and fix it between rounds, as now.'],
@@ -34,31 +42,47 @@ async function run({ main, me, club }) {
   const since = new Date(Date.now() - 2 * 3600e3).toISOString();   // a match is "played" two hours after kick-off (live replays included)
   const [mine, matches] = await Promise.all([
     preview ? null : c.from('engine_survey').select('*').eq('user_id', me.user.id).maybeSingle().then(r => r.data).catch(() => null),
-    club ? c.from('fixtures').select('id, home, away, starts_at').or(`home.eq.${club.code},away.eq.${club.code}`).lt('starts_at', since)
-      .order('starts_at', { ascending: false }).limit(6).then(r => r.data || []).catch(() => []) : [],
+    c.from('fixtures').select('id, home, away, starts_at').lt('starts_at', since).order('starts_at', { ascending: false }).range(0, 1999)
+      .then(r => r.data || []).catch(() => []),
   ]);
+  const ours = m => club && (m.home === club.code || m.away === club.code);
+  const recent = matches.filter(ours).slice(0, 6);
+  const older = matches.filter(m => !recent.includes(m));
+  const openList = Boolean(a.fixture) && !recent.some(m => m.id === a.fixture);
   const a = mine ? { ...mine, issues: [...(mine.issues || [])] } : { issues: [] };
   const canAnswer = Boolean(club) || preview;
 
   const choice = (name, v, label, sub = '') => `<label class="sv-opt"><input type="radio" name="${name}" value="${esc(v)}"${String(a[name] ?? '') === String(v) ? ' checked' : ''}>
       <span>${sub ? `<b>${esc(sub)}</b>` : ''}${esc(label)}</span></label>`;
-  const q = (id, title, body, note = '') => `<fieldset class="sv-q" id="q-${id}"><legend>${esc(title)}${note ? ` <small>${esc(note)}</small>` : ''}</legend>${body}
+  const q = (id, title, body, note = '') => `<fieldset class="sv-q" id="q-${id}"><legend>${esc(title)}</legend>${note ? `<p class="sv-hint">${esc(note)}</p>` : ''}${body}
       <p class="sv-miss" role="alert" hidden>Pick one to carry on.</p></fieldset>`;
 
+  const segs = list => list.map(([k, p]) => q(k, p.q, `<div class="sv-seg">${p.opts.map(([v, l]) => choice(k, v, l)).join('')}</div>`, p.note)).join('');
+  const mchip = m => `<label class="sv-chip${ours(m) ? ' is-ours' : ''}"><input type="radio" name="fixture" value="${esc(m.id)}"${a.fixture === m.id ? ' checked' : ''}>
+      <span><b>${esc(m.home)} v ${esc(m.away)}</b> ${esc(day(m.starts_at))}</span></label>`;
+  const byDay = list => { const out = []; for (const m of list) { const d = day(m.starts_at); if (out.at(-1)?.[0] !== d) out.push([d, []]); out.at(-1)[1].push(m); } return out; };
   const form = () => `<form class="sv-form" id="sv" novalidate>
     <section class="lg-card sv-card" aria-labelledby="sv-feel">
       <div class="lg-card-head"><h2 id="sv-feel">How matches feel</h2></div>
+      ${segs(Object.entries(PICKS).filter(([k]) => k === 'priority'))}
       ${q('happy', 'Overall, how happy are you with how matches play out?', `<div class="sv-scale">${HAPPY.map(([v, l]) => choice('happy', v, l, String(v))).join('')}</div>`)}
-      ${Object.entries(PICKS).map(([k, p]) => q(k, p.q, `<div class="sv-seg">${p.opts.map(([v, l]) => choice(k, v, l)).join('')}</div>`)).join('')}
+      ${segs(Object.entries(PICKS).filter(([k]) => k !== 'priority'))}
+    </section>
+    <section class="lg-card sv-card" aria-labelledby="sv-watch">
+      <div class="lg-card-head"><h2 id="sv-watch">How you watch</h2></div>
+      ${segs(Object.entries(WATCH))}
     </section>
     <section class="lg-card sv-card" aria-labelledby="sv-wrong">
       <div class="lg-card-head"><h2 id="sv-wrong">What bothers you</h2><span class="sv-count" id="sv-count" aria-live="polite"></span></div>
       <fieldset class="sv-q" id="q-issues"><legend>Pick up to ${MAX_ISSUES} <small>Optional</small></legend>
         <div class="sv-chips">${ISSUES.map(([v, l]) => `<label class="sv-chip"><input type="checkbox" name="issues" value="${v}"${a.issues.includes(v) ? ' checked' : ''}><span>${esc(l)}</span></label>`).join('')}</div>
+        <label class="sv-else-in" id="sv-else"${a.issues.includes('other') ? '' : ' hidden'}><span class="sv-hint">What else bothers you?</span>
+          <input class="sv-field" type="text" name="issue_other" maxlength="300" placeholder="In a few words" value="${esc(a.issue_other ?? '')}"></label>
       </fieldset>
       <fieldset class="sv-q" id="q-example"><legend>Show us one moment <small>Optional, and the most useful thing you can give us</small></legend>
-        ${matches.length ? `<p class="sv-hint">Which match?</p><div class="sv-chips sv-matches">${matches.map(m => `<label class="sv-chip"><input type="radio" name="fixture" value="${esc(m.id)}"${a.fixture === m.id ? ' checked' : ''}>
-            <span><b>${esc(m.home)} v ${esc(m.away)}</b> ${esc(day(m.starts_at))}</span></label>`).join('')}</div>` : ''}
+        ${matches.length ? `<p class="sv-hint">Which match?</p><div class="sv-chips sv-matches">${recent.map(mchip).join('')}
+            ${older.length ? `<button type="button" class="sv-more" id="sv-more" aria-expanded="${openList}" aria-controls="sv-all">Another match</button>` : ''}</div>
+          ${older.length ? `<div class="sv-all" id="sv-all"${openList ? '' : ' hidden'}>${byDay(older).map(([d, list]) => `<p class="sv-day">${esc(d)}</p><div class="sv-chips sv-matches">${list.map(mchip).join('')}</div>`).join('')}</div>` : ''}` : ''}
         <div class="sv-row">
           <label class="sv-min"><span class="sv-hint">Minute</span><input class="sv-field" type="number" name="minute" inputmode="numeric" min="1" max="130" placeholder="67" value="${esc(a.minute ?? '')}"></label>
           <label class="sv-what"><span class="sv-hint">What happened?</span><input class="sv-field" type="text" name="example" maxlength="1000" placeholder="Their striker was clearly offside and it stood" value="${esc(a.example ?? '')}"></label>
@@ -100,8 +124,18 @@ function wire(f, c, had) {
     boxes.forEach(b => { b.disabled = !b.checked && n >= MAX_ISSUES; });
     f.querySelector('#sv-count').textContent = n ? `${n} of ${MAX_ISSUES}` : '';
   };
-  boxes.forEach(b => b.addEventListener('change', count));
+  const elseBox = f.querySelector('#sv-else');
+  boxes.forEach(b => b.addEventListener('change', () => {
+    count();
+    if (b.value === 'other') { elseBox.hidden = !b.checked; if (b.checked) elseBox.querySelector('input').focus(); }
+  }));
   count();
+  const more = f.querySelector('#sv-more');
+  more?.addEventListener('click', () => {
+    const open = more.getAttribute('aria-expanded') !== 'true';
+    more.setAttribute('aria-expanded', String(open));
+    f.querySelector('#sv-all').hidden = !open;
+  });
   // A match chip taps off again (radios can't be unticked by themselves)
   f.querySelectorAll('input[name="fixture"]').forEach(r => r.addEventListener('click', () => {
     if (r.dataset.was === '1') { r.checked = false; r.dataset.was = ''; } else { f.querySelectorAll('input[name="fixture"]').forEach(x => { x.dataset.was = ''; }); r.dataset.was = '1'; }
@@ -112,7 +146,7 @@ function wire(f, c, had) {
   f.addEventListener('submit', async e => {
     e.preventDefault();
     const val = n => f.querySelector(`[name="${n}"]:checked`)?.value ?? null;
-    const missing = ['happy', 'fair', 'goals', 'tactics', 'direction'].filter(n => !val(n));
+    const missing = REQUIRED.filter(n => !val(n));
     f.querySelectorAll('.sv-q').forEach(q => { q.classList.remove('is-missing'); q.querySelector('.sv-miss')?.setAttribute('hidden', ''); });
     if (missing.length) {
       missing.forEach(n => { const q = f.querySelector(`#q-${n}`); q.classList.add('is-missing'); q.querySelector('.sv-miss').removeAttribute('hidden'); });
@@ -124,7 +158,9 @@ function wire(f, c, had) {
     const minute = parseInt(f.minute.value, 10);
     const row = {
       happy: Number(val('happy')), fair: val('fair'), goals: val('goals'), tactics: val('tactics'), direction: val('direction'),
+      priority: val('priority'), pace: val('pace'), follow: val('follow'), device: val('device'),
       issues: boxes.filter(b => b.checked).map(b => b.value), fixture: val('fixture'),
+      issue_other: boxes.some(b => b.checked && b.value === 'other') ? f.issue_other.value.trim() || null : null,
       minute: minute >= 1 && minute <= 130 ? minute : null, example: f.example.value.trim() || null, other: f.other.value.trim() || null,
     };
     go.disabled = true; go.classList.add('is-busy');
@@ -159,17 +195,17 @@ async function results(el, c) {
   }).join('')}</ul>`;
   const issueList = [...ISSUES].sort((x, y) => rows.filter(r => r.issues.includes(y[0])).length - rows.filter(r => r.issues.includes(x[0])).length);
   const avg = n ? (rows.reduce((s, r) => s + r.happy, 0) / n).toFixed(1) : '–';
-  const words = rows.filter(r => r.example || r.other || r.fixture);
+  const words = rows.filter(r => r.example || r.other || r.fixture || r.issue_other);
 
   el.innerHTML = `<section class="lg-card sv-card sv-res" aria-labelledby="sv-res-t">
       <div class="lg-card-head"><h2 id="sv-res-t">Answers so far</h2><span class="sv-count">${n} of ${all.length} clubs</span></div>
       <p class="sv-lead">${waiting.length ? `Still to answer: ${waiting.map(x => esc(x.code)).join(', ')}.` : 'Every club has answered.'} Only the office sees this.</p>
       ${n ? `<h3 class="sv-strip">Your vote</h3>${bars(WAYS.map(([v, t]) => [v, `${v}: ${t}`]), (r, v) => r.direction === v)}
       <h3 class="sv-strip">Happy with matches <span>average ${avg} of 5</span></h3>${bars(HAPPY.map(([v, l]) => [v, `${v} ${l}`]), (r, v) => r.happy === v)}
-      ${Object.entries(PICKS).map(([k, p]) => `<h3 class="sv-strip">${esc(p.q)}</h3>${bars(p.opts, (r, v) => r[k] === v)}`).join('')}
+      ${Object.entries({ ...PICKS, ...WATCH }).map(([k, p]) => `<h3 class="sv-strip">${esc(p.q)}</h3>${bars(p.opts, (r, v) => r[k] === v)}`).join('')}
       <h3 class="sv-strip">What bothers them</h3>${bars(issueList, (r, v) => r.issues.includes(v))}
       <h3 class="sv-strip">In their words <span>${words.length}</span></h3>
       <ul class="sv-words">${words.map(r => `<li><b>${esc(name(r.club))}</b>${r.fixture ? `<span class="sv-at">${esc(fxName(r.fixture))}${r.minute ? `, ${r.minute}'` : ''}</span>` : r.minute ? `<span class="sv-at">${r.minute}'</span>` : ''}
-          ${r.example ? `<p>${esc(r.example)}</p>` : ''}${r.other ? `<p class="sv-else">${esc(r.other)}</p>` : ''}</li>`).join('') || '<li><p>No written answers yet.</p></li>'}</ul>` : ''}
+          ${r.example ? `<p>${esc(r.example)}</p>` : ''}${r.issue_other ? `<p><span class="sv-at">Also bothers them:</span> ${esc(r.issue_other)}</p>` : ''}${r.other ? `<p class="sv-else">${esc(r.other)}</p>` : ''}</li>`).join('') || '<li><p>No written answers yet.</p></li>'}</ul>` : ''}
     </section>`;
 }

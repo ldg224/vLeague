@@ -120,3 +120,19 @@
 .sv-at { margin-left: 8px; color: var(--muted); }
 .sv-words p { margin: 4px 0 0; color: var(--text-soft); }
 .sv-words .sv-else { color: var(--muted); }
+
+/* "Something else" in what bothers you, and every other played match behind "Another match" */
+.sv-else-in { display: block; margin-top: 12px; }
+.sv-else-in[hidden] { display: none; }
+.sv-more {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 8px 14px; border: 1px dashed color-mix(in oklab, var(--brand) 55%, var(--line)); border-radius: 999px;
+  background: none; color: var(--brand); font: 600 var(--fs-s)/1.25 var(--font); cursor: pointer;
+}
+.sv-more::after { content: ''; width: 6px; height: 6px; border: solid currentColor; border-width: 0 2px 2px 0; rotate: 45deg; margin: -3px 0 0 2px; transition: rotate .15s, margin .15s; }
+.sv-more[aria-expanded="true"]::after { rotate: 225deg; margin-top: 3px; }
+.sv-more:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sv-all { max-height: 340px; margin-top: 12px; padding: 0 12px 12px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-sunk); }
+.sv-all[hidden] { display: none; }
+.sv-day { position: sticky; top: 0; z-index: 1; margin: 0 -12px 8px; padding: 10px 12px 6px; background: var(--surface-sunk); color: var(--muted); font: 600 var(--fs-xs) var(--font); }
+.sv-all .sv-chip span { background: var(--surface); }
+.sv-matches .sv-chip.is-ours b { color: var(--brand); }
