@@ -123,7 +123,8 @@ function warp(fx, s) {
   const endOfPeriod = t => periods.find(p => p.end_t >= t)?.end_t ?? t1;
   const holds = [{ t: t0, d: SHOW.pre * k, kind: 'pre' }];
   if (periods.length > 1) holds.push({ t: periods[0].end_t, d: SHOW.half * k, kind: 'half' });
-  for (const g of goals) if (g.t != null) holds.push({ t: Math.min(g.t + SHOW.restartAfter, endOfPeriod(g.t), t1), d: restart, kind: 'goal', goal: g });
+  // A goal under VAR (g.var_from) counts at the decision; the decision graphics run on for another 44 s of match time before the restart show.
+  for (const g of goals) if (g.t != null) holds.push({ t: Math.min(g.t + (g.var_from != null ? 44 : SHOW.restartAfter), endOfPeriod(g.t), t1), d: restart, kind: 'goal', goal: g });
   holds.sort((a, b) => a.t - b.t);
   const segs = [];
   let w = 0, at = t0;

@@ -268,7 +268,7 @@ function halfTime(r, show) {
 
 // The restart after a goal: another look at it, the score, and the teams going back for the kick-off.
 function restart(r, show, t) {
-  const g = r.goals.find(e => show.goal && Math.abs(e.t - show.goal.t) < 0.5);
+  const g = r.goals.find(e => show.goal && Math.abs((e.counts_at ?? e.t) - show.goal.t) < 0.5);   // a goal under VAR counts from the decision
   if (!g) { r.frame(t); return; }
   const loop = 15, u = show.local % loop, ts = Math.min(g.t - 8 + u, t);
   r.drawScene(r.mainCam(ts), ts);
@@ -276,7 +276,9 @@ function restart(r, show, t) {
   r.replayTag(u, { e: g });
   fade(r, u, loop, 0.3);
   const left = show.dur - show.local;
-  if (left < 9) r.momentPanel('BACK FOR THE RESTART', r.scoreAt(g.t + 0.01, false), seg01(9 - left, 0, 0.5) * (1 - seg01(9 - left, 8.5, 9)), false);
+  const pe = r.d.periods.find(p => g.t <= p.end_t + 0.01), whistle = pe && pe.end_t - (g.counts_at ?? g.t) < 22;   // the whistle went before the restart
+  const label = !whistle ? 'BACK FOR THE RESTART' : pe.period === r.d.periods.length ? (r.d.result?.extra_time ? 'AFTER EXTRA TIME' : 'FULL-TIME') : pe.period === 1 ? 'HALF-TIME' : pe.period === 2 ? 'END OF 90 MINUTES' : 'EXTRA TIME HALF-TIME';
+  if (left < 9) r.momentPanel(label, r.scoreAt(g.t + 0.01, false), seg01(9 - left, 0, 0.5) * (1 - seg01(9 - left, 8.5, 9)), false);
 }
 
 // Full time (B-37): the full stats, the player of the match, both teams' next games, then goodbye, once each. Then the match is over on the site.

@@ -3,6 +3,13 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.59.1 (9 Dec 2026)
+### Fixed
+- A goal in the last seconds before half-time or full-time: its banner and celebration are no longer covered by the half-time or full-time scoreline. The goal show after it now ends on "Half-time" or "Full-time" rather than "Back for the restart".
+- VAR: the check runs at the same pace on the live broadcast as in a replay, and the restart show after a goal that VAR checked waits until the decision graphics have finished.
+
+No database change.
+
 ## 1.59.0 (2026-12-09)
 
 Headline: VAR

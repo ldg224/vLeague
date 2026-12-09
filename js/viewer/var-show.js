@@ -8,8 +8,11 @@
 import { W, H, RIG, clamp, lerp, easeOut, easeInOut, seg01, lastName, LIME, DARK } from './highlights.js';
 
 const PH = { ear: [0, 9], room: [9, 17], rep1: [17, 33], rep2: [33, 47], scrub: [47, 54], lines: [54, 110], done: [110, 120], signal: [120, 134], decision: [134, 168] };
-const SPEED = 1.8;   // the show's timings below are written long; it plays this much faster (the user: it felt slow)
-export const VAR_SHOW = 168 / SPEED;   // seconds of match time from the start of the check until the broadcast goes back to normal   // seconds from the start of the check until the broadcast goes back to normal
+// The timings above are in show seconds; the check's `speed` (show seconds per match second) is set with the match file so that, at the live
+// broadcast's pace (the match plays about 2.3 times faster than real time), the check runs at a comfortable speed.
+const SPEED = 1.8;
+const LEN = 168;
+const showLen = v => LEN / (v.speed || SPEED);   // match seconds from the start of the check until the broadcast goes back to normal   // seconds from the start of the check until the broadcast goes back to normal
 const CUTS = [9, 17, 33, 47, 54, 110, 120, 134];
 const SCRUB = 10;   // the first part of the lines: finding the kick point on the line camera
 const RED = '#ff3b3b', BLUE = '#2f9bff', GREEN = 'rgba(57,211,83,0.22)';
@@ -21,9 +24,9 @@ const local = (s, k) => s - PH[k][0];
 
 // Draws the whole frame if a VAR check is on at match time t; false otherwise (the normal broadcast draws it).
 export function drawVar(R, t) {
-  const v = R.vars?.find(v => t >= v.t && t < v.t + VAR_SHOW);
+  const v = R.vars?.find(v => v.kick_t != null && t >= v.t && t < v.t + showLen(v));
   if (!v) return false;
-  const s = (t - v.t) * SPEED, c = R.c, goal = R.goals.find(g => g.id === v.goal), lineX = (v.att_x + v.def_x) / 2, ty = attackerY(R, v);
+  const s = (t - v.t) * (v.speed || SPEED), c = R.c, goal = R.goals.find(g => g.id === v.goal), lineX = (v.att_x + v.def_x) / 2, ty = attackerY(R, v);
   R.refPose = null;
   if (inPh(s, 'ear')) {
     R.refPose = { kind: 'ear' };

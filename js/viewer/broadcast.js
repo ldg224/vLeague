@@ -517,7 +517,7 @@ export class BroadcastRenderer extends HighlightsRenderer {
     if (sh?.kind === 'replay') this.replayTag(t - sh.from, sh);
     // Half-time and full-time scorelines.
     if (P.length > 1) {
-      const h = P[0].end_t, a = seg01(t, h - 4, h - 3.4) * (1 - seg01(t, h + 1, h + 1.6));
+      const h = P[0].end_t, a = this.lateGoal(h) ? 0 : seg01(t, h - 4, h - 3.4) * (1 - seg01(t, h + 1, h + 1.6));
       if (a > 0) this.momentPanel('HALF-TIME', this.scoreAt(h - 0.01), a, false);
     }
     // Goal banners and card captions.
@@ -525,7 +525,7 @@ export class BroadcastRenderer extends HighlightsRenderer {
     for (const k of this.cards) { const s = t - k.t - (k.second ? RED_AT : 0); if (s >= 0 && s < CARD_SHOW) this.lowerThird({ kind: k.colour, e: k.e }, s); }
     for (const ps of this.kickoffs) { const s = t - ps.t; if (s >= 0 && s < 4.5) this.kickoffTag(ps, s); }
     for (const v of this.vars) if (v.kick_t == null && t >= v.t && t < v.end_t + VAR_DECISION) this.varTag(v, t);   // a check without the full show
-    const ft = seg01(t, this.t1 - 4, this.t1 - 3.4);
+    const ft = this.lateGoal(this.t1) ? 0 : seg01(t, this.t1 - 4, this.t1 - 3.4);
     const R = this.d.result;   // S-52: after extra time, or the shootout's score
     if (ft > 0) this.momentPanel(R.pens ? `PENS ${R.pens.home}-${R.pens.away}` : R.extra_time ? 'AFTER EXTRA TIME' : 'FULL-TIME', [R.home, R.away], ft, true);
     this.bug(t);
@@ -628,6 +628,9 @@ export class BroadcastRenderer extends HighlightsRenderer {
       c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.5; c.strokeRect(x + i * 14, y, 10, 14);
     }
   }
+
+  // A goal in the last seconds before a whistle: its banner and celebration get the screen, not the scoreline (the goal show after it ends on it).
+  lateGoal(end) { return this.goals.some(g => g.t <= end && end - g.t < BANNER_HOLD + 2); }
 
   // The score as the bug shows it: a goal under VAR review counts from the decision (the goal banner and the highlights count it at once).
   scoreAt(t, pending = true) {
