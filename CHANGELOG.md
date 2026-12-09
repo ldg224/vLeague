@@ -3,6 +3,12 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.61.1 (9 Dec 2026)
+### Fixed
+- The match engine survey stuck on "Loading…" since 1.61.0. It opens again.
+
+No database change. (Also included: `0120_cron_one_minute_job.sql`, already applied on 9 Dec: the three every-minute scheduled jobs run as one.)
+
 ## 1.61.0 (9 Dec 2026)
 ### Added
 - Match engine survey: four more one-tap questions: what matters most in a match (realistic, exciting or fair), the pace of a match, how you follow your matches, and whether matches play smoothly on your device.

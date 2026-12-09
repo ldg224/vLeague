@@ -48,8 +48,8 @@ async function run({ main, me, club }) {
   const ours = m => club && (m.home === club.code || m.away === club.code);
   const recent = matches.filter(ours).slice(0, 6);
   const older = matches.filter(m => !recent.includes(m));
-  const openList = Boolean(a.fixture) && !recent.some(m => m.id === a.fixture);
   const a = mine ? { ...mine, issues: [...(mine.issues || [])] } : { issues: [] };
+  const openList = Boolean(a.fixture) && !recent.some(m => m.id === a.fixture);
   const canAnswer = Boolean(club) || preview;
 
   const choice = (name, v, label, sub = '') => `<label class="sv-opt"><input type="radio" name="${name}" value="${esc(v)}"${String(a[name] ?? '') === String(v) ? ' checked' : ''}>
