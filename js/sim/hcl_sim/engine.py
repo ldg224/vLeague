@@ -952,8 +952,8 @@ class Match:
         if not q.is_gk or not self.in_own_box(q):
             return False
         f = self.ball.flight
-        # Back-pass rule: no hands from a teammate's deliberate pass or throw.
-        if f and f.get('kicker') is not None and f['kicker'].side == q.side and f['kind'] not in ('shot', 'deflection', 'loose'):
+        # Back-pass rule: no hands from a teammate's deliberate kick or throw-in. A headed one is allowed, as in the laws (B-56, 0.5.5.2).
+        if f and f.get('kicker') is not None and f['kicker'].side == q.side and f['kind'] not in ('shot', 'deflection', 'loose', 'header'):
             return False
         return True
 
