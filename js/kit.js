@@ -211,6 +211,9 @@ export function drawKitFront(ctx, design, imgs, x, y, w, h, side = 'front') {
 
 // A small sprite for the flat match views (cached by design). Pass loaded images to include the crest and an approved logo.
 const cache = new Map();
+// 9 Dec 2026: a phone can wipe the pixels of canvases kept off screen while the tab is in the background (iOS Safari does), so a cached shirt came back
+// blank and players were drawn with a head and no body. The match viewer calls this when the page is shown again, so every shirt is drawn afresh.
+export function clearKitCaches() { cache.clear(); texCache.clear(); }
 export const TURNS = Array.from({ length: 24 }, (_, i) => -Math.PI + (i * 2 * Math.PI) / 24);   // the angles a turned player is drawn at (15 degrees apart)
 export const turnIndex = a => ((Math.round((((a + Math.PI) % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI) / ((2 * Math.PI) / 24))) % 24);
 export function kitSprite(design, imgs = {}, size = 128, side = 'front') {

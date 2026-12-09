@@ -1105,6 +1105,9 @@ export class HighlightsRenderer {
   }
 
   // The kit a player wears in this match (S-23): { main, sprite } or null (then the club colours and the old goalkeeper colours apply).
+  // 9 Dec 2026: forget every picture this renderer drew once and kept (bodies, numbers, boards, the crowd), so they are drawn again: a phone can wipe
+  // canvases kept off screen while the tab is in the background, which left players with a head and no body.
+  dropCanvasCaches() { this._bodies?.clear(); this._numCache?.clear(); this._boardArt?.clear(); this.crowd = null; }
   kitOf(it) { const A = this.kitArt?.[it.i < this.nHome ? 'home' : 'away']; return A ? (this.gkIdx.has(it.i) ? A.gk : A.field) || null : null; }
 
   // A fouled player lying on the grass.
@@ -1756,7 +1759,16 @@ function bake(img, side = 512) {
   const w = img.naturalWidth || img.width || side, h = img.naturalHeight || img.height || side, s = side / Math.max(w, h);
   const cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(w * s)); cv.height = Math.max(1, Math.round(h * s));
   try { cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); } catch { return img; }
+  cv._src = img;   // kept so rebake() can draw it again (9 Dec 2026)
   return cv;
+}
+// 9 Dec 2026: draws the baked crests again from their pictures, after a phone may have wiped them while the tab was in the background.
+export function rebake(assets) {
+  const all = [...Object.values(assets?.logos || {}), ...Object.values(assets?.logosAlt || {}), assets?.league];
+  for (const cv of all) {
+    if (!cv?._src || !cv.getContext) continue;
+    try { const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(cv._src, 0, 0, cv.width, cv.height); } catch {}
+  }
 }
 
 export async function loadAssets(teams) {

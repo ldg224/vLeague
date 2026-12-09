@@ -9,6 +9,7 @@ import { esc, statusPill } from './ui.js';
 import { Replay } from './replay.js';
 import { lookSides } from './advent-looks.js';
 import { icon } from '../icons.js';
+import { clearKitCaches } from '../kit.js';
 
 const W = 1920, H = 1080;
 const mmss = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -139,7 +140,14 @@ export class MatchPlayer {
   lite() { return this.minGap >= FRAME_30 || document.documentElement.classList.contains('lite'); }   // the site's lite mode (Settings > Display), or this device struggling
   applyLite() { const on = this.lite(); for (const r of Object.values(this.r)) r.setLite?.(on); }
   // The browser threw the picture away (its graphics process crashed or ran out of memory): carry on with much less to draw, here and next time.
+  redrawArt() {
+    clearKitCaches();
+    for (const r of Object.values(this.r)) r?.dropCanvasCaches?.();
+    try { this.hl?.rebake?.(this.assets); } catch {}
+    this.dirty = true;
+  }
   contextLost() {
+    this.redrawArt();
     this.minGap = this.want = FRAME_30; this.trial = null; this.bestScale = Math.min(this.bestScale, SAFE_SCALE); this.applyLite();
     this.setQuality(Math.min(this.scale, 0.46));
   }
@@ -289,6 +297,10 @@ export class MatchPlayer {
     this.cv.addEventListener('contextlost', () => this.contextLost());
     addEventListener('pagehide', () => remember({ open: false }), out);
     addEventListener('pageshow', () => { if (this._raf) remember({ open: true }); }, out);
+    // 9 Dec 2026: back from another tab or app: a phone may have wiped the pictures the views drew once and kept (shirts, numbers, crests), which left
+    // players with a head and no body. Draw them all again.
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) this.redrawArt(); }, out);
+    addEventListener('pageshow', e => { if (e.persisted) this.redrawArt(); }, out);
     this.el.addEventListener('click', e => {
       const v = e.target.closest('[data-view]');
       if (v) { this.pause(); return this.show(v.dataset.view); }
