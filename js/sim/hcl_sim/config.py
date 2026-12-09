@@ -345,4 +345,7 @@ TUNING = {
     # restart_wait: x the wait before throw-ins, goal kicks, corners and free kicks (1 = 0.2.0's quick restarts). The ball was in play about
     # 80 of 97 minutes (real about 57), so every count per match (possessions, ball wins, passes cut out, shots) came out high.
     'restart_wait': 1.0,
+    # 0.5.6 (manager survey, 10 Dec 2026): past the last defender a player runs at goal rather than playing it back (decisions._clear_run_value).
+    'clear_run': 1.0,            # x the worth of the shot at the end of the run (0 = off)
+    'clear_run_x': 55.0,         # only with the ball beyond this many metres from his own goal line
 }

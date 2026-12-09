@@ -350,6 +350,26 @@ def _urgency(c):
     return TUNING['carry_urgency'] * max(0.0, getattr(c.p, 'held_for', 0.0) - TUNING['carry_free_seconds'])
 
 
+def _clear_run_value(c):
+    """Engine 0.5.6 (survey): the last defender is beaten (no outfield opponent nearer their goal than the ball), so running at goal is worth
+    the shot at the end of the run, times his chance of getting there before the quickest chaser. The pitch value alone rates a spot the same
+    with ten men behind the ball as with none, so from beyond 22 m (where B-45 starts) he often turned and played it back. 0 = not on."""
+    if TUNING['clear_run'] <= 0 or c.ax < TUNING['clear_run_x']:
+        return 0.0
+    if any(not o.is_gk and ox > c.ax - 0.5 for ox, _, _, o in c.opps):
+        return 0.0
+    gx, gy = PITCH_LENGTH - 12.0, 34 + clamp((c.ay - 34) * 0.3, -8.0, 8.0)
+    if c.ax >= gx:
+        return 0.0
+    mine = math.hypot(gx - c.ax, gy - c.ay) / (c.p.vmax() * 0.85)
+    p_there = 1.0
+    for ox, oy, ov, o in c.opps:
+        if not o.is_gk:
+            p_there = min(p_there, sigmoid((math.hypot(gx - ox, gy - oy) / ov - mine) / 0.5))
+    xg = expected_goals(gx, gy)
+    return TUNING['clear_run'] * p_there * xg * TUNING['carry_in_value'] * TUNING['shot_appetite'] * 1.15
+
+
 def _dribble_options(c):
     out = []
     gx, gy, _ = unit(PITCH_LENGTH - c.ax, 34 - c.ay)
@@ -357,6 +377,7 @@ def _dribble_options(c):
     step = 5.0
     d_now = math.hypot(PITCH_LENGTH - c.ax, c.ay - 34)
     through = not c.restart and 10.0 < d_now < 22.0 and blockers_in_cone(c.ax, c.ay, c.opps) == 0
+    run_value = _clear_run_value(c) if not c.restart else 0.0
     for ang in (0, 35, -35, 75, -75):
         ux, uy = rotate(gx, gy, math.radians(ang))
         ex, ey = c.ax + ux * step, c.ay + uy * step
@@ -376,6 +397,8 @@ def _dribble_options(c):
                     press_there = pressure_on(ex, ey, c.opps)
                     xg_there = expected_goals(ex, ey, pressure=min(press_there, 1.5), blockers=0)
                     value = max(value, TUNING['carry_in_value'] * xg_there * TUNING['shot_appetite'] * 1.15)
+        if ang in (0, 35, -35):
+            value = max(value, run_value)
         danger = threat(PITCH_LENGTH - c.ax, PITCH_WIDTH - c.ay)
         utility = p_keep * value - (1 - p_keep) * danger * TUNING['risk_aversion']
         utility -= 0.0015 * c.team.tactic('tempo') + _urgency(c) + TUNING['carry_penalty']
