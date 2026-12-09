@@ -1025,6 +1025,7 @@ export class HighlightsRenderer {
     c.fillStyle = K.shorts; c.fillRect(bx - bw / 2 + 1, top + bh * 0.72, bw - 2, bh * 0.28);                          // shorts
     c.fillStyle = K.trim; c.fillRect(bx - bw / 2, top + bh * 0.3, bw, Math.max(2, bh * 0.04));                        // collar trim
     c.fillStyle = '#e8b894'; c.beginPath(); c.arc(bx, top + bh * 0.16, bw * 0.34, 0, Math.PI * 2); c.fill();
+    if (it.pose) return this.drawRefPose(cam, it, bx, top, bh, bw, K);   // VAR signals (js/viewer/var-show.js)
     if (it.card) {
       const sc = it.card.second ? secondCardPhase(tSim - it.card.t) : null;   // a second yellow: yellow up, hand down, pocket, red up
       const shown = sc ? sc.col : it.card.colour;                              // the card in his hand (none while he reaches)
@@ -1048,6 +1049,34 @@ export class HighlightsRenderer {
       }
     } else {
       this.text('REF', bx, top - 10, { size: Math.max(10, bw * 0.45), weight: 900, align: 'center', colour: 'rgba(255,255,255,0.75)' });
+    }
+  }
+
+  // The referee's VAR signals: a finger to his earpiece while the check runs; the TV screen drawn with both hands (they meet at the top, go out,
+  // down and back together at the bottom); pointing to where play restarts.
+  drawRefPose(cam, it, bx, top, bh, bw, K) {
+    const c = this.c, ls = [bx - bw * 0.35, top + bh * 0.34], rs = [bx + bw * 0.35, top + bh * 0.34], arm = Math.max(3, bw * 0.26);
+    const limb = (sh, hand, elbow) => {
+      c.strokeStyle = K.shirt; c.lineWidth = arm; c.lineCap = 'round'; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(...sh); if (elbow) c.lineTo(...elbow); c.lineTo(...hand); c.stroke();
+      c.fillStyle = '#e8b894'; c.beginPath(); c.arc(hand[0], hand[1], arm * 0.55, 0, Math.PI * 2); c.fill();
+    };
+    const p = it.pose;
+    if (p.kind === 'ear') {
+      limb(ls, [bx - bw * 0.45, top + bh * 0.66]);
+      limb(rs, [bx + bw * 0.3, top + bh * 0.15], [bx + bw * 0.85, top + bh * 0.36]);
+    } else if (p.kind === 'square') {
+      const L = bx - bw * 0.95, R = bx + bw * 0.95, T = top - bh * 0.05, B = top + bh * 0.3, k = clamp(p.k, 0, 1);
+      const path = u => u < 0.12 ? [[bx, T], [bx, T]]
+        : u < 0.42 ? (q => [[lerp(bx, L, q), T], [lerp(bx, R, q), T]])((u - 0.12) / 0.3)
+        : u < 0.7 ? (q => [[L, lerp(T, B, q)], [R, lerp(T, B, q)]])((u - 0.42) / 0.28)
+        : (q => [[lerp(L, bx, q), B], [lerp(R, bx, q), B]])(Math.min(1, (u - 0.7) / 0.25));
+      const [hl, hr] = path(k);
+      limb(ls, hl, [bx - bw * 0.8, top + bh * 0.42]); limb(rs, hr, [bx + bw * 0.8, top + bh * 0.42]);
+    } else {
+      const q = cam.p(p.to[0], p.to[1], 0), here = cam.p(it.x, it.y, 0), dir = q && here ? Math.sign(q[0] - here[0]) || 1 : 1;
+      limb(ls, [bx - bw * 0.45, top + bh * 0.66]);
+      limb(rs, [bx + dir * bw * 1.25, top + bh * 0.3]);
     }
   }
 
@@ -1535,7 +1564,7 @@ export class HighlightsRenderer {
     c.save(); c.translate(270, y + 128); c.scale(pop, pop);
     this.text('GOAL!', 0, 0, { size: 128, weight: 900, italic: true, colour: tc, shadow: 16 });
     c.restore();
-    const sc = this.scoreAt(ev.t + 0.01);
+    const sc = this.scoreAt(ev.t + 0.01, false);   // the new score, even while VAR checks it
     const name = this.names[ev.scorer] || '';
     this.text(`${name.toUpperCase()}${ev.own_goal ? '  (OG)' : ''}`, 740, y + 88, { size: 50, weight: 900, colour: tc, italic: true });
     this.text(`${ev.minute}'${ev.assist ? `   ·   ASSIST ${lastName(this.names[ev.assist]).toUpperCase()}` : ''}   ·   ${this.home.code} ${sc[0]}-${sc[1]} ${this.away.code}`,

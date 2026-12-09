@@ -13,12 +13,14 @@
 
 import { HighlightsRenderer, RED_AT, SECOND_EXTRA, W, H, makeCam, makeCamAt, RIG, lerpCam, clamp, lerp, easeOut, easeInOut, seg01, lastName, LIME, DARK } from './highlights.js';
 import { drawShow } from './matchday-show.js';
+import { drawVar } from './var-show.js';
 import { ratingsAt } from '../live-rating.js';   // S-45
 
 const REF_DT = 0.2;        // referee path sample step (sim seconds)
 const CAM_DT = 0.1;        // camera path sample step
 const BANNER_HOLD = 5.4;   // goal banner stays up this long (then slides away over 0.5s)
 const CARD_SHOW = 3.4;     // card caption length
+const VAR_DECISION = 4;    // the VAR decision stays up this long
 const WIPE = 0.3;          // half-length of the replay wipe
 const REPLAY_RATE = 1;     // replays run at real time (no slow motion)
 
@@ -92,6 +94,7 @@ export class BroadcastRenderer extends HighlightsRenderer {
       const pos = this.fr.at(f.t).players[idx], prev = this.fr.at(f.t - 0.3).players[idx];
       return { idx, t: f.t, until: f.t + 3.2, x: pos[0], y: pos[1], ang: Math.atan2(pos[1] - prev[1], pos[0] - prev[0]) || 0 };
     }).filter(Boolean);
+    this.vars = this.d.events.filter(e => e.type === 'var' && e.end_t > e.t);   // VAR checks (9 Dec 2026)
     // Each card goes up once the referee reaches the players.
     this.cards = this.d.events.filter(e => e.type === 'card').map(e => {
       const f = [...this.fouls].reverse().find(f => f.player === e.player && f.t <= e.t + 0.01 && e.t - f.t < 3) || { t: e.t, x: e.x, y: e.y };
@@ -397,6 +400,7 @@ export class BroadcastRenderer extends HighlightsRenderer {
     const t = clamp(+tSim || 0, this.t0, this.t1), c = this.c, sh = this.shotAt(t);
     c.setTransform(this.scale, 0, 0, this.scale, 0, 0);
     c.clearRect(0, 0, W, H);
+    if (drawVar(this, t)) return this.cv;   // a VAR check owns the picture while it runs (9 Dec 2026)
     let cam, ts = t;   // ts = the moment of the match being shown (differs during replays)
     if (sh?.kind === 'replay') {
       ts = sh.r0 + (t - sh.from) * REPLAY_RATE;
@@ -429,6 +433,7 @@ export class BroadcastRenderer extends HighlightsRenderer {
     const c = this.c, st = this.fr.at(t); this.ballAt = st.ball;
     this.drawPitch(cam);
     this.drawGoal(cam, 0); this.drawGoal(cam, 105);
+    this.onGround?.(cam, t);   // marks painted on the grass, under the players (the VAR's offside lines)
     // Players and referee, far to near.
     const items = st.players.map((p, i) => {
       const fall = this.falls.find(f => f.idx === i && t >= f.t && t < f.until + 0.5);
@@ -438,7 +443,7 @@ export class BroadcastRenderer extends HighlightsRenderer {
     });
     for (let k = items.length - 1; k >= 0; k--) if (this.benched(items[k].i, t)) items.splice(k, 1);
     const [rx, ry] = this.refPos(t);
-    items.push({ ref: true, x: rx, y: ry, card: this.cards.find(k => t >= k.t && t < k.until), d: cam.p(rx, ry)?.[2] ?? 0 });
+    items.push({ ref: true, x: rx, y: ry, card: this.cards.find(k => t >= k.t && t < k.until), pose: this.refPose, d: cam.p(rx, ry)?.[2] ?? 0 });
     for (const a of this.assistants(st, t)) items.push({ ...a, ar: true, d: cam.p(a.x, a.y)?.[2] ?? 0 });
     items.sort((a, b) => a.d - b.d);
     // Ball trail: where the ball was over the last 0.3s (worked out from t, so it's the same on every call).
@@ -519,6 +524,7 @@ export class BroadcastRenderer extends HighlightsRenderer {
     for (const g of this.goals) { const s = t - g.t; if (s >= 0 && s < BANNER_HOLD + 0.6) this.goalBanner(g, s, BANNER_HOLD); }
     for (const k of this.cards) { const s = t - k.t - (k.second ? RED_AT : 0); if (s >= 0 && s < CARD_SHOW) this.lowerThird({ kind: k.colour, e: k.e }, s); }
     for (const ps of this.kickoffs) { const s = t - ps.t; if (s >= 0 && s < 4.5) this.kickoffTag(ps, s); }
+    for (const v of this.vars) if (v.kick_t == null && t >= v.t && t < v.end_t + VAR_DECISION) this.varTag(v, t);   // a check without the full show
     const ft = seg01(t, this.t1 - 4, this.t1 - 3.4);
     const R = this.d.result;   // S-52: after extra time, or the shootout's score
     if (ft > 0) this.momentPanel(R.pens ? `PENS ${R.pens.home}-${R.pens.away}` : R.extra_time ? 'AFTER EXTRA TIME' : 'FULL-TIME', [R.home, R.away], ft, true);
@@ -554,6 +560,25 @@ export class BroadcastRenderer extends HighlightsRenderer {
     this.text(what, x + 142, y + 37, { size: 26, weight: 900, spacing: 2 });
     c.restore();
     c.fillStyle = 'rgba(66,165,245,0.9)'; c.fillRect(0, 0, W, 5); c.fillRect(0, H - 5, W, 5);
+  }
+
+  // VAR check on a goal (9 Dec 2026): "VAR · CHECKING" with the reason while the goal is reviewed (in the stoppage, over its replay), then the
+  // decision. Top right, under the REPLAY tag. The match file's `var` event holds the timing: t (check starts), end_t (decision given).
+  varTag(v, t) {
+    const c = this.c, deciding = t >= v.end_t, s = deciding ? t - v.end_t : t - v.t;
+    const a = deciding ? 1 - seg01(s, VAR_DECISION - 0.6, VAR_DECISION) : seg01(s, 0, 0.5);
+    if (a <= 0) return;
+    const why = { offside: 'POSSIBLE OFFSIDE', penalty: 'POSSIBLE PENALTY', foul: 'POSSIBLE FOUL', handball: 'POSSIBLE HANDBALL' }[v.check] || 'CHECKING';
+    const what = deciding ? ({ goal_stands: 'GOAL STANDS', no_goal: 'NO GOAL', penalty: 'PENALTY', no_penalty: 'NO PENALTY' }[v.decision] || 'DECISION') : `CHECKING · ${why}`;
+    c.save(); c.globalAlpha = a;
+    c.font = `900 26px Oswald, Figtree, system-ui, sans-serif`;
+    const w = c.measureText(what).width + what.length * 2 + (deciding ? 50 : 70), x = W - 70 - (100 + w), y = 124;   // + the letter spacing
+    this.pill(x, y, 92, 54, '#fff', 10);
+    this.text('VAR', x + 46, y + 38, { size: 30, weight: 900, align: 'center', colour: DARK, spacing: 2 });
+    this.pill(x + 100, y, w, 54, deciding ? this.limeGrad(x + 100, y, x + 100 + w, y + 54) : 'rgba(6,26,56,0.88)', 10);
+    if (!deciding) { c.globalAlpha = a * (0.45 + 0.55 * Math.abs(Math.sin(s * 3))); c.fillStyle = LIME; c.beginPath(); c.arc(x + 124, y + 27, 8, 0, Math.PI * 2); c.fill(); c.globalAlpha = a; }
+    this.text(what, x + 100 + (deciding ? w / 2 : 44), y + 37, { size: 26, weight: 900, spacing: 2, align: deciding ? 'center' : 'left', colour: deciding ? DARK : '#fff' });
+    c.restore();
   }
 
   // "1ST HALF · KICK-OFF" tag at the start of each half.
@@ -604,6 +629,13 @@ export class BroadcastRenderer extends HighlightsRenderer {
     }
   }
 
+  // The score as the bug shows it: a goal under VAR review counts from the decision (the goal banner and the highlights count it at once).
+  scoreAt(t, pending = true) {
+    const sc = [0, 0];
+    for (const g of this.goals) if ((pending ? g.counts_at ?? g.t : g.t) <= t) sc[g.team === this.home.code ? 0 : 1]++;
+    return sc;
+  }
+
   // Score bug with the match clock (top left) and the league mark (bottom right).
   bug(t) {
     const c = this.c, sc = this.scoreAt(t), x = 60, y = 86;
@@ -614,6 +646,12 @@ export class BroadcastRenderer extends HighlightsRenderer {
     this.captainTrouble(t, 'home', x + 88, y + 4);
     this.captainTrouble(t, 'away', x + 322, y + 4);
     if (t < this.t1) this.addedBoard(x, y, t);
+    const vg = this.goals.find(g => g.counts_at != null && t < g.counts_at && t >= (this.vars.find(v => v.id === g.var)?.t ?? g.t));   // a goal being checked: VAR under the score, from when the check is announced
+    if (vg) {
+      this.pill(x + 200, y + 66, 116, 36, '#fff', 8);
+      c.fillStyle = vg.team === this.home.code ? this.hc : this.ac; c.fillRect(x + 200, y + 66, 6, 36);
+      this.text('VAR', x + 262, y + 93, { size: 24, weight: 900, align: 'center', colour: DARK, spacing: 3 });
+    }
     if (this.A.league) { c.globalAlpha = 0.75; this.leagueFit((W - 110) + (60) / 2, (H - 110) + (60) / 2, 60, 60); c.globalAlpha = 1; }
   }
 

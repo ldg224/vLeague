@@ -53,7 +53,7 @@ function momentum(fx, file, ctx) {
   };
   const marks = [];
   for (const e of file.events) {
-    if (e.t > ctx.horizon || (e.type !== 'goal' && !(e.type === 'card' && e.card !== 'yellow'))) continue;   // goals and red cards only, as FotMob
+    if (e.t > ctx.horizon || (e.type !== 'goal' && !(e.type === 'card' && e.card !== 'yellow')) || (e.counts_at ?? e.t) > ctx.horizon) continue;   // goals and red cards only, as FotMob
     const top = e.team === fx.home;   // B-51: a goal's team is the side it counts for, own goals included (the engine records an own goal under the team that benefits)
     const at = `left:${(x(e.t) / W * 100).toFixed(2)}%;top:${(top ? (e.type === 'goal' ? 13 : 38) : H - (e.type === 'goal' ? 13 : 38)).toFixed(0)}px`;   // the same chips as the lineup and the events (js/match-marks.js)
     marks.push(`<span class="mo-mk" style="${at}">${e.type === 'goal' ? (e.own_goal ? redBallMark('Own goal') : goalMark()) : cardMark('red')}</span>`);
@@ -93,6 +93,7 @@ function events(fx, file, ctx) {
   const list = [];
   for (const [i, e] of file.events.entries()) {
     if (e.t > ctx.horizon) break;
+    if (e.type === 'goal' && (e.counts_at ?? e.t) > ctx.horizon) continue;   // under VAR review: in the list once it stands
     if (e.type === 'goal') {
       const own = e.own_goal, side = e.team === fx.home ? 'home' : 'away', s = shots.get(e.shot), pen = s?.subtype === 'penalty';
       const assist = !own && e.assist ? `Assist: ${surname(nameOf(file, e.assist))}` : '';
@@ -105,6 +106,10 @@ function events(fx, file, ctx) {
     } else if (e.type === 'substitution') {   // the backup keeper on when the keeper is sent off, or fresh legs before extra time (S-52)
       const why = e.reason === 'keeper_sent_off' ? ' (keeper sent off)' : '';
       list.push({ t: e.t, minute: e.minute, side: e.team === fx.home ? 'home' : 'away', icon: 'sub', pid: e.player, who: nameOf(file, e.player), sub: `On for ${surname(nameOf(file, e.off))}${why}` });
+    } else if (e.type === 'var' && e.end_t <= ctx.horizon) {   // a VAR check, once its decision is given (9 Dec 2026)
+      const why = { offside: 'possible offside', penalty: 'possible penalty', foul: 'possible foul', handball: 'possible handball' }[e.check] || 'check';
+      const said = { goal_stands: 'goal stands', no_goal: 'no goal', penalty: 'penalty given', no_penalty: 'no penalty' }[e.decision] || 'decision made';
+      list.push({ t: e.end_t, minute: e.minute, side: e.team === fx.home ? 'home' : 'away', icon: 'var', pid: e.player, who: nameOf(file, e.player), sub: `VAR check, ${why}: ${said}` });
     } else if (e.type === 'woodwork') {
       list.push({ t: e.t, minute: e.minute, side: e.team === fx.home ? 'home' : 'away', icon: 'wood', pid: e.player, who: nameOf(file, e.player), sub: e.part === 'bar' ? 'Hit the crossbar' : 'Hit the post' });
     } else if (e.type === 'added_time') {
@@ -125,7 +130,7 @@ function events(fx, file, ctx) {
     pens.kicks.forEach((k, i) => list.push({ t: t + 0.001 * (i + 1), minute: '', side: k.team === fx.home ? 'home' : 'away', icon: k.outcome === 'scored' ? 'ball' : 'miss',
       pid: k.player, who: nameOf(file, k.player), sub: `${said[k.outcome] || k.outcome} · ${k.score[0]} – ${k.score[1]}` }));
   }
-  const ic = { ball: goalMark(), own: redBallMark('Own goal'), miss: penMissMark(), yellow: cardMark('yellow'), red: cardMark('red'), wood: icon('map-pin'), sub: subMark(true) };
+  const ic = { ball: goalMark(), own: redBallMark('Own goal'), miss: penMissMark(), yellow: cardMark('yellow'), red: cardMark('red'), wood: icon('map-pin'), sub: subMark(true), var: '<span class="mk mk-var" role="img" aria-label="VAR check">VAR</span>' };
   const byPlayer = new Map((ctx.players || []).map(p => [String(p.id), p]));
   const face = it => { const p = byPlayer.get(String(it.pid)); return p ? `<span class="ev-face">${portrait(p, ctx.club(p.team), undefined, true)}</span>` : ''; };
   const row = it => it.divider

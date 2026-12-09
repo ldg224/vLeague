@@ -276,7 +276,7 @@ function restart(r, show, t) {
   r.replayTag(u, { e: g });
   fade(r, u, loop, 0.3);
   const left = show.dur - show.local;
-  if (left < 9) r.momentPanel('BACK FOR THE RESTART', r.scoreAt(g.t + 0.01), seg01(9 - left, 0, 0.5) * (1 - seg01(9 - left, 8.5, 9)), false);
+  if (left < 9) r.momentPanel('BACK FOR THE RESTART', r.scoreAt(g.t + 0.01, false), seg01(9 - left, 0, 0.5) * (1 - seg01(9 - left, 8.5, 9)), false);
 }
 
 // Full time (B-37): the full stats, the player of the match, both teams' next games, then goodbye, once each. Then the match is over on the site.

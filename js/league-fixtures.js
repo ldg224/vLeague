@@ -16,7 +16,7 @@
 // win-chance bar, and a wide screen also gets the ground. A row is a link to the match page. Test matches never show. A hidden score shows a dash and nothing is given away
 // (no red cards, no result letters, no winner); opening the match reveals it.
 import { tag } from './preseason.js';
-import { status, kickoff, shownScore, liveMinute, liveState, byKickoff, matchUrl, activeWeek, sideText } from './dashboard-data.js';
+import { status, kickoff, shownScore, liveMinute, liveState, byKickoff, matchUrl, activeWeek, sideText, varPending, VAR_CHIP } from './dashboard-data.js';
 import { addDays, mondayOf } from './roster.js';
 import { accentFor, isHex } from './club-colour.js';
 import { cupTag, activeCup, EMBLEM } from './summer-cup.js';
@@ -116,7 +116,7 @@ export function rowHtml(fx, season, ctx, opts = {}) {
     const sc = hid ? null : shownScore(fx, season, now);
     if (sc) {
       const lead = sc.home > sc.away ? 'home' : sc.home < sc.away ? 'away' : st === 'ft' && fx.result.pens ? (fx.result.pens.winner === fx.home ? 'home' : 'away') : '';   // S-52: level, the shootout winner
-      mid = `<strong class="fx-score${st === 'live' ? ' is-live' : ''}"><b${lead === 'home' ? ' class="is-lead"' : ''}>${sc.home}</b><i>–</i><b${lead === 'away' ? ' class="is-lead"' : ''}>${sc.away}</b></strong>`;
+      mid = `<strong class="fx-score${st === 'live' ? ' is-live' : ''}"><b${lead === 'home' ? ' class="is-lead"' : ''}>${sc.home}</b><i>–</i><b${lead === 'away' ? ' class="is-lead"' : ''}>${sc.away}</b>${st === 'live' && varPending(fx, season, now) ? VAR_CHIP : ''}</strong>`;
       if (st === 'ft' && lead) edge = lead === 'home' ? [' is-win', ' is-loss'] : [' is-loss', ' is-win'];   // the winner's name stands out, the loser's steps back
     } else {
       mid = '<strong class="fx-score is-hidden" aria-label="Score hidden"><b>–</b><i>·</i><b>–</b></strong>';

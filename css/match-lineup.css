@@ -131,6 +131,7 @@
 .mk .mk-x svg { width: 7px; height: 7px; }
 .ev-ic .mk-x { width: 13px; height: 13px; } .ev-ic .mk .mk-x svg { width: 8px; height: 8px; }
 .mk-save { background: var(--res-w); color: #fff; }
+.mk-var { width: auto; padding: 0 5px; border-radius: 6px; font: 800 9px/1 var(--font); letter-spacing: .04em; } .ev-ic .mk-var { width: auto; font-size: 10px; }
 .mk-sub { background: var(--surface); } .mk-sub.is-on { color: var(--res-w); } .mk-sub.is-off { color: #e5322d; }
 
 .ml-kit { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; flex: none; box-shadow: 0 0 0 1px var(--line, rgba(0,0,0,.15)); }

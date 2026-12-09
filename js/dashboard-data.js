@@ -193,6 +193,14 @@ export function liveState(fx, s, now = new Date()) {
   return { score: shownScore(fx, s, now), frac: Math.min(1, Math.max(0, (t - t0) / ((t1 - t0) || 1))), reds };
 }
 
+// The side whose goal is being checked by VAR right now ('home' or 'away'), or null: the goal is scored but counts only from the decision.
+export function varPending(fx, s, now = new Date()) {
+  if (status(fx, s, now) !== 'live') return null;
+  const t = liveSimTime(fx, s, now), g = (fx.result.goals || []).find(g => g.var_from != null && g.var_from <= t && t < g.t);
+  return g ? (g.team === fx.home ? 'home' : 'away') : null;
+}
+export const VAR_CHIP = '<span class="var-chip" role="img" aria-label="Goal under VAR review">VAR</span>';
+
 // Goals the viewer has seen so far, for the scorer lines.
 export function shownGoals(fx, s, now = new Date()) {
   const st = status(fx, s, now);

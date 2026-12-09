@@ -87,7 +87,7 @@ async function run() {
 
   // ---------------------------------------------------------------- what has happened by match second `t`
   const eventsTo = t => (data ? data.events.filter(e => e.t <= t) : []);
-  const scoreAt = t => { const s = { home: 0, away: 0 }; for (const e of data.goals) if (e.t <= t) s[e.team === fx.home ? 'home' : 'away']++; return s; };
+  const scoreAt = t => { const s = { home: 0, away: 0 }; for (const e of data.goals) if ((e.counts_at ?? e.t) <= t) s[e.team === fx.home ? 'home' : 'away']++; return s; };   // a goal under VAR review counts from the decision
   function clockAt(t) {
     const periods = data?.periods || fx.result?.periods || [];
     const p = [...periods].reverse().find(p => p.start_t <= t + 1e-6) || periods[0];
@@ -140,7 +140,7 @@ async function run() {
     const now = new Date(), k = kickoff(fx), s = st(), sc = shownScore(fx, season, now), h = home(), a = away(), sd = stadium();
     const state = s === 'live' ? `<span class="live"><span class="dot"></span>${liveMinute(fx, season, now)}'</span>` : { ft: 'Full time', upcoming: 'Upcoming', awaiting: 'Kicking off', postponed: 'Postponed', tba: 'Date to be confirmed' }[s];
     const score = sc ? `<strong class="${s === 'live' ? 'is-live' : ''}">${sc.home}<i>–</i>${sc.away}</strong>` : `<strong class="ko">${k ? esc(fmtTime(k)) : 'TBA'}</strong>`;
-    const goals = side => (data ? eventsTo(horizon()).filter(e => e.type === 'goal' && e.team === side   /* B-51: own goals included, their team is the side they count for */) : (fx.result?.goals || []).filter(g => g.team === side &&(s === 'ft' || g.t <= horizon())))
+    const goals = side => (data ? eventsTo(horizon()).filter(e => e.type === 'goal' && (e.counts_at ?? e.t) <= horizon() && e.team === side   /* B-51: own goals included, their team is the side they count for */) : (fx.result?.goals || []).filter(g => g.team === side &&(s === 'ft' || g.t <= horizon())))
       .map(g => `<li>${esc(data ? data.byId[g.scorer]?.name || '' : g.scorer_name || '')}${g.own_goal ? ' (og)' : ''} <small>${esc(g.minute)}'</small></li>`).join('');
     return `<section class="gc-head"><h1 class="sr-only" tabindex="-1">${esc(fullNameOf(h))} v ${esc(fullNameOf(a))}</h1>${fx.test ? '<div class="gc-test" role="note"><b>TEST MATCH</b><span>Made-up players. Not part of the season.</span></div>' : ''}${scoreboard({ fx, season, look: lookInfo(season, fx), h: fullNameOf(h), a: fullNameOf(a), hColour: kitColour(fx.home), aColour: kitColour(fx.away),
       crests: [crest(h, 64), crest(a, 64)], score, state, goals: [goals(fx.home), goals(fx.away)],

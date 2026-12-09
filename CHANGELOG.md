@@ -3,6 +3,21 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.59.0 (2026-12-09)
+
+Headline: VAR
+
+**Added:** VAR checks on the live broadcast, a full check after a goal, as on TV:
+- the referee holds his earpiece (REF CAM);
+- the vLeague VAR Replay Centre: the officials at a wall of screens;
+- the build-up, then slowed down around the pass;
+- the operator finds the kick point; on the main camera the VAR puts a crosshair on the body part nearest the goal of the second-last defender (red) and the attacker (blue), and each line runs across the pitch parallel to the goal line; then the gap between them and ONSIDE or OFFSIDE;
+- CHECK COMPLETE, the referee signals the TV screen with both hands and points to the centre spot, then the decision.
+
+A VAR tag with a running clock stays up throughout. A goal under review isn't in the score until the decision: the score bug, the match page and the fixtures show the old score with a small VAR mark by it (as FotMob), and the goal joins the Events list once it stands. Play is held during the check and the added time grows to match. The Events list shows the check and its decision, and the tactical view's caption names it. The office adds checks to a match by hand for now (the first is SKS v TUR tonight); the engine doesn't make them yet.
+
+Database change: none.
+
 ## 1.58.0 (2026-12-09)
 
 Headlines: penalty missed and penalty saved icons; keepers may handle a headed back pass
