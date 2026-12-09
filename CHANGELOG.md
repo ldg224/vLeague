@@ -3,6 +3,18 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.57.3 (2026-12-09)
+
+Headlines: no more frozen matches after a shot stops on the pitch
+
+**Fixed:** match engine 0.5.5.1. A shot that stopped rolling inside the pitch (short of the goal line) was still treated as a shot in flight, so nobody went to get it and the match stood still until the end of the half (CFC v PRF, 8 Dec, from 42:46 to half-time). Such a ball is now a loose ball and players chase it as normal. Nothing else in the engine changed: every other match plays exactly as before. It happened in 1 of the season's 55 matches.
+
+**Changed:** a penalty goal in the scorers list shows (p) instead of (pen).
+
+**Added (database only):** an office member who has seen a round's results can lock their own Stakes for that round (`0117_stakes_self_lock.sql`, already applied).
+
+Database change: `0117_stakes_self_lock.sql`, already applied to the live project.
+
 ## 1.57.2 (2026-12-05)
 
 Headlines: a Lock line-ups now button
