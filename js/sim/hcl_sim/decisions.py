@@ -358,6 +358,7 @@ def _clear_run_value(c):
         return 0.0
     if any(not o.is_gk and ox > c.ax - 0.5 for ox, _, _, o in c.opps):
         return 0.0
+    c.clear_p = 0.0
     gx, gy = PITCH_LENGTH - 12.0, 34 + clamp((c.ay - 34) * 0.3, -8.0, 8.0)
     if c.ax >= gx:
         return 0.0
@@ -367,6 +368,7 @@ def _clear_run_value(c):
         if not o.is_gk:
             p_there = min(p_there, sigmoid((math.hypot(gx - ox, gy - oy) / ov - mine) / 0.5))
     xg = expected_goals(gx, gy)
+    c.clear_p, c.clear_to = p_there, (gx, gy)
     return TUNING['clear_run'] * p_there * xg * TUNING['carry_in_value'] * TUNING['shot_appetite'] * 1.15
 
 
@@ -404,6 +406,16 @@ def _dribble_options(c):
         utility -= 0.0015 * c.team.tactic('tempo') + _urgency(c) + TUNING['carry_penalty']
         out.append({'kind': 'dribble', 'target': c.to_pitch(ex, ey), 'utility': utility, 'p': p_keep,
                     'receiver': None, 'windup': 0.0})
+    if run_value > 0 and c.clear_p >= TUNING['clear_run_p']:
+        # the long run takes the place of the short dribbles goalward (two ways of doing the same thing)
+        out = [o for o in out if c.team.to_att(*o['target'])[0] <= c.ax + 2.5]
+        # He goes for goal in one long run, not 5 m at a time (each short step made him brake for its end point), and the time he has held
+        # the ball does not count against it. 'clear' lets him carry it faster (engine._move_players).
+        ux, uy, d = unit(c.clear_to[0] - c.ax, c.clear_to[1] - c.ay)
+        reach = min(max(d, 6.0), 14.0)
+        danger = threat(PITCH_LENGTH - c.ax, PITCH_WIDTH - c.ay)
+        out.append({'kind': 'dribble', 'clear': True, 'target': c.to_pitch(c.ax + ux * reach, c.ay + uy * reach),
+                    'utility': run_value - (1 - c.clear_p) * danger * TUNING['risk_aversion'], 'p': c.clear_p, 'receiver': None, 'windup': 0.0})
     return out
 
 

@@ -504,10 +504,13 @@ class Match:
             return
         if act and act['kind'] == 'dribble':
             near = min((dist(p.x, p.y, o.x, o.y) for o in self.other(self.team_of(p)).active()), default=99)
+            if act.get('clear') and t < p.decide_at and dist(p.x, p.y, *act['target']) >= 0.8:
+                return      # 0.5.6: in the clear he keeps running though a chaser is at his shoulder (stopping to think every half second let them back)
             if dist(p.x, p.y, *act['target']) < 0.8 or t >= p.decide_at or (near < 1.4 and t - act['at'] > 0.35):
                 p.action = None
                 p.decide_at = t
-            return
+            if not act.get('clear'):
+                return      # (in the clear he decides again in his stride, without a step of braking)
         if t < p.decide_at:
             return
         ctx, opt = decisions.choose(self, p, self.rng)
@@ -2238,7 +2241,10 @@ class Match:
                 p.urgency = 0
             vmax = min(p.vmax(), MAX_PLAYER_SPEED)
             if b.holder is p:
-                vmax *= 0.62 + 0.25 * p.a('dribbling')
+                if p.action and p.action.get('clear'):
+                    vmax *= TUNING['clear_run_speed'] + TUNING['clear_run_skill'] * p.a('dribbling')   # 0.5.6: clear of the last man, he knocks it on and runs
+                else:
+                    vmax *= 0.62 + 0.25 * p.a('dribbling')
             if t < p.stunned_until:
                 vmax *= 0.45
             mode = vmax if p.urgency >= 3 else min(vmax, SPEEDS[p.urgency])
