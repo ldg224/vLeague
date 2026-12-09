@@ -3,6 +3,13 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.60.0 (9 Dec 2026)
+### Added
+- Match engine survey (`survey.html`), a page only reached by its link. Managers answer in about a minute: how happy they are with matches, whether results feel random, whether there are too many goals, whether tactics matter, up to three things that bother them, one moment from a recent match (optional), and a vote on which way to take the engine. Each account answers once for its own club and can come back to change it.
+- The league office sees every answer on the same page: which clubs haven't answered yet, the count for each question and the written examples.
+
+Database change: yes, `0118_engine_survey.sql` (applied).
+
 ## 1.59.1 (9 Dec 2026)
 ### Fixed
 - A goal in the last seconds before half-time or full-time: its banner and celebration are no longer covered by the half-time or full-time scoreline. The goal show after it now ends on "Half-time" or "Full-time" rather than "Back for the restart".
