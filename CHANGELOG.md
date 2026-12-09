@@ -3,6 +3,14 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.57.4 (2026-12-09)
+
+Headlines: no more bodyless players after switching tabs on a phone
+
+**Fixed:** in the match video on a phone, leaving for another tab or app and coming back could show players as floating heads with no bodies (CFC v PRF, reported by Sreehari). The phone wipes the pictures the video draws once and keeps (shirts, shirt numbers, crests, boards, crowd) while the page is in the background. They are now all drawn again as soon as the page is back on screen.
+
+Database change: none.
+
 ## 1.57.3 (2026-12-09)
 
 Headlines: no more frozen matches after a shot stops on the pitch
