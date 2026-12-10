@@ -10,6 +10,7 @@ import { Replay } from './replay.js';
 import { lookSides } from './advent-looks.js';
 import { icon } from '../icons.js';
 import { clearKitCaches } from '../kit.js';
+import { clipFor, loadClip } from './half-time-clip.js';
 
 const W = 1920, H = 1080;
 const mmss = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -110,6 +111,8 @@ export class MatchPlayer {
       this.assets = await this.hl.loadAssets(teams);
       this.kitArt = await buildKitArt(this.kits, { home: logoUrl(this.FX.home), away: logoUrl(this.FX.away) });
       this.looks = await adventLooks(this.FX);
+      // the home club's half-time clip: fetched on the side, so a slow download never holds up the match
+      if (this.st === 'live' && !this.FX.test && clipFor(this.FX.home)) loadClip(this.FX.home).then(clip => { if (this._gone) clip?.destroy(); else this.halfClip = clip; });
     } catch (e) {
       this.hl = null;   // no graphics: tactical view still works
       console.warn('Match graphics unavailable', e);
@@ -122,7 +125,7 @@ export class MatchPlayer {
     this._raf = requestAnimationFrame(ts => this.loop(ts));
   }
 
-  destroy() { document.documentElement.classList.remove('mp-playing'); this._napping = false; clearTimeout(this._nap); cancelAnimationFrame(this._raf); clearTimeout(this._idle); this.tactical?.destroy(); this.ro?.disconnect(); this._off?.abort(); remember({ open: false }); }
+  destroy() { this._gone = true; this.halfClip?.destroy(); document.documentElement.classList.remove('mp-playing'); this._napping = false; clearTimeout(this._nap); cancelAnimationFrame(this._raf); clearTimeout(this._idle); this.tactical?.destroy(); this.ro?.disconnect(); this._off?.abort(); remember({ open: false }); }
 
   // ---------- renderers ----------
 
@@ -413,6 +416,7 @@ export class MatchPlayer {
     this.dirty = false;
     const r = this.renderer(this.view), t0 = performance.now();
     const show = this.view === 'broadcast' && this.follow && this.st === 'live' ? liveShow(this.FX, this.S) : null;   // the matchday show (S-34), for whoever is watching live
+    if (this.halfClip) { r.halfClip = this.halfClip; if (show?.kind !== 'half') this.halfClip.stop(); }
     const src = show ? r.showFrame(show, this.t) : r.frame(this.t);
     this.g.drawImage(src, 0, 0, this.cv.width, this.cv.height);
     const cost = performance.now() - t0;

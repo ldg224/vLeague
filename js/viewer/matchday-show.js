@@ -250,7 +250,26 @@ function statBars(r, rows, top, gap, t) {
 }
 const mmss = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 
+// The home club's own clip (js/viewer/half-time-clip.js), with the score beside it. False when there is none, it isn't its time yet or it won't play.
+function clipScene(r, show) {
+  const spec = r.halfClip?.spec, u = show.local - (spec?.at ?? 0);
+  if (!spec || u < 0 || u >= spec.dur) { r.halfClip?.stop(); return false; }
+  r.bg(0.9); r.stripes(show.local, 0.3);
+  if (!r.halfClip.draw(r.c, { x: W / 2 - 400, y: 60, w: 800, h: H - 120 }, show.local)) return false;
+  const sc = r.scoreAt(r.d.periods[0].end_t - 0.01);
+  for (const [team, x, goals] of [[r.home, 320, sc[0]], [r.away, W - 320, sc[1]]]) {
+    r.logoAt(team, x, 400, 200);
+    r.text(team.name.toUpperCase(), x, 570, { size: 34, weight: 900, align: 'center' });
+    r.text(String(goals), x, 720, { size: 130, weight: 900, align: 'center' });
+  }
+  r.text('HALF-TIME', 320, 150, { size: 40, weight: 900, align: 'center', colour: LIME, spacing: 8 });
+  r.text(`SECOND HALF IN ${mmss(show.dur - show.local)}`, W - 320, 150, { size: 26, weight: 900, align: 'center', spacing: 3, colour: 'rgba(255,255,255,.85)' });
+  fade(r, u, spec.dur);
+  return true;
+}
+
 function halfTime(r, show) {
+  if (clipScene(r, show)) return;
   const end = r.d.periods[0].end_t, sc = r.scoreAt(end - 0.01), t = show.local;
   r.bg(0.86); r.stripes(t, 0.4);
   const k = easeOut(t / 0.6);
