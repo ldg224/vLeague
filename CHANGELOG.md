@@ -3,6 +3,12 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.63.2 (10 Dec 2026)
+### Changed
+- Pages ask the database for everything they need in a few requests instead of dozens, to stay inside the Free plan's log limit.
+
+Database change: yes, `0124_read_many.sql` (applied).
+
 ## 1.63.1 (10 Dec 2026)
 ### Removed
 - The half-time video added in 1.63.0. Half-time is back to the score and stats.
