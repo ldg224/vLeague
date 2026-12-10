@@ -3,6 +3,19 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.62.0 (10 Dec 2026)
+
+Headlines: A gold look for the Semi-finals
+
+### Added
+- A Semi-final look for the league's semi-finals: a navy board with a gold edge and tab, gold ticker tape and the trophy on the match page, and the same gold on the score bar over the video.
+- Editor, Fixtures: setting a league match to Semi-final or Third place final gives it that look, unless it has one picked by hand.
+
+### Fixed
+- A match whose name repeats its stage ("Semi Final 1") no longer says it twice in the heading.
+
+Database change: yes, `0121_semi_final_look.sql` (applied).
+
 ## 1.61.2 (10 Dec 2026)
 ### Fixed
 - Fixtures, By round: the Summer Cup's and the league's semi-finals and finals shared an address, so the arrows jumped from the Elimination Finals back to the Summer Cup. Every round can be reached now.
