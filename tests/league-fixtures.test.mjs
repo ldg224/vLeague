@@ -181,3 +181,11 @@ test('a final before its teams are known shows the office words, a blank badge a
   assert.match(html, /aria-label="Game 3: Winner Game 1 against BBB United"/);
   assert.doesNotMatch(html, /undefined|null/);
 });
+
+test('rounds that share a code (the cup\'s and the league\'s finals) can all be reached', () => {
+  const ks = [[20, 'SF', 'Cup Semis', 'c'], [23, 'GF', 'Cup Final', 'c'], [29, 'EF', 'Elimination Finals'], [30, 'SF', 'Semi Finals'], [31, 'TP', 'Third Place'], [32, 'GF', 'Grand Final']];
+  const season = { teams: [], fixtures: ks.map(([week, stage, round, cup]) => ({ id: `x${week}`, week, round, stage, cup })), rounds: Object.fromEntries(ks.map(([w, code]) => [w, { code }])) };
+  const list = rounds(season);
+  assert.deepEqual(list.map(r => r.code), ['w20', 'w23', 'EF', 'SF', 'TP', 'GF']);
+  assert.equal(new Set(list.map(r => r.code)).size, list.length);
+});

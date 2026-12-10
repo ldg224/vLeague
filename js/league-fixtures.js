@@ -170,7 +170,11 @@ export function byDate(season, ctx, arg) {
 export function rounds(season) {
   const weeks = [...new Set(season.fixtures.filter(f => !f.test && f.week != null).map(f => f.week))].sort((a, b) => a - b);
   // `code` goes in the address (#fixtures/round/P1, /round/1, /round/SF): the round code, or w<week> for a round without one
-  const codeOf = w => { const c = season.rounds?.[w]?.code; return c ? String(c) : `w${w}`; };
+  // two rounds can share a code (the Summer Cup's semi-finals and the league's are both SF): the league's keeps it, any other goes by w<week>, so every round can be reached
+  const raw = w => season.rounds?.[w]?.code, isCup = w => season.fixtures.filter(f => f.week === w && !f.test).every(f => f.cup && f.stage);
+  const owner = new Map();
+  for (const w of [...weeks.filter(w => !isCup(w)), ...weeks.filter(isCup)]) if (raw(w) && !owner.has(String(raw(w)).toLowerCase())) owner.set(String(raw(w)).toLowerCase(), w);
+  const codeOf = w => { const c = raw(w); return c && owner.get(String(c).toLowerCase()) === w ? String(c) : `w${w}`; };
   return weeks.map(w => ({ week: w, code: codeOf(w), label: season.fixtures.find(f => f.week === w && f.round)?.round || `Round ${w}`, pre: season.fixtures.some(f => f.week === w && f.preseason) }));
 }
 
