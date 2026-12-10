@@ -64,13 +64,21 @@ export function boardOf(look) {
 export const stageName = fx => (fx?.cup && fx?.stage ? ({ SF: `${fx.cup_name || 'Summer Cup'} semi-final`, GF: `${fx.cup_name || 'Summer Cup'} Final` })[fx.stage] || null
   : ({ EF: 'Elimination final', SF: 'Semi-final', TP: 'Third place final', GF: 'Grand Final' })[fx?.stage] || null);
 
-// The look a knockout takes when the Editor sets its stage: a cup match by stage, the league's Elimination final. Other stages keep the round's look.
-export const STAGE_LOOKS = { cup: { SF: 'summer_cup_semi', GF: 'summer_cup_final' }, league: { EF: 'elimination_final' } };
+// A match page's heading: what it is, then the match's own name ("Round 5 · Game 3"). A name that says the same thing already ("Semi Final 1" under "Semi-final"
+// or "Semi Finals") stands alone.
+const plain = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+export function matchHeading(what, name) {
+  const w = plain(what).replace(/s$/, '');
+  return !name ? what : w && plain(name).startsWith(w) ? name : `${what} · ${name}`;
+}
+
+// The look a knockout takes when the Editor sets its stage: a cup match by stage, the league's Elimination final, Semi-final and Third place final. The Grand Final keeps the round's look.
+export const STAGE_LOOKS = { cup: { SF: 'summer_cup_semi', GF: 'summer_cup_final' }, league: { EF: 'elimination_final', SF: 'semi_final', TP: 'third_place' } };
 export const stageLook = (cup, stage) => (stage ? (cup ? STAGE_LOOKS.cup : STAGE_LOOKS.league)[stage] || null : null);
 export const STAGE_LOOK_KEYS = [...Object.values(STAGE_LOOKS.cup), ...Object.values(STAGE_LOOKS.league)];
 
 // The looks that dress the match page (the user's list, 5 Nov 2026). Any other look, Classic included, leaves the page as it always was.
-export const EVENT_LOOKS = ['summer_cup', 'summer_festive', 'summer_cup_semi', 'summer_cup_final', 'elimination_final', 'opening_week', 'spring_blossom', 'movember', 'derby', 'festive', 'new_year', 'australia_day', 'last_round', 'finals', 'third_place', 'grand_final', 'lunar_new_year'];
+export const EVENT_LOOKS = ['summer_cup', 'summer_festive', 'summer_cup_semi', 'summer_cup_final', 'elimination_final', 'semi_final', 'opening_week', 'spring_blossom', 'movember', 'derby', 'festive', 'new_year', 'australia_day', 'last_round', 'finals', 'third_place', 'grand_final', 'lunar_new_year'];
 export const isEventLook = key => EVENT_LOOKS.includes(key);
 
 // What stands in the bottom corners of an event's match page (assets/looks, Fluent Emoji 3D, MIT): side, height and distance from the edge in px at desktop size, later ones
@@ -92,6 +100,7 @@ export const SCENES = {
   summer_cup_semi: { props: [PROP('sun', 'right', 170), PROP('trophy', 'left', 96)] },
   summer_cup_final: { props: [PROP('trophy', 'right', 230), PROP('sun', 'left', 130)] },
   elimination_final: { props: [PROP('trophy', 'right', 150), PROP('crossed_swords', 'left', 100)] },
+  semi_final: { props: [PROP('trophy', 'right', 190), PROP('soccer_ball', 'left', 84)] },
   summer_festive: { props: [PROP('christmas_tree', 'right', 240, 56, { lights: true }), PROP('wrapped_gift', 'right', 80, 16), PROP('sun', 'left', 120)] },
   lunar_new_year: { props: [PROP('red_paper_lantern', 'right', 170, 92), PROP('red_paper_lantern', 'right', 120, 20), PROP('firecracker', 'left', 110)] },
 };
@@ -134,6 +143,11 @@ export const PRESETS = {
   elimination_final: {
     name: 'Elimination Final', banner: 'ELIMINATION FINAL', accent: '#c0c8d4',
     theme: { bg: ['#152238', '#070c16'], edge: '#c0c8d4', ink: '#f2f5fa', score: ['#ffffff', '#c8d2e0'], plate: ['#e6ebf2', '#aab6c6'], plateInk: '#0b1424', glow: '#90caf9', clock: '#42a5f5', clockInk: '#04142b', fx: ['shine'], art: 'beams', spill: 'glints' },
+  },
+  // The league's Semi-finals (10 Dec 2026): the Elimination Final's navy turned gold (the user: always gold, never silver), a step below the Grand Final.
+  semi_final: {
+    name: 'Semi-final', banner: 'SEMI-FINAL', accent: '#f5c542',
+    theme: { bg: ['#1c2b4d', '#070c18'], edge: '#f5c542', ink: '#fff8e1', score: ['#ffe9a8', '#f5c542'], plate: ['#ffe08a', '#f5c542'], plateInk: '#2a1d00', glow: '#f5c542', clock: '#f5c542', clockInk: '#1b1400', fx: ['shine', 'sparkle'], art: 'beams', spill: 'gold' },
   },
   summer_cup: {
     name: 'Summer Cup', banner: 'SUMMER CUP', accent: '#ff6b4a',

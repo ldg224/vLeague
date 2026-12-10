@@ -35,7 +35,7 @@ import { liveReactions } from './reactions.js';
 import { playerCard, MatchPlayer } from './viewer/player.js';
 import { loadKits, loadFixtureKits, matchKits } from './kits-data.js';
 import { loadHistory } from './history-data.js';
-import { resolveLook, boardOf, artOf, artInk, isEventLook, SCENES, stageName } from './looks.js';
+import { resolveLook, boardOf, artOf, artInk, isEventLook, SCENES, stageName, matchHeading } from './looks.js';
 import { cupLabel } from './summer-cup.js';
 import { startPageLook } from './look-page.js';
 import { drawLookArt, drawLookFx } from './viewer/look-canvas.js';
@@ -211,7 +211,7 @@ function start() {
     const ghost = (code, t, cls) => `<span class="mh-ghost ${cls}" aria-hidden="true"><b class="mh-full">${esc(fullNameOf(t))}</b><b class="mh-code">${esc(code)}</b></span>`;
     return `<section class="lg-card mh-head${fx.preseason ? ' is-pre' : ''}${look ? ` has-look look-${esc(look.key)}` : ''}" aria-label="Match"${look ? ` style="${lookVars()}"` : ''}>
       <div class="mh-band">${look ? `<canvas class="mh-art" aria-hidden="true"></canvas>${SCENES[look.key]?.fireworks ? '<canvas class="mh-fire" aria-hidden="true"></canvas>' : ''}` : ''}
-        <p class="mh-round">${look ? esc(plateText()) : esc(fx.round || `Round ${fx.week}`)}${fx.name ? ` · ${esc(fx.name)}` : ''}${fx.preseason ? tag : ''}</p>
+        <p class="mh-round">${esc(matchHeading(look ? plateText() : fx.round || `Round ${fx.week}`, fx.name))}${fx.preseason ? tag : ''}</p>
         <p class="mh-info">${k ? `<span>${icon('calendar-days')}${esc(when(k))}</span>` : ''}${ground ? `<span>${icon('map-pin')}${esc(ground)}</span>` : ''}</p>
         <div class="mh-teams">${ghost(fx.home, home, 'is-home')}${ghost(fx.away, away, 'is-away')}${side(fx.home, home, 'is-home')}<div class="mh-mid">${middle(s)}</div>${side(fx.away, away, 'is-away')}</div>
         ${scorers(s)}
