@@ -3,6 +3,15 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.63.0 (10 Dec 2026)
+
+Headlines: Half-time entertainment at Lucky FC
+
+### Added
+- A club can have its own video at half-time of its home matches, on the live broadcast, with the score either side. Lucky FC has the first. It is silent, and only signed-in managers can load it.
+
+Database change: yes, `0122_half_time_clips.sql` (applied).
+
 ## 1.62.0 (10 Dec 2026)
 
 Headlines: A gold look for the Semi-finals
