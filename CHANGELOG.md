@@ -3,6 +3,12 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.61.2 (10 Dec 2026)
+### Fixed
+- Fixtures, By round: the Summer Cup's and the league's semi-finals and finals shared an address, so the arrows jumped from the Elimination Finals back to the Summer Cup. Every round can be reached now.
+
+No database change.
+
 ## 1.61.1 (9 Dec 2026)
 ### Fixed
 - The match engine survey stuck on "Loading…" since 1.61.0. It opens again.
