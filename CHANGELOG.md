@@ -3,6 +3,12 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.64.2 (15 Dec 2026)
+### Fixed
+- Office, Market: with signings waiting for the window, the page gave the penalty points they would bring as if the club had them now. It now says what happens if the waiting moves go through, and how many points the club has now.
+
+Database change: no.
+
 ## 1.64.1 (15 Dec 2026)
 ### Changed
 - Every club starts with 4 free releases from today. Releases made before this no longer count towards the 4. A club still can't sign back a player it released earlier this season.

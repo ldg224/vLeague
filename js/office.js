@@ -350,7 +350,7 @@ function marketTab() {
     if (ui.confirm?.kind === 'sign' && ui.confirm.id === p.id) {
       const a = after({ squad: mine, cap: cap(), inn: [p] });
       return { p, on: true, below: confirmBody(`sign-${p.id}`, `Sign ${esc(p.name)}?`,
-        `${q ? `${statusOf('sign') === 'round' ? 'A round is being played' : 'The window isn’t open'}, so this waits and goes through when ${waitsFor(statusOf('sign'))}, if he is still a free agent then (first come, first served). ` : ''}His wage is ${money(p.value)}. Your wage bill goes to <b>${money(a.bill)}</b>, ${a.over ? `<b class="of-over">${money(a.bill - cap())} over the cap</b>` : `<b>${money(a.room)}</b> room left`}. ${penaltyLine(bill(mine), a.bill)}`,
+        `${q ? `${statusOf('sign') === 'round' ? 'A round is being played' : 'The window isn’t open'}, so this waits and goes through when ${waitsFor(statusOf('sign'))}, if he is still a free agent then (first come, first served). ` : ''}His wage is ${money(p.value)}. ${q && outs.length + ins.length ? 'Counting your other waiting moves, your' : 'Your'} wage bill goes to <b>${money(a.bill)}</b>, ${a.over ? `<b class="of-over">${money(a.bill - cap())} over the cap</b>` : `<b>${money(a.room)}</b> room left`}. ${penaltyLine(bill(squadOf(S.my)), a.bill)}`,
         q ? 'Queue the signing' : 'Sign player', `data-of="sign" data-id="${esc(p.id)}"`) };
     }
     const off = why(p);
@@ -369,14 +369,22 @@ function marketTab() {
       <label class="dr-max"><span>Max $</span><input type="number" inputmode="numeric" min="0" step="500" data-f="max" placeholder="Any" aria-label="Maximum wage" value="${esc(f.max)}"></label>
       ${S.my ? `<label class="dr-fit"><input type="checkbox" data-f="fit"${f.fit ? ' checked' : ''}><span>Fits my squad</span></label>` : ''}</div>
     ${sortChips('market')}
-    ${!S.my ? '' : locked() ? hint('lock', FINALS) : q ? hint('clock', `${statusOf('sign') === 'round' ? 'A round is being played' : esc(windowText(win()))}. Signings you make now wait and go through when ${waitsFor(statusOf('sign'))}, first come, first served.`) : ''}${S.my && !locked() ? marketHint(mine) : ''}
+    ${!S.my ? '' : locked() ? hint('lock', FINALS) : q ? hint('clock', `${statusOf('sign') === 'round' ? 'A round is being played' : esc(windowText(win()))}. Signings you make now wait and go through when ${waitsFor(statusOf('sign'))}, first come, first served.`) : ''}${S.my && !locked() ? marketHint(mine, q ? outs.length + ins.length : 0) : ''}
     ${playerTable('market', rows, f.fit ? 'Nobody here fits your squad right now. Turn off Fits my squad to see everyone.' : 'No free agents match.', Boolean(S.my))}
   </section>`;
 }
 
-// Why most Sign buttons are off, said once above the list.
-function marketHint(mine) {
+// Why most Sign buttons are off, said once above the list. waitingMoves: how many moves `mine` already counts that have not gone through, so the words
+// say "if they go through" and never give a waiting signing's penalty points as if the club had them now.
+function marketHint(mine, waitingMoves = 0) {
   const ro = rosterOf(mine, rules()), full = POSITIONS.filter(p => ro.positions[p].count >= ro.positions[p].max), shortAt = POSITIONS.filter(p => ro.positions[p].count < ro.positions[p].min);
+  if (waitingMoves) {
+    const b = bill(mine), now = penaltyPoints(bill(squadOf(S.my)) - cap()), them = waitingMoves === 1 ? 'If your waiting move goes through' : `If your ${waitingMoves} waiting moves all go through`;
+    const has = `You have ${now ? pts(now) : 'no penalty points'} now.`;
+    if (b > cap() + limit()) return hint('triangle-alert', `${them}, you will be more than ${money(limit())} over the cap, so you can’t queue another signing. ${has}`);
+    if (b > cap()) return hint('triangle-alert', `${them}, you will be ${money(b - cap())} over the cap: <b>${pts(penaltyPoints(b - cap()))}</b> off at the end of the regular season if you stay there. ${has}`);
+    if (ro.total >= ro.squadMax) return hint('triangle-alert', `${them}, your squad will be full (${ro.squadMax} players). Release a player or take back a signing first.`);
+  }
   if (bill(mine) > cap() + limit()) return hint('triangle-alert', `You are more than ${money(limit())} over the cap, so you can’t sign anyone until your wage bill is under ${money(cap() + limit())}.`);
   if (bill(mine) > cap()) return hint('triangle-alert', `${penaltyNote(bill(mine))}. A signing adds to it: Room after shows how far over it takes you.`);
   if (full.length === POSITIONS.length || ro.total >= ro.squadMax) return hint('triangle-alert', `Your squad is full (${ro.squadMax} players). Release a player in the Squad tab first.`);
@@ -646,7 +654,7 @@ try {
   if (preview && q.get('theme')) document.documentElement.dataset.theme = q.get('theme');
   let prof = me.profile;
   if (preview) {
-    const demo = previewOffice({ mine: q.get('mine') || 'TUR', office: q.has('office'), window: q.get('window') || 'open', anytime: q.has('anytime'), short: q.get('short') || 'DEF', over: q.get('over'), applied: q.has('applied'), spent: q.has('spent') });
+    const demo = previewOffice({ mine: q.get('mine') || 'TUR', office: q.has('office'), window: q.get('window') || 'open', anytime: q.has('anytime'), short: q.get('short') || 'DEF', over: q.get('over'), applied: q.has('applied'), spent: q.has('spent'), waiting: q.get('waiting') });
     S.clubs = demo.clubs; api = demo.api; prof = { role: q.has('office') ? 'office' : 'manager', club: q.has('office') ? null : (q.get('mine') || 'TUR') };
   } else {
     S.clubs = await loadClubs().catch(() => []);

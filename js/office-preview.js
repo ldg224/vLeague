@@ -18,7 +18,7 @@ const FREE = { GK: 3, DEF: 8, MID: 7, FWD: 6 };
 
 function rng(seed) { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 2 ** 32; }; }
 
-export function previewOffice({ mine = 'TUR', office = false, window = 'open', short = 'DEF', over = null, applied = false, spent = false, anytime = false } = {}) {
+export function previewOffice({ mine = 'TUR', office = false, window = 'open', short = 'DEF', over = null, applied = false, spent = false, anytime = false, waiting } = {}) {
   const r = rng(35), players = [];
   let n = 0;
   const make = (team, position, lean = 0) => {
@@ -82,6 +82,7 @@ export function previewOffice({ mine = 'TUR', office = false, window = 'open', s
   // 0093: while the window is not open, moves wait here (the preview has no clock: they stay waiting until the page is reloaded with the window open).
   const queue = [];
   let queueId = 900;
+  for (const p of players.filter(p => !p.team).slice(0, Number(waiting) || 0)) queue.push({ id: ++queueId, kind: 'sign', club: mine, player: p.id, status: 'queued', created_at: ago(1) });   // &waiting=3: signings already queued
   const waits = kind => moveIs(kind) !== 'open';
   const queueJson = x => ({ ...x, player: x.player ? json(byId(x.player)) : null,
     give: x.offer ? x.offer.give.map(byId).filter(Boolean).map(json) : null, get: x.offer ? x.offer.get.map(byId).filter(Boolean).map(json) : null,
