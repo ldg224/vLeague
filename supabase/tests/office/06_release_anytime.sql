@@ -22,6 +22,16 @@ begin
   perform pg_temp.act('tur');
   perform pg_temp.ok('an accepted trade still waits for the window', public.office_respond(o, true) is null and pg_temp.club_of(l1) = 'LAU');
 
+  -- ---- 0126: the count starts again without a new season; signing back stays blocked
+  perform pg_temp.act('su');
+  update public.office_settings set releases_from = now() + interval '1 second';
+  perform pg_temp.act('tur');
+  st := public.office_state();
+  perform pg_temp.ok('fresh count: none used, and he still cannot be signed back', (st #>> '{releases,used}')::int = 0 and st -> 'blocked' ? t1, st ->> 'releases');
+  perform pg_temp.act('su');
+  update public.office_settings set releases_from = now() - interval '1 minute';
+  perform pg_temp.act('tur');
+
   -- ---- signings any time
   perform pg_temp.err('a manager cannot switch signings on', 'select public.office_save_settings(''{"signings_anytime": true}'')', 'Only the league office');
   perform pg_temp.act('office');

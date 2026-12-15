@@ -3,6 +3,12 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.64.1 (15 Dec 2026)
+### Changed
+- Every club starts with 4 free releases from today. Releases made before this no longer count towards the 4. A club still can't sign back a player it released earlier this season.
+
+Database change: yes, `0126_fresh_releases.sql` (applied).
+
 ## 1.64.0 (15 Dec 2026)
 
 Headlines: Release players any time | 4 free releases a season
