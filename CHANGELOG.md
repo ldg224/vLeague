@@ -20,7 +20,7 @@ Headlines: Release players any time | 4 free releases a season
 ### Fixed
 - A suspended player who changes clubs takes his ban with him. Before, it stayed with his old club and he could play straight away.
 
-Database change: yes, `0125_release_anytime.sql`.
+Database change: yes, `0125_release_anytime.sql` (applied).
 
 ## 1.63.2 (10 Dec 2026)
 ### Changed
