@@ -2,6 +2,13 @@
    Summer Cup and Advent looks have theirs; the same in both themes. */
 .fr-banner, .fr-dialog { --pine: #0d4a36; --pine-deep: #062a1f; --gold: #f3cf7a; --wire: rgba(255, 255, 255, .28); }
 .fr-banner { position: relative; overflow: hidden; display: flex; align-items: center; gap: 16px; padding: 30px 20px 18px; border-radius: var(--r-lg); color: #fff; background: radial-gradient(120% 200% at 100% 0%, #17694d 0%, var(--pine) 38%, var(--pine-deep) 100%); }
+/* the neon: a rainbow ring that travels round the banner, and the same ring blurred behind it as its glow (the user, 15 Dec 2026: "not easy to miss") */
+@property --fr-turn { syntax: '<angle>'; inherits: true; initial-value: 0deg; }
+.fr-neon { position: relative; isolation: isolate; padding: 4px; animation: fr-turn 5s linear infinite; }
+.fr-neon::before, .fr-neon::after { content: ''; position: absolute; inset: 0; z-index: -1; border-radius: calc(var(--r-lg) + 4px); background: conic-gradient(from var(--fr-turn), #ff2d55, #ff9500, #ffe600, #2bff88, #00d5ff, #5b6bff, #d63bff, #ff2d55); }
+.fr-neon::before { inset: -3px; filter: blur(12px); opacity: .85; }
+@keyframes fr-turn { to { --fr-turn: 360deg; } }
+.lite .fr-neon { animation: none; }
 .fr-words { flex: 1; min-width: 0; }
 .fr-banner h2, .fr-dialog h2 { margin: 0; font: 900 var(--fs-l)/1.2 var(--font-display); font-stretch: 125%; text-transform: uppercase; color: #fff; }
 .fr-words p { margin: 4px 0 0; font-size: var(--fs-m); line-height: 1.4; color: rgba(255, 255, 255, .84); }
@@ -12,14 +19,15 @@
 .fr-send:disabled { opacity: .6; cursor: default; }
 
 /* the lights: each bulb hangs under its own dip of wire */
-.fr-lights { position: absolute; inset: 0 0 auto; display: flex; height: 22px; overflow: hidden; pointer-events: none; }
+.fr-lights { position: absolute; inset: 0 0 auto; display: flex; height: 30px; overflow: hidden; pointer-events: none; }
 .fr-lights i { position: relative; flex: none; width: 34px; height: 10px; border-bottom: 1.5px solid var(--wire); border-radius: 0 0 50% 50%; }
-.fr-lights i::after { content: ''; position: absolute; left: 50%; top: 9px; width: 7px; height: 9px; margin-left: -3.5px; border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%; background: var(--b); box-shadow: 0 0 8px 1px var(--b); animation: fr-glow 3.2s ease-in-out infinite; animation-delay: var(--d, 0s); }
+.fr-lights i::after { content: ''; position: absolute; left: 50%; top: 9px; width: 9px; height: 12px; margin-left: -4.5px; border-radius: 50% 50% 50% 50% / 38% 38% 62% 62%; background: var(--b); box-shadow: 0 0 12px 3px var(--b); animation: fr-flash 1.2s infinite; animation-delay: var(--d, 0s); }
 .fr-lights i:nth-child(4n+1) { --b: #ff6b5e; }
-.fr-lights i:nth-child(4n+2) { --b: #ffd566; --d: -.8s; }
-.fr-lights i:nth-child(4n+3) { --b: #6fe3a1; --d: -1.6s; }
-.fr-lights i:nth-child(4n) { --b: #74c0ff; --d: -2.4s; }
-@keyframes fr-glow { 50% { opacity: .5; } }
+.fr-lights i:nth-child(4n+2) { --b: #ffd566; --d: -.6s; }
+.fr-lights i:nth-child(4n+3) { --b: #6fe3a1; }
+.fr-lights i:nth-child(4n) { --b: #74c0ff; --d: -.6s; }
+/* every other bulb on, then they swap: under one flash a second, well below the three a second that can trigger seizures */
+@keyframes fr-flash { 0%, 45% { opacity: 1; } 50%, 95% { opacity: .18; } 100% { opacity: 1; } }
 .lite .fr-lights i::after { animation: none; }
 
 /* the form */

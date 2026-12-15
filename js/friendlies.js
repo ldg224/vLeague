@@ -27,9 +27,9 @@ export function friendlies({ club, teams = [], crest = () => '', demo = false, n
   const askedText = () => asked.map(r => `${dayText(r.play_date)} v ${r.opponent ? name(r.opponent) : 'anyone'}`).join(' · ');
   const paint = () => {
     if (!slot?.isConnected) return;
-    const html = daysLeft(now()).length ? `<section class="fr-banner" aria-label="Season break friendlies">${LIGHTS}
+    const html = daysLeft(now()).length ? `<div class="fr-neon"><section class="fr-banner" aria-label="Season break friendlies">${LIGHTS}
       <div class="fr-words"><h2>Season break friendlies</h2><p>${asked.length ? `<b>You’ve asked for:</b> ${esc(askedText())}` : 'Fancy a game over the holidays? Pick a day from 22 to 30 December.'}</p></div>
-      <button type="button" class="fr-open">${asked.length ? 'Request another' : 'Request a friendly'}</button></section>` : '';
+      <button type="button" class="fr-open">${asked.length ? 'Request another' : 'Request a friendly'}</button></section></div>` : '';
     slot.innerHTML = html;
     slot.querySelector('.fr-open')?.addEventListener('click', open);
   };

@@ -3,6 +3,12 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.65.1 (15 Dec 2026)
+### Changed
+- The season break friendlies banner stands out more: a neon rainbow border that moves and glows, and Christmas lights that flash. Lite mode keeps both still.
+
+Database change: no.
+
 ## 1.65.0 (15 Dec 2026)
 
 Headlines: Ask for a season break friendly
