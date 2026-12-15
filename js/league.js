@@ -40,6 +40,7 @@ import { db } from './auth.js';
 import { loadChanceSheets, chanceOf } from './win-chance.js';
 import { VERSION } from './version.js';
 import { mountOfficeAlert } from './office-alert.js';
+import { friendlies } from './friendlies.js';
 import { portrait } from './portrait.js';
 import { sheen, pinClock } from './silk.js';
 
@@ -264,7 +265,10 @@ if (ctx) {
   };
   // Overview is built in pieces (slots), each painted on its own, so a click on one card (a round arrow, a filter, a Team of the week pick) or a live minute
   // redraws only that card. A card swapped in keeps its silk look (the same style values). (The Instagram card was removed, user 27 Nov 2026.)
-  const SKELETON = `<div class="lg-cols" data-view="overview"><div class="lg-main"><div class="lg-slot" data-slot="table"></div><div class="lg-slot" data-slot="trio"></div></div>`
+  // The season break friendlies banner sits above both columns (js/friendlies.js); it fills its own slot and the page's redraws leave it alone.
+  // ?preview&mine=TUR&demo (localhost) shows it without sending anything.
+  const breakGames = season && (preview || office || ctx.club?.code) ? friendlies({ club: ctx.club?.code ? ctx.club : null, teams: season.teams.filter(t => !t.withdrawn), crest: sctx.crest, demo: preview }) : null;
+  const SKELETON = `<div class="lg-slot" data-friendlies></div><div class="lg-cols" data-view="overview"><div class="lg-main"><div class="lg-slot" data-slot="table"></div><div class="lg-slot" data-slot="trio"></div></div>`
     + '<aside class="lg-side"><div class="lg-slot" data-slot="round"></div><div class="lg-slot" data-slot="tw"></div></aside></div>';
   const overviewParts = () => ({ table: tableHtml(), trio: `${hiddenLine(visible().hiddenCount)}<div class="lg-trio">${leaders()}</div>`, round: roundWidget(inView(season, tableNow()), fixturesCtx(), widgetWeek), tw: teamHtml() });
   const fillSlot = (el, html, timed) => {
@@ -282,7 +286,7 @@ if (ctx) {
     if (did) { sheen(main); scrollTo(0, y); }
     return did;
   };
-  const showOverview = () => { paint(main, SKELETON); patchOverview(false); };
+  const showOverview = () => { paint(main, SKELETON); breakGames?.show(main.querySelector('[data-friendlies]')); patchOverview(false); };
   const rerender = (timed = false) => (!current || ['draft', 'stakes', 'advent'].includes(current[0]) ? false : current[0] === 'overview' ? patchOverview(timed) : draw(VIEWS[current[0]](current[2], current[1]), timed));
   // The Seasons tab (WR-24): this season's card from the league page, the others from History (read once, a moment after the page).
   let honours = null, clubRows = null;   // (not `history`: that is the browser's)

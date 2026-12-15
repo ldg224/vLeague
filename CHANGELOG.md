@@ -3,6 +3,15 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.65.0 (15 Dec 2026)
+
+Headlines: Ask for a season break friendly
+
+### Added
+- Season break friendlies: a festive banner on the Overview, between the tabs and the table. Managers can ask for a friendly on a day from 22 to 30 December, against a club of their choice or anyone. It is a request, not a booking: the league office decides. The banner shows what you have asked for, and goes away once the last day has passed.
+
+Database change: yes, `0128_friendly_requests.sql` (applied), and a new Edge Function, `request-friendly` (deployed).
+
 ## 1.64.2 (15 Dec 2026)
 ### Fixed
 - Office, Market: with signings waiting for the window, the page gave the penalty points they would bring as if the club had them now. It now says what happens if the waiting moves go through, and how many points the club has now.
