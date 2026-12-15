@@ -18,7 +18,6 @@ import { itemsCardHtml, adventShows, previewState, myItems, itemSvg, ITEMS } fro
 
 
 const PIECES = [['captain', 'Captain'], ['penalties', 'Penalties'], ['freekicks', 'Free kicks'], ['corners', 'Corners']];
-const TZ = 'Australia/Melbourne';
 const $ = (s, root = document) => root.querySelector(s);
 const CHEV = '<svg class="piece-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 
@@ -35,12 +34,12 @@ function totals(season, now = new Date()) {
   return tot;
 }
 
-// ---------- Deadlines (league time: Melbourne) ----------
+// ---------- Deadlines (shown in the viewer's own time, like kick-offs everywhere else) ----------
 
 // Formatters follow the 12/24-hour clock setting.
 const h12 = () => prefsNow().clock !== '24';
-const dayTime = { format: d => new Intl.DateTimeFormat('en-AU', { timeZone: TZ, weekday: 'short', hour: 'numeric', minute: '2-digit', hour12: h12() }).format(d) };
-const dateTime = { format: d => new Intl.DateTimeFormat('en-AU', { timeZone: TZ, weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: h12() }).format(d) };
+const dayTime = { format: d => new Intl.DateTimeFormat('en-AU', { weekday: 'short', hour: 'numeric', minute: '2-digit', hour12: h12() }).format(d) };
+const dateTime = { format: d => new Intl.DateTimeFormat('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: h12() }).format(d) };
 const tidy = s => s.replace(/\s/g, ' ').replace(/ (am|pm)$/i, (m, x) => ` ${x.toLowerCase()}`).replace(',', '');
 const when = (d, now = new Date()) => tidy((d > now && d - now < 6 * 86400000 ? dayTime : dateTime).format(d));
 function left(d, now = new Date()) {

@@ -3,6 +3,14 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.65.2 (15 Dec 2026)
+### Fixed
+- Matches start at the same moment for everyone, wherever they are. The site was treating Melbourne kick-off times as if they were in each viewer's own time zone, so someone on the Gold Coast saw a match start an hour late.
+- Kick-offs show in your own time: a 5:30 pm Melbourne match reads 4:30 pm on the Gold Coast.
+- My club: line-up lock times show in your own time too. They were in Melbourne time without saying so.
+
+Database change: no.
+
 ## 1.65.1 (15 Dec 2026)
 ### Changed
 - The season break friendlies banner stands out more: a neon rainbow border that moves and glows, and Christmas lights that flash. Lite mode keeps both still.

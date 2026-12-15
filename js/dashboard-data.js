@@ -28,11 +28,12 @@ const KEEP = ['demo', 'preview', 'mine', 'office', 'theme', 'club'];
 const carried = () => { const q = new URLSearchParams(location.search); return KEEP.filter(k => q.has(k)).map(k => `&${k}=${encodeURIComponent(q.get(k))}`).join(''); };
 export const matchUrl = fx => (FROM_FILE ? `${LIVE_SITE}match.html?id=${encodeURIComponent(fx.id)}` : `match.html?id=${encodeURIComponent(fx.id)}${carried()}`);
 
-// Melbourne wall-clock date and time from an instant (kickoff() reads them back as the viewer's local time, as before).
-const melb = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-function melbParts(iso) {
-  const p = Object.fromEntries(melb.formatToParts(new Date(iso)).map(x => [x.type, x.value]));
-  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+// An instant as the viewer's own local date and time. Never build these in Melbourne time: kickoff() reads them as local, so a match
+// would start at 5:30 pm on everyone's clock instead of at the same moment everywhere (an hour late on the Gold Coast in summer).
+const two = n => String(n).padStart(2, '0');
+export function localParts(iso) {
+  const d = new Date(iso);
+  return { date: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, time: `${two(d.getHours())}:${two(d.getMinutes())}` };
 }
 
 export async function loadSeason() {
@@ -73,14 +74,14 @@ export async function loadSeason() {
     adjustments: (adj || []).map(a => ({ team: a.club, points: Number(a.points) || 0, reason: a.reason })),
     cap: capRow?.cap != null ? { cap: Number(capRow.cap), over_limit: Number(capRow.over_limit ?? 30000) } : null,
     release_fees: releaseFees,
-    moves: (moveRows || []).flatMap(m => { const p = melbParts(m.made_at), at = `${p.date}T${p.time}`;   // who went where, oldest first (to: null = released)
+    moves: (moveRows || []).flatMap(m => { const p = localParts(m.made_at), at = `${p.date}T${p.time}`;   // who went where, oldest first (to: null = released)
       return [...(m.players_out || []).map(id => ({ at, player: String(id), to: m.kind === 'trade' ? m.other_club : null })), ...(m.players_in || []).map(id => ({ at, player: String(id), to: m.club }))]; }),
     // cups (S-51): { key, name, look, colours, groups: { A: [club codes in seed order] } }, newest first; js/summer-cup.js reads them
     cups: (cupRows || []).map(x => ({ key: x.key, name: x.name, look: x.settings?.look || null, colours: x.settings?.colours || {},
       groups: (cupGroups || []).filter(g => g.cup === x.key).reduce((o, g) => { (o[g.grp] ??= []).push(g.club); return o; }, {}) })),
     teams: cl.data.map(x => ({ code: x.code, name: x.name, short_name: x.short_name, colour: x.colour || '#475569', manager: x.manager_name || '',
       ...(x.status === 'withdrawn' || x.status === 'pending' ? { withdrawn: true } : {}) })),
-    fixtures: fx.data.map(f => ({ id: f.id, week: f.week, ...(f.week === 99 ? { test: true } : {}), look: lookOf(f), round: labels.get(f.week).label, ...(rounds.get(f.week)?.counts_for_ladder === false || rounds.get(f.week)?.kind === 'preseason' ? { exhibition: true } : {}), ...(rounds.get(f.week)?.kind === 'preseason' ? { preseason: true } : {}), ...(labels.get(f.week).name ? { round_name: labels.get(f.week).name } : {}), home: f.home, away: f.away, ...(f.name ? { name: f.name } : {}), ...(!f.home ? { home_label: f.home_label || 'To be decided' } : {}), ...(!f.away ? { away_label: f.away_label || 'To be decided' } : {}), ...(f.starts_at ? melbParts(f.starts_at) : {}),
+    fixtures: fx.data.map(f => ({ id: f.id, week: f.week, ...(f.week === 99 ? { test: true } : {}), look: lookOf(f), round: labels.get(f.week).label, ...(rounds.get(f.week)?.counts_for_ladder === false || rounds.get(f.week)?.kind === 'preseason' ? { exhibition: true } : {}), ...(rounds.get(f.week)?.kind === 'preseason' ? { preseason: true } : {}), ...(labels.get(f.week).name ? { round_name: labels.get(f.week).name } : {}), home: f.home, away: f.away, ...(f.name ? { name: f.name } : {}), ...(!f.home ? { home_label: f.home_label || 'To be decided' } : {}), ...(!f.away ? { away_label: f.away_label || 'To be decided' } : {}), ...(f.starts_at ? { starts_at: f.starts_at, ...localParts(f.starts_at) } : {}),
       ...(f.stage ? { stage: f.stage } : {}), ...(f.cup ? { cup: f.cup, cup_name: (cupRows || []).find(x => x.key === f.cup)?.name || 'Summer Cup' } : {}), ...(f.postponed ? { postponed: true } : {}), ...(result.has(f.id) ? { result: result.get(f.id) } : {}) })),
   };
 }
@@ -92,6 +93,7 @@ export const teamsKnown = fx => !!(fx?.home && fx?.away);
 // ---------- Time and status ----------
 
 export function kickoff(fx) {
+  if (fx.starts_at) return new Date(fx.starts_at);   // the exact instant; date and time alone are for demo data and old files
   if (!fx.date) return null;
   const [y, m, d] = fx.date.split('-').map(Number);
   const [hh, mm] = (fx.time || '00:00').split(':').map(Number);
