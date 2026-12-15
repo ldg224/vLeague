@@ -1,4 +1,4 @@
-// Editor -> Office (S-35): the wage cap, releases per window, the transfer window (a switch and optional dates), every move with Undo, and who is
+// Editor -> Office (S-35): the wage cap, free releases per season, signings any time and New season (0125), the transfer window (a switch and optional dates), every move with Undo, and who is
 // short of the squad rules (office_squad_report). Settings are one row in office_settings, saved through office_save_settings; Undo is office_undo (supabase/migrations/0091_office.sql).
 // Cap penalties (0092_cap_penalties.sql): the over-cap limit, every club's pending points (office_cap_report), and at the end of the regular season
 // "Apply cap penalties" (office_apply_cap_penalties, a confirm listing each club's points) with Undo (office_undo_cap_penalties).
@@ -73,7 +73,7 @@ export async function mountOffice({ db, esc, explain }) {
   const shortText = r => POSITIONS.map(p => { const x = r.roster?.positions?.[p]; if (!x) return ''; const n = Number(x.count);
     return n < x.min ? `${n - x.min} ${p}` : n > x.max ? `+${n - x.max} ${p}` : ''; }).filter(Boolean).join(', ').replace(/-/g, '−');
   const reportHtml = () => (report == null ? ''
-    : `<section class="ed-invite"><h2>Squad check</h2><p class="ed-hint">Clubs outside the squad rules right now (short of a position’s minimum, or over its maximum). Nothing happens to them automatically: a manager may be one short while a window is open.</p>
+    : `<section class="ed-invite"><h2>Squad check</h2><p class="ed-hint">Clubs outside the squad rules right now (short of a position’s minimum, or over its maximum). Nothing happens to them automatically.</p>
         <ul class="ed-ofmoves">${report.map(r => `<li class="ed-ofmove"><span><b>${esc(r.name || r.club)}</b><small>${esc(shortText(r))}${Number(r.roster?.short) ? ` · ${Number(r.roster.short)} short in all` : ''}</small></span></li>`).join('') || '<li class="quiet">Every club meets the squad rules.</li>'}</ul></section>`);
 
   // Cap penalties: every club over the cap with its pending points; Apply (with a confirm listing them) at the end of the regular season, and Undo.
@@ -104,7 +104,7 @@ export async function mountOffice({ db, esc, explain }) {
     const all = !fees.length ? '' : ask === 'fees'
       ? `<p class="ed-ofask">Clear every release fee (${money(total)} across ${new Set(fees.map(x => x.club)).size} club${new Set(fees.map(x => x.club)).size === 1 ? '' : 's'})?<button type="button" data-of-unfees class="danger">Clear all fees</button><button type="button" data-of-cancel>Keep</button></p>`
       : '<button type="button" data-of-askfees>Clear all fees</button>';
-    return `<section class="ed-invite"><h2>Release fees</h2><p class="ed-hint">A club that releases more players than its ${esc(S.releases_per_window)} a window pays 10% of each extra player’s wage, on its wage bill (and so the cap and penalty points) for the rest of the season. Managers can’t remove it: only you can, here. Clear them all at the end of the season.</p>
+    return `<section class="ed-invite"><h2>Release fees</h2><p class="ed-hint">A club that releases more players than its ${esc(S.releases_per_window)} free ones a season pays 10% of each extra player’s wage, on its wage bill (and so the cap and penalty points) for the rest of the season. Managers can’t remove it: only you can, here. New season clears them all.</p>
       <ul class="ed-ofmoves">${list || '<li class="quiet">No release fees.</li>'}</ul>${all}</section>`;
   };
 
@@ -116,10 +116,10 @@ export async function mountOffice({ db, esc, explain }) {
     const state = w.status === 'closed' && on ? 'passed' : !on ? 'off' : w.status;
     const head = live ? 'OPEN' : state === 'not_yet' ? 'OPENS SOON' : 'CLOSED';
     const said = {
-      open: `Managers can release, sign and trade${w.closes_at ? `, until ${esc(day(w.closes_at))}` : ' until you switch it off'}. Moves made while a round is being played wait until it ends.`,
-      not_yet: `The switch is on, and the window opens ${esc(day(w.opens_at))}. Moves made before then wait in the queue.`,
+      open: `Managers can sign and trade${w.closes_at ? `, until ${esc(day(w.closes_at))}` : ' until you switch it off'}. Moves made while a round is being played wait until it ends.`,
+      not_yet: `The switch is on, and the window opens ${esc(day(w.opens_at))}. Signings and trades made before then wait in the queue.`,
       passed: `The switch is on, but the closing time (${esc(day(w.closes_at))}) has passed. Press YES again to reopen it: that clears the old dates.`,
-      off: 'Moves managers make now wait in the queue and go through when the window opens.',
+      off: `${S.signings_anytime ? 'Trades' : 'Signings and trades'} managers make now wait in the queue and go through when the window opens. Releases go through any time.`,
     }[state];
     const rows = moves.map(m => `<li class="ed-ofmove${m.undone_at ? ' undone' : ''}">
         <span><span class="ed-ofk">${m.kind === 'release' ? 'Release' : m.kind === 'sign' ? 'Signing' : 'Trade'}</span>${moveText(m)}
@@ -135,8 +135,8 @@ export async function mountOffice({ db, esc, explain }) {
         <section class="ed-invite"><h2>Wages</h2>
           <div class="ed-fields"><label>Wage cap <i>a club’s squad values added up, in $</i><input name="cap" type="number" min="0" max="10000000" step="500" value="${esc(S.cap)}"></label>
           <label>Over-cap limit <i>the most a club may go over the cap, in $ (penalty points up to it)</i><input name="over_limit" type="number" min="0" max="1000000" step="500" value="${esc(S.over_limit ?? 30000)}"></label>
-          <label>Free releases per window <i>per club; each one past it costs 10% of the wage</i><input name="releases_per_window" type="number" min="0" max="50" value="${esc(S.releases_per_window)}"></label>
-      <label>Fewest players <i>a squad may have (after a release)</i><input name="squad_min" type="number" min="11" max="40" value="${esc(S.squad_min ?? 15)}"></label>
+          <label>Free releases per season <i>per club; each one past it costs 10% of the wage</i><input name="releases_per_window" type="number" min="0" max="50" value="${esc(S.releases_per_window)}"></label>
+      <label>Fewest players <i>a squad may have (after a release)</i><input name="squad_min" type="number" min="11" max="40" value="${esc(S.squad_min ?? 11)}"></label>
       <label>Most players <i>a squad may have</i><input name="squad_max" type="number" min="11" max="40" value="${esc(S.squad_max ?? 16)}"></label>
       ${['GK', 'DEF', 'MID', 'FWD'].map(p => `<label>At least ${p} <i>no most</i><input name="min_${p}" type="number" min="0" max="11" value="${esc(S.pos_min?.[p] ?? { GK: 1, DEF: 4, MID: 3, FWD: 3 }[p])}"></label>`).join('')}</div></section>
         <section class="ed-invite"><h2>Window dates</h2><p class="ed-hint">Optional. With the switch on, moves are allowed only between these times. Leave both empty to keep the window open until you switch it off. Switching it on after the closing time has passed clears these dates.</p>
@@ -144,6 +144,12 @@ export async function mountOffice({ db, esc, explain }) {
           <label>Closes <input name="closes_at" type="datetime-local" value="${localInput(S.closes_at)}"></label></div></section>
         <button type="submit" class="primary">Save Office settings</button>
       </form>
+      ${S.season_started_at ? `<section class="dr-vis ${S.signings_anytime ? 'on' : 'off'}"><div><h2>SIGNINGS ${S.signings_anytime ? 'ANY TIME' : 'IN THE WINDOW ONLY'}</h2><p>${S.signings_anytime
+        ? 'Managers can sign free agents at any time outside a round. A player who was just released can be signed once the next round has been played.'
+        : 'Managers can sign free agents only while the transfer window is open. Switch on to allow it at any time outside a round.'}</p></div>
+        <div class="dr-switch" role="group" aria-label="Signings any time"><button type="button" data-of-any="0" aria-pressed="${!S.signings_anytime}">NO</button><button type="button" data-of-any="1" aria-pressed="${Boolean(S.signings_anytime)}">YES</button></div></section>
+      <section class="ed-invite"><h2>New season</h2><p class="ed-hint">Free releases count from ${esc(day(S.season_started_at))}. Press this once the finals are over: every club gets its ${esc(S.releases_per_window)} free releases back, release fees are cleared, clubs can sign back players they released, and the finals squad lock comes off.</p>
+        ${ask === 'season' ? '<p class="ed-ofask">Start a new season for the Office now? This can’t be undone.<button type="button" data-of-season class="danger">Start new season</button><button type="button" data-of-cancel>Keep</button></p>' : '<button type="button" data-of-askseason>Start new season</button>'}</section>` : ''}
       <section class="ed-invite"><h2>Moves</h2><p class="ed-hint">Newest first. Undo puts the players back where they were (no cap or squad check: your call). A move can only be undone while its players are still where it put them.</p>
         <ul class="ed-ofmoves">${rows || '<li class="quiet">No moves yet.</li>'}</ul></section>
       ${capsHtml()}
@@ -156,6 +162,9 @@ export async function mountOffice({ db, esc, explain }) {
     const b = e.target.closest('button');
     if (!b || busy) return;
     if (b.dataset.ofFlip != null) return run(() => c.rpc('office_save_settings', { p: { window_open: b.dataset.ofFlip === '1' } }), b.dataset.ofFlip === '1' ? 'Saved: the switch is on.' : 'Window closed.');
+    if (b.dataset.ofAny != null) return run(() => c.rpc('office_save_settings', { p: { signings_anytime: b.dataset.ofAny === '1' } }), b.dataset.ofAny === '1' ? 'Saved: free agents can be signed at any time.' : 'Saved: signings wait for the window.');
+    if (b.dataset.ofAskseason != null) { ask = 'season'; return draw(); }
+    if (b.dataset.ofSeason != null) return run(() => c.rpc('office_new_season'), 'New season started. Every club has its free releases back.');
     if (b.dataset.ofAsk) { ask = Number(b.dataset.ofAsk); return draw(); }
     if (b.dataset.ofCancel != null) { ask = null; return draw(); }
     if (b.dataset.ofAskpen != null) { ask = 'pen'; return draw(); }

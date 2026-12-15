@@ -45,7 +45,7 @@ export async function loadSeason() {
   // Points adjustments (cap penalties once applied) and the wage cap (for the pending penalty beside PTS), 0092: read softly, so the table still
   // shows before that database update is in (a missing table or column is an error result, not a throw).
   const soft = q => Promise.resolve(q).then(r => (r?.error ? null : r?.data ?? null), () => null);
-  const [cl, fx, rs, players, rd, lk, wn, adj, capRow, feeRows, cupRows, cupGroups] = await Promise.all([
+  const [cl, fx, rs, players, rd, lk, wn, adj, capRow, feeRows, cupRows, cupGroups, moveRows] = await Promise.all([
     c.from('clubs').select('code, name, short_name, colour, crest_path, manager_name, status').order('name'),
     c.from('fixtures').select('id, week, home, away, starts_at, stage, postponed, window_id, look, cup, name, home_label, away_label').order('week').order('starts_at').range(0, 1999),
     c.from('results').select('fixture, summary, file').range(0, 1999),
@@ -55,6 +55,7 @@ export async function loadSeason() {
     soft(c.from('office_settings').select('cap, over_limit').eq('id', 1).maybeSingle()),
     soft(c.from('office_release_fees').select('club, fee').is('cleared_at', null).range(0, 1999)),   // 0096: on the wage bill too
     soft(c.from('cups').select('key, name, settings').order('created_at', { ascending: false })), soft(c.from('cup_groups').select('cup, grp, club, seed').order('grp').order('seed')),   // the Summer Cup (0099, S-51)
+    soft(c.from('office_moves').select('kind, club, other_club, players_out, players_in, made_at').is('undone_at', null).order('made_at').range(0, 1999)),   // a ban follows a player to his next club (S-56)
   ]);
   const releaseFees = {};
   for (const f of feeRows || []) releaseFees[f.club] = (releaseFees[f.club] || 0) + (Number(f.fee) || 0);
@@ -72,6 +73,8 @@ export async function loadSeason() {
     adjustments: (adj || []).map(a => ({ team: a.club, points: Number(a.points) || 0, reason: a.reason })),
     cap: capRow?.cap != null ? { cap: Number(capRow.cap), over_limit: Number(capRow.over_limit ?? 30000) } : null,
     release_fees: releaseFees,
+    moves: (moveRows || []).flatMap(m => { const p = melbParts(m.made_at), at = `${p.date}T${p.time}`;   // who went where, oldest first (to: null = released)
+      return [...(m.players_out || []).map(id => ({ at, player: String(id), to: m.kind === 'trade' ? m.other_club : null })), ...(m.players_in || []).map(id => ({ at, player: String(id), to: m.club }))]; }),
     // cups (S-51): { key, name, look, colours, groups: { A: [club codes in seed order] } }, newest first; js/summer-cup.js reads them
     cups: (cupRows || []).map(x => ({ key: x.key, name: x.name, look: x.settings?.look || null, colours: x.settings?.colours || {},
       groups: (cupGroups || []).filter(g => g.cup === x.key).reduce((o, g) => { (o[g.grp] ??= []).push(g.club); return o; }, {}) })),

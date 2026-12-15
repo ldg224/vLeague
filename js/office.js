@@ -17,7 +17,7 @@ import { icon } from './icons.js';
 import { portrait } from './portrait.js';
 import { plink } from './player-link.js';
 import { loadPlayers, forgetPlayers } from './players-data.js';
-import { POSITIONS, POS_NAME, NEED, money, bill, rulesFrom, rosterOf, check, after, need, windowText, windowReason, windowFromSettings, keepPicks, tradeView, fairness, when, penaltyPoints, penaltyChange, LADDER, pts, DEFAULT_LIMIT, squadAfter, withFees, releaseFee, FEE_PCT } from './office-model.js';
+import { moveStatus, waitsFor, FINALS, POSITIONS, POS_NAME, NEED, money, bill, rulesFrom, rosterOf, check, after, need, windowText, windowReason, windowFromSettings, keepPicks, tradeView, fairness, when, penaltyPoints, penaltyChange, LADDER, pts, DEFAULT_LIMIT, squadAfter, withFees, releaseFee, FEE_PCT } from './office-model.js';
 import { sortRows, clickSort, sortHead, sortBar } from './sort-table.js';
 import { overall } from './names.js';
 import { accentFor, onColour, isHex } from './club-colour.js';
@@ -48,7 +48,9 @@ const cap = () => Number(S.st?.cap ?? 125000);
 const limit = () => Number(S.st?.over_limit ?? DEFAULT_LIMIT);   // how far over the cap a club may go (0092)
 const rules = () => rulesFrom(S.st?.roster);
 const win = () => S.st?.window || { status: 'closed' };
-const waiting = () => win().status !== 'open';   // 0093: moves made now wait in the queue for the window
+const statusOf = kind => moveStatus(S.st, kind);   // 0125: releases any time, signings and trades by the window (signings any time if the office says so)
+const waiting = kind => statusOf(kind) !== 'open';   // 0093: a move made now waits in the queue
+const locked = () => (statusOf('release') === 'finals' ? FINALS : '');
 const queued = () => (S.st?.queue || []).filter(x => x.status === 'queued');
 
 // Database messages in plain words. The Office's own are already sentences; anything else gets a general line.
@@ -165,8 +167,8 @@ function rosterChips(ro) {
 function headCard() {
   const tab = here().tab;
   const tabs = `<nav class="of-tabs" aria-label="Office">${TABS.map(([id, label]) => `<a href="#${id}" data-tab="${id}"${tab === id ? ' aria-current="page"' : ''}>${label}${id === 'trade' && S.st?.offers_in?.length ? `<i class="of-count" aria-label="${S.st.offers_in.length} offers to you">${S.st.offers_in.length}</i>` : ''}</a>`).join('')}</nav>`;
-  const w = win(), wOpen = w.status === 'open';
-  const winPill = `<span class="of-win ${wOpen ? 'open' : 'shut'}"><i></i>${esc(windowText(w))}</span>`;
+  const w = win(), wOpen = w.status === 'open' && !locked();
+  const winPill = `<span class="of-win ${wOpen ? 'open' : 'shut'}"><i></i>${esc(locked() ? 'Squads locked for the finals' : windowText(w))}</span>`;
   if (!S.my) {
     return `<section class="lg-card of-head"><div class="of-hero"><div class="of-id"><span class="of-id-ic">${icon('briefcase')}</span><div><h1>Office</h1><p class="of-sub">${esc(S.readOnly || 'Every club’s squad and wages, and the league’s moves.')}</p></div>${winPill}</div></div>${tabs}</section>`;
   }
@@ -242,26 +244,27 @@ const sortChips = t => sortBar({ t, levels: levelsFor(t), cols: colsFor(t), defa
 // ---------------------------------------------------------------- Squad
 function squadTab() {
   if (!S.my) return `<section class="lg-card"><p class="of-empty">${esc(S.readOnly || 'Only a club manager has a squad here.')} Look at any club in <a href="#clubs">Clubs</a>.</p></section>`;
-  // 0093: while the window is not open, a release waits in the queue (and its count is the releases waiting, not the ones used).
-  const mine = squadOf(S.my), ro = rosterOf(mine, rules()), w = null, q = waiting(), r0 = S.st.releases || { left: 0 };
-  // 0096: past the window's limit a release still goes through, with a release fee (10% of his wage) on the bill until the office clears it.
+  // 0125: a release happens now, window or not; only while a round is being played does it wait in the queue.
+  const mine = squadOf(S.my), ro = rosterOf(mine, rules()), w = null, q = waiting('release'), r0 = S.st.releases || { left: 0 };
+  // 0096: past the season's free ones a release still goes through, with a release fee (10% of his wage) on the bill until the office clears it.
   const r = { ...r0, left: releasesLeft() }, over = r.left <= 0;
   const queuedOut = new Set(queued().filter(x => x.kind === 'release').map(x => x.player?.id));
-  const why = p => (queuedOut.has(p.id) ? 'His release is already waiting for the window.' : check({ squad: mine, cap: cap(), limit: limit(), rules: rules(), out: [p] }));
+  const why = p => (queuedOut.has(p.id) ? 'His release is already waiting for the round to end.' : locked() || check({ squad: mine, cap: cap(), limit: limit(), rules: rules(), out: [p] }));
   const rows = sortRows(mine, levelsFor('squad'), colsFor('squad')).map(p => {
     if (ui.confirm?.kind === 'release' && ui.confirm.id === p.id) {
       const fee = over ? releaseFee(p) : 0, a = after({ squad: mine, cap: cap(), out: [p], fee });
-      const feeLine = over ? `<span class="of-pen">You have ${q ? 'all' : 'used all'} ${r.limit} free releases ${q ? 'waiting for' : 'for'} this window, so this one costs a release fee of ${money(fee)} (${FEE_PCT}% of his ${money(p.value)} wage). It stays on your wage bill for the rest of the season, and only the league office can clear it.</span> ` : '';
+      const feeLine = over ? `<span class="of-pen">You have no free releases left this season, so this one costs a release fee of ${money(fee)} (${FEE_PCT}% of his ${money(p.value)} wage). It stays on your wage bill for the rest of the season, and only the league office can clear it.</span> ` : '';
       return { p, on: true, below: confirmBody(`rel-${p.id}`, `Release ${esc(p.name)}?`,
-        `${q ? 'The window isn’t open, so this waits and goes through when it opens (checked again then). After that he' : 'He'} becomes a free agent. ${feeLine}Your wage bill goes to <b>${money(a.bill)}</b>, ${a.over ? `<b class="of-over">${money(a.bill - cap())} over the cap</b>` : `<b>${money(a.room)}</b> room`}. ${penaltyLine(bill(mine), a.bill)}${over ? '' : `${r.left - 1} free release${r.left - 1 === 1 ? '' : 's'} left after this.`}`,
+        `${q ? 'A round is being played, so this waits and goes through when it ends (checked again then). After that he' : 'He'} becomes a free agent, and you can’t sign him back this season. ${feeLine}Your wage bill goes to <b>${money(a.bill)}</b>, ${a.over ? `<b class="of-over">${money(a.bill - cap())} over the cap</b>` : `<b>${money(a.room)}</b> room`}. ${penaltyLine(bill(mine), a.bill)}${over ? '' : `${r.left - 1} free release${r.left - 1 === 1 ? '' : 's'} left this season after this.`}`,
         q ? (over ? 'Queue the release and fee' : 'Queue the release') : (over ? 'Release and pay the fee' : 'Release player'), `data-of="release" data-id="${esc(p.id)}"`) };
     }
     const off = why(p);
     return { p, why: off || (over ? `Release fee ${money(releaseFee(p))}` : ''), act: btn(q ? 'Queue release' : 'Release', `data-of="ask-release" data-id="${esc(p.id)}"`, { off, label: `Release ${p.name}`, icon: 'user-minus' }),
       below: ui.err?.key === `rel-${p.id}` ? errAt(`rel-${p.id}`) : '' };
   });
-  const top = q ? hint('clock', `${esc(windowText(win()))}. Moves you make now wait and go through when it opens, each checked again then.${over ? ` Your ${r.limit} free releases are already waiting, so any more cost a release fee of ${FEE_PCT}% of the player’s wage.` : ''}`)
-    : over ? hint('triangle-alert', `You have used all ${r.limit} free releases for this window. You can still release players, but each one costs a release fee of ${FEE_PCT}% of his wage, on your wage bill for the rest of the season.`)
+  const top = locked() ? hint('lock', FINALS)
+    : q ? hint('clock', `A round is being played. Releases you make now wait and go through when it ends, each checked again then.${over ? ` You have no free releases left this season, so each one costs a release fee of ${FEE_PCT}% of the player’s wage.` : ''}`)
+    : over ? hint('triangle-alert', `You have used your ${r.limit} free releases for this season. You can still release players, but each one costs a release fee of ${FEE_PCT}% of his wage, on your wage bill for the rest of the season.`)
     : ro.total < ro.squadMin ? hint('triangle-alert', `You have ${ro.total} players (${ro.squadMin} at least). Sign or trade for one before you release another.`) : '';
   return `<div class="of-cols"><section class="lg-card of-list-card">
       <div class="lg-card-head"><h2>Squad</h2><span class="of-meta">${mine.length} players · ${money(bill(mine))}</span></div>
@@ -280,18 +283,18 @@ function queueCard() {
     const mine = x.from_club === S.my, give = mine ? x.give : x.get, get = mine ? x.get : x.give;
     return `Trade with ${esc(clubName(mine ? x.to_club : x.from_club))}: ${esc((give || []).map(p => p.name).join(', ') || 'nobody')} for ${esc((get || []).map(p => p.name).join(', ') || 'nobody')}`;
   };
-  const row = x => `<li class="of-q is-${esc(x.status)}"><span>${what(x)}<small>${x.status === 'queued' ? 'Waiting for the window' : x.status === 'done' ? 'Went through' : x.status === 'failed' ? `Didn’t go through: ${esc(x.note || '')}` : 'Taken back'}</small></span>
+  const row = x => `<li class="of-q is-${esc(x.status)}"><span>${what(x)}<small>${x.status === 'queued' ? `Goes through when ${waitsFor(statusOf(x.kind))}` : x.status === 'done' ? 'Went through' : x.status === 'failed' ? `Didn’t go through: ${esc(x.note || '')}` : 'Taken back'}</small></span>
       ${x.status === 'queued' ? btn('Take back', `data-of="qcancel" data-id="${x.id}"`, { quiet: true, label: `Take back: ${what(x)}` }) : ''}${errAt(`q-${x.id}`)}</li>`;
   const waitingNow = all.filter(x => x.status === 'queued'), recent = all.filter(x => x.status !== 'queued').slice(0, 4);
-  return `<section class="lg-card of-queue-card"><div class="lg-card-head"><h2>Waiting for the window</h2><span class="of-meta">${waitingNow.length}</span></div>
+  return `<section class="lg-card of-queue-card"><div class="lg-card-head"><h2>Waiting moves</h2><span class="of-meta">${waitingNow.length}</span></div>
       <ul class="of-qlist">${waitingNow.map(row).join('') || '<li class="of-none">Nothing waiting.</li>'}</ul>
       ${recent.length ? `<h3 class="of-sh">Recently</h3><ul class="of-qlist">${recent.map(row).join('')}</ul>` : ''}</section>`;
 }
 
-// 0096: free releases left (while the window is not open, the limit less the releases already waiting).
+// Free releases left this season, less the releases already waiting.
 function releasesLeft() {
   const r = S.st?.releases || { left: 0, limit: 0 };
-  return waiting() ? Math.max(0, r.limit - (r.queued || 0)) : r.left;
+  return Math.max(0, (r.left || 0) - (r.queued || 0));
 }
 
 // 0096: your release fees still standing, each with the player and when, and the total on your wage bill.
@@ -319,8 +322,10 @@ function sideCard() {
       <ul class="of-how">
         <li>A player’s wage is his value. Your wage bill is your squad’s wages, against the ${money(cap())} cap.</li>
         <li>You may go up to ${money(limit())} over the cap, for penalty points taken off at the end of the regular season. Past that, you can only make moves that bring your bill down.</li>
-        <li>Moves happen while the transfer window is open, never during a round. Moves you make while it isn’t open wait, and go through when it opens, each checked again then.</li>
-        <li>You get ${S.st?.releases?.limit ?? 2} free releases each window. Past that, a release costs a fee of ${FEE_PCT}% of the player’s wage, on your wage bill for the rest of the season. Only the league office can clear it.</li>
+        <li>You can release a player at any time, and he leaves straight away. You can’t sign him back this season.</li>
+        <li>${S.st?.signings_anytime ? 'You can sign free agents at any time. A player who was just released can be signed once the next round has been played. Trades happen' : 'Signings and trades happen'} while the transfer window is open. ${S.st?.signings_anytime ? 'A trade you accept' : 'Ones you make'} while it isn’t open ${S.st?.signings_anytime ? 'waits and goes' : 'wait and go'} through when it opens.</li>
+        <li>Nothing moves during a round: moves made then go through when it ends. Squads lock for the finals once the last regular round’s line-ups lock.</li>
+        <li>You get ${S.st?.releases?.limit ?? 2} free releases a season. Past that, a release costs a fee of ${FEE_PCT}% of the player’s wage, on your wage bill for the rest of the season. Only the league office can clear it.</li>
         <li>A squad has ${rules().squad.min} to ${rules().squad.max} players, with at least ${POSITIONS.map(p => `${rules()[p].min} ${p}`).join(', ')}. There is no most for any position.</li>
       </ul>
       <table class="of-ladder"><caption>Penalty points</caption><thead><tr><th scope="col">Over the cap by</th><th scope="col">Points</th></tr></thead><tbody>${LADDER.slice(1).map(([top, p], i) => `<tr${S.my && penaltyPoints(bill(squadOf(S.my)) - cap()) === p ? ' class="on"' : ''}><td>${money(LADDER[i][0] + 1)} to ${money(top)}</td><td>${p}</td></tr>`).join('')}<tr><td>More than ${money(limit())}</td><td>Not allowed</td></tr></tbody></table></section>
@@ -331,21 +336,21 @@ function sideCard() {
 function marketTab() {
   // 0093: while the window is not open a signing waits in the queue, and is checked against the squad as it will be after the moves already waiting
   // (so a queued release makes room for a queued signing).
-  const f = ui.mkt, q = waiting(), w = null;
+  const f = ui.mkt, q = waiting('sign'), w = locked() || null;
   const qd = queued(), outs = qd.filter(x => x.kind === 'release' && x.player).map(x => x.player), ins = qd.filter(x => x.kind === 'sign' && x.player).map(x => x.player);
   const mine = S.my ? (q ? squadAfter(squadOf(S.my), outs, ins) : squadOf(S.my)) : null;
   const signing = new Set(ins.map(p => p.id));
   const rule = p => (S.my ? check({ squad: mine, cap: cap(), limit: limit(), rules: rules(), inn: [p] }) : null);
-  const why = p => (!S.my ? 'Only a club manager can sign players.' : signing.has(p.id) ? 'His signing is already waiting for the window.' : w || rule(p));
+  const why = p => (!S.my ? 'Only a club manager can sign players.' : signing.has(p.id) ? 'His signing is already waiting.' : w || S.st?.blocked?.[p.id] || rule(p));
   const all = S.players.filter(p => !p.team);
   const list = all.filter(p => (f.pos === 'ALL' || p.position === f.pos) && (!f.q || p.name.toLowerCase().includes(f.q.toLowerCase()))
-    && (!+f.max || p.value <= +f.max) && (!f.fit || !rule(p)));
+    && (!+f.max || p.value <= +f.max) && (!f.fit || (!rule(p) && !S.st?.blocked?.[p.id])));
   const blanket = !S.my || w || bill(mine) > cap() + limit() || rosterOf(mine, rules()).total >= rules().squad.max;   // one reason for every row: said once above the table
   const rows = sortRows(list, levelsFor('market'), colsFor('market')).map(p => {
     if (ui.confirm?.kind === 'sign' && ui.confirm.id === p.id) {
       const a = after({ squad: mine, cap: cap(), inn: [p] });
       return { p, on: true, below: confirmBody(`sign-${p.id}`, `Sign ${esc(p.name)}?`,
-        `${q ? 'The window isn’t open, so this waits and goes through when it opens, if he is still a free agent then (first come, first served). ' : ''}His wage is ${money(p.value)}. Your wage bill goes to <b>${money(a.bill)}</b>, ${a.over ? `<b class="of-over">${money(a.bill - cap())} over the cap</b>` : `<b>${money(a.room)}</b> room left`}. ${penaltyLine(bill(mine), a.bill)}`,
+        `${q ? `${statusOf('sign') === 'round' ? 'A round is being played' : 'The window isn’t open'}, so this waits and goes through when ${waitsFor(statusOf('sign'))}, if he is still a free agent then (first come, first served). ` : ''}His wage is ${money(p.value)}. Your wage bill goes to <b>${money(a.bill)}</b>, ${a.over ? `<b class="of-over">${money(a.bill - cap())} over the cap</b>` : `<b>${money(a.room)}</b> room left`}. ${penaltyLine(bill(mine), a.bill)}`,
         q ? 'Queue the signing' : 'Sign player', `data-of="sign" data-id="${esc(p.id)}"`) };
     }
     const off = why(p);
@@ -364,7 +369,7 @@ function marketTab() {
       <label class="dr-max"><span>Max $</span><input type="number" inputmode="numeric" min="0" step="500" data-f="max" placeholder="Any" aria-label="Maximum wage" value="${esc(f.max)}"></label>
       ${S.my ? `<label class="dr-fit"><input type="checkbox" data-f="fit"${f.fit ? ' checked' : ''}><span>Fits my squad</span></label>` : ''}</div>
     ${sortChips('market')}
-    ${q && S.my ? hint('clock', `${esc(windowText(win()))}. Signings you make now wait and go through when it opens, first come, first served.`) : ''}${S.my ? marketHint(mine) : ''}
+    ${!S.my ? '' : locked() ? hint('lock', FINALS) : q ? hint('clock', `${statusOf('sign') === 'round' ? 'A round is being played' : esc(windowText(win()))}. Signings you make now wait and go through when ${waitsFor(statusOf('sign'))}, first come, first served.`) : ''}${S.my && !locked() ? marketHint(mine) : ''}
     ${playerTable('market', rows, f.fit ? 'Nobody here fits your squad right now. Turn off Fits my squad to see everyone.' : 'No free agents match.', Boolean(S.my))}
   </section>`;
 }
@@ -409,17 +414,17 @@ function offerRow(o, dir) {
   const names = list => list.length ? list.map(p => `<span>${esc(p.name)} <small>${money(p.wage)}</small></span>`).join('') : '<small>nobody</small>';
   const sum = list => list.reduce((t, p) => t + Number(p.wage || 0), 0);
   const youGet = dir === 'in' ? o.give : o.get, youGive = dir === 'in' ? o.get : o.give;
-  const w = null, q = waiting(), key = `offer-${o.id}`;   // 0093: offers work any time; an accepted trade waits for the window when it isn't open
+  const w = null, q = waiting('trade'), key = `offer-${o.id}`;   // 0093: offers work any time; an accepted trade waits for the window when it isn't open
   const asked = dir === 'in' && ui.confirm && ['accept', 'reject'].includes(ui.confirm.kind) && ui.confirm.id === String(o.id) ? ui.confirm.kind : null;
   const acts = dir === 'in'
-    ? `${btn('Reject', `data-of="ask-reject" data-id="${o.id}"`, { quiet: true })}${btn('Counter', `data-of="counter" data-id="${o.id}"`, { off: w })}${btn('Accept', `data-of="ask-accept" data-id="${o.id}"`, { primary: !w, off: w })}`
+    ? `${btn('Reject', `data-of="ask-reject" data-id="${o.id}"`, { quiet: true })}${btn('Counter', `data-of="counter" data-id="${o.id}"`, { off: w })}${btn('Accept', `data-of="ask-accept" data-id="${o.id}"`, { primary: !locked(), off: locked() })}`
     : btn('Withdraw', `data-of="withdraw" data-id="${o.id}"`, { quiet: true });
   let confirm = '';
   if (asked === 'accept') {
     const mine = squadOf(S.my), a = after({ squad: mine, cap: cap(), out: youGive, inn: youGet });
     confirm = confirmBody(key, `Accept ${esc(clubName(other))}’s offer?`,
-      `${q ? 'The window isn’t open, so the trade waits and goes through when it opens (checked again then). After that your' : 'The players move now. Your'} wage bill goes from ${money(bill(mine))} to <b>${money(a.bill)}</b>, ${a.over ? `<b class="of-over">${money(a.bill - cap())} over the cap</b>` : `<b>${money(a.room)}</b> room`}. ${penaltyLine(bill(mine), a.bill)}`,
-      q ? 'Accept (waits for the window)' : 'Accept trade', `data-of="accept" data-id="${o.id}"`);
+      `${q ? `${statusOf('trade') === 'round' ? 'A round is being played' : 'The window isn’t open'}, so the trade waits and goes through when ${waitsFor(statusOf('trade'))} (checked again then). After that your` : 'The players move now. Your'} wage bill goes from ${money(bill(mine))} to <b>${money(a.bill)}</b>, ${a.over ? `<b class="of-over">${money(a.bill - cap())} over the cap</b>` : `<b>${money(a.room)}</b> room`}. ${penaltyLine(bill(mine), a.bill)}`,
+      q ? `Accept (waits until ${waitsFor(statusOf('trade'))})` : 'Accept trade', `data-of="accept" data-id="${o.id}"`);
   } else if (asked === 'reject') {
     confirm = confirmBody(key, `Reject ${esc(clubName(other))}’s offer?`, 'The offer closes and nobody moves. Your wage bill stays the same. To change the deal instead, use Counter.',
       'Reject offer', `data-of="reject" data-id="${o.id}"`);
@@ -585,10 +590,10 @@ main.addEventListener('click', e => {
   const nameOf = pid => playerById(pid)?.name || 'The player';
   if (['ask-release', 'ask-sign', 'ask-accept', 'ask-reject'].includes(k)) { ui.confirm = { kind: k.slice(4), id }; ui.err = null; ui.note = null; ui.focus = 'confirm'; return render(); }
   if (k === 'cancel') { closeConfirm(); return render(); }
-  const q = waiting();   // 0093: decided before the move, since the reload may open the window
-  if (k === 'release') return act(`rel-${id}`, () => api.release(id), () => (q ? `${nameOf(id)}’s release is waiting for the window. It goes through when it opens.` : `${nameOf(id)} released. He is a free agent now.`), 'squad');
-  if (k === 'sign') return act(`sign-${id}`, () => api.sign(id), () => (q ? `Signing ${nameOf(id)} is waiting for the window. It goes through when it opens, if he is still a free agent.` : `${nameOf(id)} signed. Your wage bill is ${money(bill(squadOf(S.my)))}.`), 'market');
-  if (k === 'qcancel') return act(`q-${id}`, () => api.queueCancel(Number(id)), () => 'Taken back. Nothing will happen when the window opens.', 'squad');
+  const kindOf = { release: 'release', sign: 'sign', accept: 'trade' }[k], q = kindOf ? waiting(kindOf) : false, until = waitsFor(statusOf(kindOf));   // 0093: decided before the move, since the reload may change it
+  if (k === 'release') return act(`rel-${id}`, () => api.release(id), () => (q ? `${nameOf(id)}’s release is waiting. It goes through when ${until}.` : `${nameOf(id)} released. He is a free agent now.`), 'squad');
+  if (k === 'sign') return act(`sign-${id}`, () => api.sign(id), () => (q ? `Signing ${nameOf(id)} is waiting. It goes through when ${until}, if he is still a free agent.` : `${nameOf(id)} signed. Your wage bill is ${money(bill(squadOf(S.my)))}.`), 'market');
+  if (k === 'qcancel') return act(`q-${id}`, () => api.queueCancel(Number(id)), () => 'Taken back. That move won’t go through.', 'squad');
   if (k === 'mpos') { ui.mkt.pos = v; return render(); }
   if (k === 'trade-with') { history.replaceState(null, '', `#trade/${v}`); ui.trade = { other: v, give: [], get: [], counter: null }; ui.err = null; return render(); }
   if (k === 'trade-reset') { ui.trade = { other: null, give: [], get: [], counter: null }; history.replaceState(null, '', '#trade'); return render(); }
@@ -603,7 +608,7 @@ main.addEventListener('click', e => {
     return act('trade', () => (t.counter ? api.counter(t.counter, t.give, t.get) : api.offer(t.other, t.give, t.get)),
       () => { ui.trade = { other: t.other, give: [], get: [], counter: null }; return `${t.counter ? 'Counter-offer' : 'Offer'} sent to ${clubName(t.other)}. It shows under Offers until they answer.`; }, 'trade');
   }
-  if (k === 'accept') return act(`offer-${id}`, () => api.respond(Number(id), true), () => (q ? 'Trade agreed. It waits for the window and goes through when it opens.' : 'Trade done. The players have moved.'), 'offers');
+  if (k === 'accept') return act(`offer-${id}`, () => api.respond(Number(id), true), () => (q ? `Trade agreed. It goes through when ${until}.` : 'Trade done. The players have moved.'), 'offers');
   if (k === 'reject') return act(`offer-${id}`, () => api.respond(Number(id), false), () => 'Offer rejected.', 'offers');
   if (k === 'withdraw') return act(`offer-${id}`, () => api.withdraw(Number(id)), () => 'Offer withdrawn.', 'offers');
   if (k === 'counter') {
@@ -641,7 +646,7 @@ try {
   if (preview && q.get('theme')) document.documentElement.dataset.theme = q.get('theme');
   let prof = me.profile;
   if (preview) {
-    const demo = previewOffice({ mine: q.get('mine') || 'TUR', office: q.has('office'), window: q.get('window') || 'open', short: q.get('short') || 'DEF', over: q.get('over'), applied: q.has('applied'), spent: q.has('spent') });
+    const demo = previewOffice({ mine: q.get('mine') || 'TUR', office: q.has('office'), window: q.get('window') || 'open', anytime: q.has('anytime'), short: q.get('short') || 'DEF', over: q.get('over'), applied: q.has('applied'), spent: q.has('spent') });
     S.clubs = demo.clubs; api = demo.api; prof = { role: q.has('office') ? 'office' : 'manager', club: q.has('office') ? null : (q.get('mine') || 'TUR') };
   } else {
     S.clubs = await loadClubs().catch(() => []);

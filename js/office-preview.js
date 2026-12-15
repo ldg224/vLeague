@@ -1,6 +1,6 @@
 // The Office's localhost preview (office.html?preview): made-up clubs, players, offers and moves, and an api that makes the moves in memory with the
 // same checks as the database, so the page can be looked at and screenshotted without signing in. Nothing here touches the database.
-//   previewOffice({ mine, office, window: 'open' | 'closed' | 'round', short: 'DEF' | 'none', over: 6200 (your bill that far over the cap), applied,
+//   previewOffice({ mine, office, window: 'open' | 'closed' | 'round' | 'finals', anytime (signings any time: 0125), short: 'DEF' | 'none', over: 6200 (your bill that far over the cap), applied,
 //                   spent (both free releases used, and one release fee already on your bill: 0096) }) -> { clubs, api }
 import { check, bill, POSITIONS, rosterOf, penaltyPoints, DEFAULT_LIMIT, DEFAULT_RULES, withFees, releaseFee } from './office-model.js';
 
@@ -18,7 +18,7 @@ const FREE = { GK: 3, DEF: 8, MID: 7, FWD: 6 };
 
 function rng(seed) { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 2 ** 32; }; }
 
-export function previewOffice({ mine = 'TUR', office = false, window = 'open', short = 'DEF', over = null, applied = false, spent = false } = {}) {
+export function previewOffice({ mine = 'TUR', office = false, window = 'open', short = 'DEF', over = null, applied = false, spent = false, anytime = false } = {}) {
   const r = rng(35), players = [];
   let n = 0;
   const make = (team, position, lean = 0) => {
@@ -71,8 +71,10 @@ export function previewOffice({ mine = 'TUR', office = false, window = 'open', s
   }
   const myCode = office ? null : mine;
   const status = () => (window === 'round' ? 'round' : cfg.window_open ? 'open' : 'closed');
+  const moveIs = kind => (['round', 'finals'].includes(window) ? window : kind === 'release' || (kind === 'sign' && anytime) ? 'open' : status());   // 0125
+  const released = {};   // the players you released, who you can't sign back
   const need = () => { const st = status(); if (st === 'closed') throw new Error('The transfer window is closed.'); if (st === 'round') throw new Error('No moves while a round is being played (from the line-up lock to the last game).'); };
-  const rules = { ...DEFAULT_RULES };   // 0093: minimums per position, no maximum, 15 to 16 players
+  const rules = { ...DEFAULT_RULES };   // 0093: minimums per position, no maximum, 11 to 16 players
   const ok = (code, out, inn) => { const why = check({ squad: sq(code), cap: cfg.cap, limit: cfg.over_limit, rules, out, inn, name: code }); if (why) throw new Error(why); };
   const byId = id => players.find(p => p.id === id);
   const later = v => new Promise(res => setTimeout(() => res(v), 150));
@@ -80,7 +82,7 @@ export function previewOffice({ mine = 'TUR', office = false, window = 'open', s
   // 0093: while the window is not open, moves wait here (the preview has no clock: they stay waiting until the page is reloaded with the window open).
   const queue = [];
   let queueId = 900;
-  const waits = () => status() !== 'open';
+  const waits = kind => moveIs(kind) !== 'open';
   const queueJson = x => ({ ...x, player: x.player ? json(byId(x.player)) : null,
     give: x.offer ? x.offer.give.map(byId).filter(Boolean).map(json) : null, get: x.offer ? x.offer.get.map(byId).filter(Boolean).map(json) : null,
     from_club: x.offer?.from_club, to_club: x.offer?.to_club });
@@ -93,6 +95,7 @@ export function previewOffice({ mine = 'TUR', office = false, window = 'open', s
       return later({ club: myCode, cap: cfg.cap, wage_bill: b, room: cfg.cap - b, over_cap: b > cfg.cap,
         over_limit: cfg.over_limit, limit: cfg.cap + cfg.over_limit, over: Math.max(0, b - cfg.cap), penalty_points: penaltyPoints(b - cfg.cap), penalties_applied: Boolean(applied),
         window: { status: status(), open: status() === 'open', window_open: cfg.window_open, opens_at: cfg.opens_at, closes_at: cfg.closes_at, round_week: window === 'round' ? 6 : null },
+        moves: { release: moveIs('release'), sign: moveIs('sign'), trade: moveIs('trade') }, signings_anytime: anytime, blocked: { ...released },
         releases: { limit: cfg.releases_per_window, used, left: Math.max(0, cfg.releases_per_window - used), queued: queue.filter(x => x.status === 'queued' && x.kind === 'release').length },
         roster: roster(myCode), squad: sq(myCode).map(json), queue: queue.map(queueJson).reverse(),
         offers_in: offers.filter(o => o.status === 'pending' && o.to_club === myCode).map(offerJson),
@@ -105,15 +108,15 @@ export function previewOffice({ mine = 'TUR', office = false, window = 'open', s
     async release(id) {
       const p = byId(id);
       if (!p || p.team !== myCode) throw new Error('That player is not in your squad.');
-      if (waits()) {
-        if (queue.some(x => x.status === 'queued' && x.kind === 'release' && x.player === id)) throw new Error('His release is already waiting for the window.');
+      if (waits('release')) {
+        if (queue.some(x => x.status === 'queued' && x.kind === 'release' && x.player === id)) throw new Error('His release is already waiting for the round to end.');
         queue.push({ id: ++queueId, kind: 'release', club: myCode, player: id, status: 'queued', created_at: new Date().toISOString() });
         return later(null);
       }
       ok(myCode, [p], []);
       const b0 = bill(sq(myCode)); p.team = '';
       if (used >= cfg.releases_per_window) fees.push({ id: ++feeId, club: myCode, player: id, wage: p.value, fee: releaseFee(p), created_at: new Date().toISOString() });
-      used++;
+      used++; released[id] = 'You released him this season, so you can’t sign him back until next season.';
       log('release', myCode, null, [id], [], b0, bill(sq(myCode)));
       return later(moveId);
     },
@@ -121,7 +124,7 @@ export function previewOffice({ mine = 'TUR', office = false, window = 'open', s
       const p = byId(id);
       if (!p) throw new Error('No such player.');
       if (p.team) throw new Error(`That player is not a free agent (he is at ${p.team}).`);
-      if (waits()) {
+      if (waits('sign')) {
         queue.push({ id: ++queueId, kind: 'sign', club: myCode, player: id, status: 'queued', created_at: new Date().toISOString() });
         return later(null);
       }
@@ -141,7 +144,7 @@ export function previewOffice({ mine = 'TUR', office = false, window = 'open', s
       if (!o || o.status !== 'pending') throw new Error('That offer is no longer open.');
       if (!yes) { o.status = 'rejected'; return later(null); }
       ok(o.from_club, o.give.map(byId), o.get.map(byId)); ok(o.to_club, o.get.map(byId), o.give.map(byId));
-      if (waits()) {
+      if (waits('trade')) {
         o.status = 'queued';
         queue.push({ id: ++queueId, kind: 'trade', club: o.to_club, other_club: o.from_club, offer: o, status: 'queued', created_at: new Date().toISOString() });
         return later(null);

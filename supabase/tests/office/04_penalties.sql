@@ -28,13 +28,13 @@ begin
   cl := public.office_club('TUR');
   perform pg_temp.ok('club: over and penalty points', (cl ->> 'over')::int = 6200 and (cl ->> 'penalty_points')::int = 3, left(cl::text, 200));
 
-  -- one more release (a new window, so the limit is not in the way), then a signing one dollar past the limit is refused and one exactly at it is not
+  -- one more release (a new season, so the limit is not in the way), then a signing one dollar past the limit is refused and one exactly at it is not
   perform pg_temp.act('su');
-  update public.office_settings set cap = 10000000, window_started_at = now() + interval '1 second';
+  update public.office_settings set cap = 10000000, season_started_at = now() + interval '1 second';
   perform pg_temp.act('tur');
   perform public.office_release(fa);
   perform pg_temp.act('su');
-  update public.office_settings set window_started_at = now() - interval '1 minute';
+  update public.office_settings set season_started_at = now() - interval '1 minute';
   capv := public.office_bill('TUR') + pg_temp.wage(fa2) - 30001;
   update public.office_settings set cap = capv;
   perform pg_temp.act('tur');

@@ -3,6 +3,25 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.64.0 (15 Dec 2026)
+
+Headlines: Release players any time | 4 free releases a season
+
+### Added
+- Release a player at any time, not only in the transfer window (the managers' vote, 14 December). He leaves straight away. A release made during a round goes through when the round ends.
+- Squads lock for the finals: no releases, signings or trades once the last regular round's line-ups lock, until the new season.
+- Editor, Office: a switch to let clubs sign free agents at any time (off for now), and Start new season, which resets free releases, clears release fees and takes the finals lock off.
+
+### Changed
+- The 4 free releases are per season, not per window. Releases already made this season count; nobody is charged for past ones. Each one after that still costs 10% of the player's wage.
+- A squad can go down to 11 players (was 15), with at least 1 GK, 4 DEF, 3 MID and 3 FWD.
+- A club can't sign back a player it released this season.
+
+### Fixed
+- A suspended player who changes clubs takes his ban with him. Before, it stayed with his old club and he could play straight away.
+
+Database change: yes, `0125_release_anytime.sql`.
+
 ## 1.63.2 (10 Dec 2026)
 ### Changed
 - Pages ask the database for everything they need in a few requests instead of dozens, to stay inside the Free plan's log limit.

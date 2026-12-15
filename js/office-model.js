@@ -29,8 +29,8 @@ export const pts = n => `${n} point${n === 1 ? '' : 's'}`;
 
 export const POSITIONS = ['GK', 'DEF', 'MID', 'FWD'];
 export const POS_NAME = { GK: 'Goalkeepers', DEF: 'Defenders', MID: 'Midfielders', FWD: 'Forwards' };
-// 0093: a minimum for each position, no maximum, and 15 to 16 players in all.
-export const DEFAULT_RULES = { GK: { min: 1, max: Infinity }, DEF: { min: 4, max: Infinity }, MID: { min: 3, max: Infinity }, FWD: { min: 3, max: Infinity }, squad: { min: 15, max: 16 } };
+// 0093: a minimum for each position, no maximum, and 11 to 16 players in all (0125).
+export const DEFAULT_RULES = { GK: { min: 1, max: Infinity }, DEF: { min: 4, max: Infinity }, MID: { min: 3, max: Infinity }, FWD: { min: 3, max: Infinity }, squad: { min: 11, max: 16 } };
 
 export const money = n => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(Number(n) || 0)).toLocaleString('en-AU')}`;
 export const short = n => {
@@ -38,7 +38,7 @@ export const short = n => {
   return v >= 1000 ? `${s}$${(v / 1000).toFixed(v % 1000 ? 1 : 0)}k` : `${s}$${v}`;
 };
 export const wageOf = p => Number(p?.wage ?? p?.value ?? 0) || 0;
-// Release fees (0096_release_fees.sql): a release past the window's limit costs 10% of the player's wage, on the club's wage bill until the office
+// Release fees (0096_release_fees.sql): a release past the season's free ones costs 10% of the player's wage, on the club's wage bill until the office
 // clears it. A squad array carries its club's fees as .fees, so every bill below (the cap, the penalty, a trade's sums) counts them.
 export const FEE_PCT = 10;
 export const releaseFee = p => Math.round(wageOf(p) / 10);   // as office_release_fee: the wage is whole dollars, so x.5 is exact and rounds up
@@ -131,6 +131,12 @@ export function windowFromSettings(set, now = new Date()) {
 }
 // Picks in the trade builder that still stand after the squads changed: only ids of players still at that club, in the order picked.
 export const keepPicks = (ids, squad) => { const at = new Set((squad || []).map(p => p.id)); return (ids || []).filter(id => at.has(id)); };
+// 0125: when each kind of move happens now: 'open', or why it waits ('round', 'closed', 'not_yet') or is off ('finals'). Before that update is in
+// the database every kind follows the window.
+export const moveStatus = (st, kind) => st?.moves?.[kind] || st?.window?.status || 'closed';
+export const FINALS = 'Squads are locked for the finals. Moves start again next season.';
+// What a waiting move waits for, to finish "goes through when …".
+export const waitsFor = status => (status === 'round' ? 'the round ends' : 'the window opens');
 // Why nothing can be done now, or null when the window is open.
 export function windowReason(w) {
   const st = w?.status || 'closed';

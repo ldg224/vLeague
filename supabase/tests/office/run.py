@@ -1,4 +1,4 @@
-"""Office (S-35) database tests. Each test file runs after the Office migrations (0091 to 0094, 0096) and _setup.sql inside one transaction that is rolled back,
+"""Office (S-35) database tests. Each test file runs after the Office migrations (0091 to 0094, 0096, 0125) and _setup.sql inside one transaction that is rolled back,
 so nothing is left on the live project. Needs the Management API token in ~/.supabase/token.txt (never commit it).
 
     python supabase/tests/office/run.py              # every test file
@@ -21,7 +21,7 @@ def q(sql):
         return {'error': e.read().decode()[:2000]}
 
 
-mig = '\n'.join((HERE.parents[1] / 'migrations' / m).read_text(encoding='utf-8') for m in ('0091_office.sql', '0092_cap_penalties.sql', '0093_office_squads_queue.sql', '0094_office_window_reopen.sql', '0096_release_fees.sql'))
+mig = '\n'.join((HERE.parents[1] / 'migrations' / m).read_text(encoding='utf-8') for m in ('0091_office.sql', '0092_cap_penalties.sql', '0093_office_squads_queue.sql', '0094_office_window_reopen.sql', '0096_release_fees.sql', '0125_release_anytime.sql'))
 setup = (HERE / '_setup.sql').read_text(encoding='utf-8')
 files = [HERE / a for a in sys.argv[1:]] or sorted(p for p in HERE.glob('[0-9]*.sql'))
 passed = failed = 0

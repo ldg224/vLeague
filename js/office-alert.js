@@ -18,7 +18,7 @@ export function alertItems({ incoming = [], answered = [], window = null, queue 
   const items = [];
   // 0093: moves that waited for the window: what happened to them when it opened
   for (const q of queue) {
-    if (q.status === 'done') items.push({ key: `q:${q.id}:done`, kind: 'accepted', text: `Your waiting ${KIND[q.kind] || 'move'} <b>went through</b> when the window opened` });
+    if (q.status === 'done') items.push({ key: `q:${q.id}:done`, kind: 'accepted', text: `Your waiting ${KIND[q.kind] || 'move'} <b>went through</b>` });
     else if (q.status === 'failed') items.push({ key: `q:${q.id}:failed`, kind: 'rejected', text: `Your waiting ${KIND[q.kind] || 'move'} <b>didn’t go through</b>: ${esc(q.note || 'it no longer fitted the rules')}` });
   }
   for (const o of incoming) items.push({ key: `in:${o.id}`, kind: 'in', text: `<b>${esc(nameOf(o.from_club))}</b> sent you a trade offer` });
