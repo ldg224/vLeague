@@ -303,7 +303,7 @@ TUNING = {
     # 0.5.6 (B-58): runs in behind. A forward within run_window m of the line starts one at run_rate x the 0.5.5 rate, times run_closed
     # when the man on the ball is closed down (an opponent within open_ball_dist), so runs are timed to a pass that can be played.
     'run_window': 10.0,
-    'run_rate': 1.0,
+    'run_rate': 0.5,             # (330 matches, 3 Dec: 0.5 v 1.0 flagged 54.5% v 57.3%, stronger side wins 55% v 48%)
     'run_closed': 1.0,
     # 0.5.8 (B-56): the defence caught out (Match._defence_unset): fewer than unset_margin more of us goal-side of the ball than they
     # have outfield players level with it or ahead. Used by recovery runs and tactical fouls.
@@ -334,8 +334,8 @@ TUNING = {
     'pass_cal': 0.0,             # 0.5.7 (S-54): blend a pass's read toward its measured arrival rate (decisions.PASS_CAL); 0 = off, 1 = all
     # Joint tune (B-56, B-58, S-54). tactic_span: a slider at 0 or 1 acts as 0.5 -/+ 0.5 x this, for all five sliders (1 = the full range).
     # All-out against passive settings decided shots far more than the players did (TUR 28 shots a match, CFC 6 to 9).
-    'tactic_span': 1.0,
+    'tactic_span': 0.65,
     # restart_wait: x the wait before throw-ins, goal kicks, corners and free kicks (1 = 0.2.0's quick restarts). The ball was in play about
     # 80 of 97 minutes (real about 57), so every count per match (possessions, ball wins, passes cut out, shots) came out high.
-    'restart_wait': 1.0,
+    'restart_wait': 2.0,
 }

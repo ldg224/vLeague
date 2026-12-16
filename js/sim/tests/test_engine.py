@@ -1109,6 +1109,35 @@ class OwnGoals(unittest.TestCase):
         self.assertEqual(g['scorer'], blocker.id)
 
 
+class JointTune(unittest.TestCase):
+    """B-56, B-58, S-54: sliders reach less far from the middle, and restarts take longer."""
+
+    def test_sliders_reach_less_far(self):
+        t = teams.build_team(synthetic_league(), 'AAA')
+        old = TUNING['tactic_span']
+        try:
+            TUNING['tactic_span'] = 0.6
+            for v, want in ((0.0, 0.2), (0.5, 0.5), (1.0, 0.8)):
+                t.tactics['tempo'] = v
+                self.assertAlmostEqual(t.tactic('tempo'), want)
+        finally:
+            TUNING['tactic_span'] = old
+
+    def test_restart_wait(self):
+        old = TUNING['restart_wait']
+        try:
+            for wait in (1.0, 2.0):
+                TUNING['restart_wait'] = wait
+                for kind, spot, k in (('throw_in', (50.0, 0.0), wait), ('goal_kick', (5.5, 34.0), wait), ('kickoff', (52.5, 34.0), 1.0)):
+                    lg = synthetic_league()
+                    m = Match(teams.build_team(lg, 'AAA'), teams.build_team(lg, 'BBB'), seed=1)
+                    m.home.direction, m.away.direction = 1, -1
+                    m._start_restart(kind, m.home, spot, (10, 10))
+                    self.assertAlmostEqual(m.restart['ready_at'] - m.t, 10 * k)   # a kick-off's wait is left alone
+        finally:
+            TUNING['restart_wait'] = old
+
+
 if __name__ == '__main__':
     unittest.main()
 
