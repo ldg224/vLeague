@@ -16,7 +16,8 @@
 // win-chance bar, and a wide screen also gets the ground. A row is a link to the match page. Test matches never show. A hidden score shows a dash and nothing is given away
 // (no red cards, no result letters, no winner); opening the match reveals it.
 import { tag } from './preseason.js';
-import { status, kickoff, shownScore, liveMinute, liveState, byKickoff, matchUrl, activeWeek } from './dashboard-data.js';
+import { showOrder, groupFriendlies, FRIENDLIES } from './roster.js';
+import { status, kickoff, shownScore, liveMinute, liveState, byKickoff, matchUrl, activeWeek, sideText, varPending, VAR_CHIP } from './dashboard-data.js';
 import { addDays, mondayOf } from './roster.js';
 import { accentFor, isHex } from './club-colour.js';
 import { cupTag, activeCup, EMBLEM } from './summer-cup.js';
@@ -79,7 +80,12 @@ const outcome = (fx, code) => {
 };
 
 function team(fx, side, ctx, live, hid, edge, st) {
-  const code = fx[side], club = ctx.club(code);
+  const code = fx[side];
+  if (!code) {   // not decided yet: the office's words ("Winner Game 1") and a blank badge (1.57.0)
+    const words = `<span class="fx-name is-tbc"><b class="fx-full">${esc(sideText(fx, side))}</b><b class="fx-short">${esc(sideText(fx, side))}</b></span>`;
+    return side === 'home' ? `<span class="fx-team is-home is-tbc">${words}${TBC_CREST}</span>` : `<span class="fx-team is-away is-tbc">${TBC_CREST}${words}</span>`;
+  }
+  const club = ctx.club(code);
   const reds = hid ? 0 : live ? live.reds[side] : st === 'ft' ? redCount(fx, code) : 0;   // only a finished match: a match simulated ahead of time must show nothing before kick-off
   const marks = reds ? `<span class="fx-reds" aria-label="${reds === 1 ? 'Sent off' : `${reds} sent off`}">${'<i></i>'.repeat(Math.min(reds, 3))}</span>` : '';
   const name = `<span class="fx-name${ctx.mine === code ? ' is-mine' : ''}"><b class="fx-full">${esc(club?.name || code)}</b><b class="fx-short">${esc(club?.short_name || club?.name || code)}</b></span>`;
@@ -89,7 +95,11 @@ function team(fx, side, ctx, live, hid, edge, st) {
 
 // The club's name in huge hollow capitals behind its half of the row (decoration only; the real name is in the foreground). A phone gets the club's
 // code instead, which is short enough to show whole.
+// A side with no club yet (1.57.0): the office's words, and a blank dashed badge where the crest goes.
+const TBC_CREST = '<span class="crest is-tbc" style="--s:40px" aria-hidden="true"></span>';
+
 const ghost = (code, side, ctx) => {
+  if (!code) return `<span class="fx-ghost is-${side}" aria-hidden="true"></span>`;
   const club = ctx.club(code);
   return `<span class="fx-ghost is-${side}" aria-hidden="true"><b class="fx-full">${esc(club?.name || code)}</b><b class="fx-short">${esc(club?.short_name || club?.name || code)}</b><b class="fx-code">${esc(code)}</b></span>`;
 };
@@ -107,22 +117,23 @@ export function rowHtml(fx, season, ctx, opts = {}) {
     const sc = hid ? null : shownScore(fx, season, now);
     if (sc) {
       const lead = sc.home > sc.away ? 'home' : sc.home < sc.away ? 'away' : st === 'ft' && fx.result.pens ? (fx.result.pens.winner === fx.home ? 'home' : 'away') : '';   // S-52: level, the shootout winner
-      mid = `<strong class="fx-score${st === 'live' ? ' is-live' : ''}"><b${lead === 'home' ? ' class="is-lead"' : ''}>${sc.home}</b><i>–</i><b${lead === 'away' ? ' class="is-lead"' : ''}>${sc.away}</b></strong>`;
+      mid = `<strong class="fx-score${st === 'live' ? ' is-live' : ''}"><b${lead === 'home' ? ' class="is-lead"' : ''}>${sc.home}</b><i>–</i><b${lead === 'away' ? ' class="is-lead"' : ''}>${sc.away}</b>${st === 'live' && varPending(fx, season, now) ? VAR_CHIP : ''}</strong>`;
       if (st === 'ft' && lead) edge = lead === 'home' ? [' is-win', ' is-loss'] : [' is-loss', ' is-win'];   // the winner's name stands out, the loser's steps back
     } else {
       mid = '<strong class="fx-score is-hidden" aria-label="Score hidden"><b>–</b><i>·</i><b>–</b></strong>';
     }
   } else {
-    mid = `<strong class="fx-ko">${k ? esc(ctx.time(k)) : st === 'postponed' ? '–' : 'TBA'}</strong>${st !== 'postponed' ? chanceBar(ctx.chance?.(fx)) : ''}`;
+    mid = `<strong class="fx-ko">${k ? esc(ctx.time(k)) : st === 'postponed' ? '–' : 'TBA'}</strong>${st !== 'postponed' && fx.home && fx.away ? chanceBar(ctx.chance?.(fx)) : ''}`;
   }
   if (opts.forTeam && fx.date) mid = `<span class="fx-date">${esc(noon(fx.date).toLocaleDateString('en-AU', { weekday: 'short', day: 'numeric', month: 'short' }))}</span>${mid}`;   // by team, rows aren't under a day heading, so each shows its own date
   mid += cupTag(fx, season);   // a Summer Cup match says so under the time or score (S-51)
+  if (fx.name) mid += `<span class="fx-mname">${esc(fx.name)}</span>`;   // the office's name for the match ("Game 1", 1.57.0)
   let res = '';
   if (opts.forTeam) {
     res = st === 'ft' && !hid ? `<abbr class="fx-res res-${outcome(fx, opts.forTeam)}" title="${{ W: 'Won', D: 'Drew', L: 'Lost' }[outcome(fx, opts.forTeam)]}">${outcome(fx, opts.forTeam)}</abbr>` : '<span class="fx-res"></span>';
   }
-  const home = ctx.club(fx.home)?.name || fx.home, away = ctx.club(fx.away)?.name || fx.away;
-  const label = `${home} against ${away}`;
+  const home = fx.home ? ctx.club(fx.home)?.name || fx.home : sideText(fx, 'home'), away = fx.away ? ctx.club(fx.away)?.name || fx.away : sideText(fx, 'away');
+  const label = `${fx.name ? `${fx.name}: ` : ''}${home} against ${away}`;
   const mine = ctx.mine && (fx.home === ctx.mine || fx.away === ctx.mine);
   const ground = ctx.venue?.(fx.home);
   return `<li class="fx-row is-${st}${fx.preseason ? ' ps-row' : ''}${fx.cup ? ' is-cup' : ''}${mine ? ' has-mine' : ''}${opts.forTeam ? ' with-res' : ''}" style="${hues(ctx, fx)}"><a href="${esc(matchUrl(fx))}" aria-label="${esc(label)}">${ghost(fx.home, 'home', ctx)}${ghost(fx.away, 'away', ctx)}${tag}${team(fx, 'home', ctx, live, hid, edge[0], st)}<span class="fx-mid">${mid}</span>${team(fx, 'away', ctx, live, hid, edge[1], st)}<span class="fx-venue">${ground ? esc(ground) : ''}</span>${res}</a></li>`;
@@ -157,12 +168,29 @@ export function byDate(season, ctx, arg) {
   return `${arrows(esc(rangeLabel(from, to)), prev, next, 'week')}${rest}<ul class="fx-list">${body}</ul>`;
 }
 
-export function rounds(season) {
-  const weeks = [...new Set(season.fixtures.filter(f => !f.test && f.week != null).map(f => f.week))].sort((a, b) => a - b);
-  // `code` goes in the address (#fixtures/round/P1, /round/1, /round/SF): the round code, or w<week> for a round without one
-  const codeOf = w => { const c = season.rounds?.[w]?.code; return c ? String(c) : `w${w}`; };
-  return weeks.map(w => ({ week: w, code: codeOf(w), label: season.fixtures.find(f => f.week === w && f.round)?.round || `Round ${w}`, pre: season.fixtures.some(f => f.week === w && f.preseason) }));
+function weekOrder(season) {
+  const list = season.fixtures.filter(f => !f.test && f.week != null), friendly = new Set(list.filter(f => f.friendly).map(f => f.week));
+  const first = w => Math.min(...list.filter(f => f.week === w && kickoff(f)).map(f => +kickoff(f)));   // Infinity without a date
+  return { friendly, weeks: showOrder([...new Set(list.map(f => f.week))].sort((x, y) => x - y), w => friendly.has(w), first) };
 }
+
+// Every round, in order: { week, weeks (all it covers: several for the friendlies, which are one round here), code, label, pre, friendly }
+export function rounds(season) {
+  const { weeks, friendly } = weekOrder(season);
+  // `code` goes in the address (#fixtures/round/P1, /round/1, /round/SF): the round code, or w<week> for a round without one
+  // two rounds can share a code (the Summer Cup's semi-finals and the league's are both SF): the league's keeps it, any other goes by w<week>, so every round can be reached
+  const raw = w => season.rounds?.[w]?.code, isCup = w => season.fixtures.filter(f => f.week === w && !f.test).every(f => f.cup && f.stage);
+  const owner = new Map();
+  for (const w of [...weeks.filter(w => !isCup(w)), ...weeks.filter(isCup)]) if (raw(w) && !owner.has(String(raw(w)).toLowerCase())) owner.set(String(raw(w)).toLowerCase(), w);
+  const codeOf = w => { const c = raw(w); return c && owner.get(String(c).toLowerCase()) === w ? String(c) : `w${w}`; };
+  let groups = 0;
+  return groupFriendlies(weeks, w => friendly.has(w)).map(ws => {
+    const w = ws[0];
+    if (friendly.has(w)) return { week: w, weeks: ws, code: groups++ ? `w${w}` : 'friendlies', label: FRIENDLIES, pre: false, friendly: true };
+    return { week: w, weeks: ws, code: codeOf(w), label: season.fixtures.find(f => f.week === w && f.round)?.round || `Round ${w}`, pre: season.fixtures.some(f => f.week === w && f.preseason) };
+  });
+}
+const covers = week => r => r.weeks.includes(week);
 
 export function byRound(season, ctx, arg) {
   const list = rounds(season);
@@ -170,8 +198,8 @@ export function byRound(season, ctx, arg) {
   // the address names a round by its code (P1, 7, SF); w<week> for a round without one
   const a = String(arg ?? '').toLowerCase(), byCode = list.find(r => r.code.toLowerCase() === a);
   const want = byCode ? byCode.week : /^w\d+$/.test(a) ? Number(a.slice(1)) : NaN, current = activeWeek(season, ctx.now);
-  const i = Math.max(0, list.findIndex(r => r.week === (list.some(r => r.week === want) ? want : current)));
-  const r = list[i], fixtures = season.fixtures.filter(f => f.week === r.week && !f.test).sort(byKickoff);
+  const i = Math.max(0, list.findIndex(covers(list.some(covers(want)) ? want : current)));
+  const r = list[i], fixtures = season.fixtures.filter(f => r.weeks.includes(f.week) && !f.test).sort(byKickoff);
   return `${arrows(esc(r.label) + (r.pre ? tag : ''), i > 0 ? fixturesAddress('round', list[i - 1].code) : '', i < list.length - 1 ? fixturesAddress('round', list[i + 1].code) : '', 'round')}<ul class="fx-list">${dayGroups(fixtures, season, ctx, {})}</ul>`;
 }
 
@@ -180,9 +208,9 @@ export function byTeam(season, ctx, arg) {
   if (!code) return none('No clubs yet', 'Clubs appear here once they have joined.');
   const strip = `<nav class="fx-clubs" aria-label="Club">${teams.map(t => `<a href="${fixturesAddress('team', t.code)}" data-fxgo${t.code === code ? ' aria-current="true"' : ''} title="${esc(t.name)}" aria-label="${esc(t.name)}">${ctx.crest(t.code, 36)}</a>`).join('')}</nav>`;
   const fixtures = shown(season).filter(f => f.home === code || f.away === code);
-  const groups = [];
-  for (const label of [...new Set(fixtures.map(f => f.round || `Round ${f.week}`))]) {
-    const rows = fixtures.filter(f => (f.round || `Round ${f.week}`) === label);
+  const groups = [], labelOf = f => (f.friendly ? FRIENDLIES : f.round || `Round ${f.week}`);
+  for (const label of [...new Set(fixtures.map(labelOf))]) {
+    const rows = fixtures.filter(f => labelOf(f) === label);
     groups.push(`<li class="fx-day"><h3>${esc(label)}${rows.some(f => f.preseason) ? tag : ''}</h3><span>${count(rows.length)}</span></li>${rows.map(f => rowHtml(f, season, ctx, { forTeam: code })).join('')}`);
   }
   const club = ctx.club(code);
@@ -211,9 +239,9 @@ export function byCup(season, ctx) {
 export function roundWidget(season, ctx, week = null) {
   const list = season ? rounds(season) : [];
   if (!list.length) return `<section class="lg-card fx-card fx-widget" aria-label="This round"><div class="lg-card-head"><h2>This round</h2></div>${none('No fixtures yet', 'Rounds appear here once the office has set the fixtures.')}</section>`;
-  const i = Math.max(0, list.findIndex(r => r.week === (list.some(r => r.week === week) ? week : activeWeek(season, ctx.now)))), r = list[i];
+  const i = Math.max(0, list.findIndex(covers(list.some(covers(week)) ? week : activeWeek(season, ctx.now)))), r = list[i];
   const step = (to, icon, what) => (to ? `<button type="button" class="fx-arrow" data-wround="${to.week}" aria-label="${what} round">${icon}</button>` : `<span class="fx-arrow" aria-disabled="true" aria-label="${what} round">${icon}</span>`);
-  const fixtures = season.fixtures.filter(f => f.week === r.week && !f.test).sort(byKickoff);
+  const fixtures = season.fixtures.filter(f => r.weeks.includes(f.week) && !f.test).sort(byKickoff);
   return `<section class="lg-card fx-card fx-widget" aria-label="This round"><div class="fx-head">${step(list[i - 1], PREV, 'Previous')}<b class="fx-title">${esc(r.label)}${r.pre ? tag : ''}</b>${step(list[i + 1], NEXT, 'Next')}</div>`
     + `<ul class="fx-list">${dayGroups(fixtures, season, ctx, {})}</ul></section>`;
 }

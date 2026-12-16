@@ -28,11 +28,12 @@ const KEEP = ['demo', 'preview', 'mine', 'office', 'theme', 'club'];
 const carried = () => { const q = new URLSearchParams(location.search); return KEEP.filter(k => q.has(k)).map(k => `&${k}=${encodeURIComponent(q.get(k))}`).join(''); };
 export const matchUrl = fx => (FROM_FILE ? `${LIVE_SITE}match.html?id=${encodeURIComponent(fx.id)}` : `match.html?id=${encodeURIComponent(fx.id)}${carried()}`);
 
-// Melbourne wall-clock date and time from an instant (kickoff() reads them back as the viewer's local time, as before).
-const melb = new Intl.DateTimeFormat('en-CA', { timeZone: 'Australia/Melbourne', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-function melbParts(iso) {
-  const p = Object.fromEntries(melb.formatToParts(new Date(iso)).map(x => [x.type, x.value]));
-  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
+// An instant as the viewer's own local date and time. Never build these in Melbourne time: kickoff() reads them as local, so a match
+// would start at 5:30 pm on everyone's clock instead of at the same moment everywhere (an hour late on the Gold Coast in summer).
+const two = n => String(n).padStart(2, '0');
+export function localParts(iso) {
+  const d = new Date(iso);
+  return { date: `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`, time: `${two(d.getHours())}:${two(d.getMinutes())}` };
 }
 
 export async function loadSeason() {
@@ -45,9 +46,9 @@ export async function loadSeason() {
   // Points adjustments (cap penalties once applied) and the wage cap (for the pending penalty beside PTS), 0092: read softly, so the table still
   // shows before that database update is in (a missing table or column is an error result, not a throw).
   const soft = q => Promise.resolve(q).then(r => (r?.error ? null : r?.data ?? null), () => null);
-  const [cl, fx, rs, players, rd, lk, wn, adj, capRow, feeRows, cupRows, cupGroups] = await Promise.all([
+  const [cl, fx, rs, players, rd, lk, wn, adj, capRow, feeRows, cupRows, cupGroups, moveRows] = await Promise.all([
     c.from('clubs').select('code, name, short_name, colour, crest_path, manager_name, status').order('name'),
-    c.from('fixtures').select('id, week, home, away, starts_at, stage, postponed, window_id, look, cup').order('week').order('starts_at').range(0, 1999),
+    c.from('fixtures').select('id, week, home, away, starts_at, stage, postponed, window_id, look, cup, name, home_label, away_label').order('week').order('starts_at').range(0, 1999),
     c.from('results').select('fixture, summary, file').range(0, 1999),
     loadPlayers().catch(() => []),
     c.from('rounds').select('*'), c.from('looks').select('key, name, settings'), c.from('match_windows').select('id, look').range(0, 1999),
@@ -55,6 +56,7 @@ export async function loadSeason() {
     soft(c.from('office_settings').select('cap, over_limit').eq('id', 1).maybeSingle()),
     soft(c.from('office_release_fees').select('club, fee').is('cleared_at', null).range(0, 1999)),   // 0096: on the wage bill too
     soft(c.from('cups').select('key, name, settings').order('created_at', { ascending: false })), soft(c.from('cup_groups').select('cup, grp, club, seed').order('grp').order('seed')),   // the Summer Cup (0099, S-51)
+    soft(c.from('office_moves').select('kind, club, other_club, players_out, players_in, made_at').is('undone_at', null).order('made_at').range(0, 1999)),   // a ban follows a player to his next club (S-56)
   ]);
   const releaseFees = {};
   for (const f of feeRows || []) releaseFees[f.club] = (releaseFees[f.club] || 0) + (Number(f.fee) || 0);
@@ -67,24 +69,31 @@ export async function loadSeason() {
   const labels = roundLabels(weekNumbers(fx.data, rd.data || []), rd.data || []);
   const lookOf = f => f.look || windowLook.get(f.window_id) || rounds.get(f.week)?.look || 'classic';   // the match's own look, else its window's, else its round's (1.17)
   return {
-    looks, rounds: Object.fromEntries([...labels].map(([w, l]) => [w, { label: l.label, short: l.short, code: l.code, numbered: l.numbered, no: l.no, name: l.name, ...(rounds.get(w)?.kind === 'preseason' ? { preseason: true } : {}) }])),
+    looks, rounds: Object.fromEntries([...labels].map(([w, l]) => [w, { label: l.label, short: l.short, code: l.code, numbered: l.numbered, no: l.no, name: l.name, ...(rounds.get(w)?.kind === 'preseason' ? { preseason: true } : {}), ...(rounds.get(w)?.kind === 'friendly' ? { friendly: true } : {}) }])),
     season: 1, league: 'vLeague', live_minutes: 60, points: { win: 3, draw: 1, loss: 0 }, news: [], players,
     adjustments: (adj || []).map(a => ({ team: a.club, points: Number(a.points) || 0, reason: a.reason })),
     cap: capRow?.cap != null ? { cap: Number(capRow.cap), over_limit: Number(capRow.over_limit ?? 30000) } : null,
     release_fees: releaseFees,
+    moves: (moveRows || []).flatMap(m => { const p = localParts(m.made_at), at = `${p.date}T${p.time}`;   // who went where, oldest first (to: null = released)
+      return [...(m.players_out || []).map(id => ({ at, player: String(id), to: m.kind === 'trade' ? m.other_club : null })), ...(m.players_in || []).map(id => ({ at, player: String(id), to: m.club }))]; }),
     // cups (S-51): { key, name, look, colours, groups: { A: [club codes in seed order] } }, newest first; js/summer-cup.js reads them
     cups: (cupRows || []).map(x => ({ key: x.key, name: x.name, look: x.settings?.look || null, colours: x.settings?.colours || {},
       groups: (cupGroups || []).filter(g => g.cup === x.key).reduce((o, g) => { (o[g.grp] ??= []).push(g.club); return o; }, {}) })),
     teams: cl.data.map(x => ({ code: x.code, name: x.name, short_name: x.short_name, colour: x.colour || '#475569', manager: x.manager_name || '',
       ...(x.status === 'withdrawn' || x.status === 'pending' ? { withdrawn: true } : {}) })),
-    fixtures: fx.data.map(f => ({ id: f.id, week: f.week, ...(f.week === 99 ? { test: true } : {}), look: lookOf(f), round: labels.get(f.week).label, ...(rounds.get(f.week)?.counts_for_ladder === false || rounds.get(f.week)?.kind === 'preseason' ? { exhibition: true } : {}), ...(rounds.get(f.week)?.kind === 'preseason' ? { preseason: true } : {}), ...(labels.get(f.week).name ? { round_name: labels.get(f.week).name } : {}), home: f.home, away: f.away, ...(f.starts_at ? melbParts(f.starts_at) : {}),
+    fixtures: fx.data.map(f => ({ id: f.id, week: f.week, ...(f.week === 99 ? { test: true } : {}), look: lookOf(f), round: labels.get(f.week).label, ...(rounds.get(f.week)?.counts_for_ladder === false || ['preseason', 'friendly'].includes(rounds.get(f.week)?.kind) ? { exhibition: true } : {}), ...(rounds.get(f.week)?.kind === 'preseason' ? { preseason: true } : {}), ...(rounds.get(f.week)?.kind === 'friendly' ? { friendly: true } : {}), ...(labels.get(f.week).name ? { round_name: labels.get(f.week).name } : {}), home: f.home, away: f.away, ...(f.name ? { name: f.name } : {}), ...(!f.home ? { home_label: f.home_label || 'To be decided' } : {}), ...(!f.away ? { away_label: f.away_label || 'To be decided' } : {}), ...(f.starts_at ? { starts_at: f.starts_at, ...localParts(f.starts_at) } : {}),
       ...(f.stage ? { stage: f.stage } : {}), ...(f.cup ? { cup: f.cup, cup_name: (cupRows || []).find(x => x.key === f.cup)?.name || 'Summer Cup' } : {}), ...(f.postponed ? { postponed: true } : {}), ...(result.has(f.id) ? { result: result.get(f.id) } : {}) })),
   };
 }
 
+// A side of a match with no club yet (a final before the teams are known, 1.57.0) shows the office's words, such as "Winner Game 1".
+export const sideText = (fx, side) => fx?.[`${side}_label`] || 'To be decided';
+export const teamsKnown = fx => !!(fx?.home && fx?.away);
+
 // ---------- Time and status ----------
 
 export function kickoff(fx) {
+  if (fx.starts_at) return new Date(fx.starts_at);   // the exact instant; date and time alone are for demo data and old files
   if (!fx.date) return null;
   const [y, m, d] = fx.date.split('-').map(Number);
   const [hh, mm] = (fx.time || '00:00').split(':').map(Number);
@@ -119,7 +128,8 @@ function warp(fx, s) {
   const endOfPeriod = t => periods.find(p => p.end_t >= t)?.end_t ?? t1;
   const holds = [{ t: t0, d: SHOW.pre * k, kind: 'pre' }];
   if (periods.length > 1) holds.push({ t: periods[0].end_t, d: SHOW.half * k, kind: 'half' });
-  for (const g of goals) if (g.t != null) holds.push({ t: Math.min(g.t + SHOW.restartAfter, endOfPeriod(g.t), t1), d: restart, kind: 'goal', goal: g });
+  // A goal under VAR (g.var_from) counts at the decision; the decision graphics run on for another 44 s of match time before the restart show.
+  for (const g of goals) if (g.t != null) holds.push({ t: Math.min(g.t + (g.var_from != null ? 44 : SHOW.restartAfter), endOfPeriod(g.t), t1), d: restart, kind: 'goal', goal: g });
   holds.sort((a, b) => a.t - b.t);
   const segs = [];
   let w = 0, at = t0;
@@ -188,6 +198,14 @@ export function liveState(fx, s, now = new Date()) {
   for (const c of fx.result.cards || []) if ((c.card === 'red' || c.card === 'second_yellow') && c.t <= t) reds[c.team === fx.home ? 'home' : 'away']++;
   return { score: shownScore(fx, s, now), frac: Math.min(1, Math.max(0, (t - t0) / ((t1 - t0) || 1))), reds };
 }
+
+// The side whose goal is being checked by VAR right now ('home' or 'away'), or null: the goal is scored but counts only from the decision.
+export function varPending(fx, s, now = new Date()) {
+  if (status(fx, s, now) !== 'live') return null;
+  const t = liveSimTime(fx, s, now), g = (fx.result.goals || []).find(g => g.var_from != null && g.var_from <= t && t < g.t);
+  return g ? (g.team === fx.home ? 'home' : 'away') : null;
+}
+export const VAR_CHIP = '<span class="var-chip" role="img" aria-label="Goal under VAR review">VAR</span>';
 
 // Goals the viewer has seen so far, for the scorer lines.
 export function shownGoals(fx, s, now = new Date()) {

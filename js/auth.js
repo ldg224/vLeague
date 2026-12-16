@@ -11,6 +11,7 @@
 //   ready                              -> false until js/config.js has the project's URL and key
 
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
+import { readMany } from './read-many.js';
 
 export const ready = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 let client = null, building = null;
@@ -28,7 +29,7 @@ async function sb() {
   if (!client) {
     // Callers that ask at the same moment share one build: two clients on one storage key makes Supabase warn ("Multiple GoTrueClient instances").
     building ||= import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/+esm')
-      .then(({ createClient }) => (client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: true, storage: storage(), storageKey: 'vleague-auth' } })));
+      .then(({ createClient }) => (client = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { global: { fetch: readMany(SUPABASE_URL, SUPABASE_ANON_KEY) }, auth: { persistSession: true, storage: storage(), storageKey: 'vleague-auth' } })));
     try { await building; } finally { building = null; }
   }
   return client;

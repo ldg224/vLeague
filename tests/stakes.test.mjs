@@ -246,3 +246,19 @@ test('S-41: the stake row offers 250 and 500, and All in only when it is a diffe
   for (const n of [10, 50, 100, 250, 500]) assert.match(html, new RegExp(`data-n="${n}"`));
   assert.match(html, /All in · 800/);
 });
+
+test('a round that pays double (db 0111) shows doubled amounts and a pill; other rounds do not', () => {
+  assert.equal(payout(100, 2.5, 2), 500); assert.equal(payout(50, '1.73', 2), 173); assert.equal(payout(55, undefined, 1), 104);
+  const pick = { ...line(2, true), my_mult: 2.5 };
+  const doubled = stakesView(state({ slate: [pick], boost: { 1: 2 } }), o);
+  assert.match(doubled, /pays <b>500<\/b>/);
+  assert.match(doubled, /class="st-boost"[^]*Double payout/);
+  assert.match(doubled, /pays double: the amounts shown already include it/);
+  const usual = stakesView(state({ slate: [pick], boost: { 2: 2 } }), o);   // a different round is boosted
+  assert.match(usual, /pays <b>250<\/b>/);
+  assert.doesNotMatch(usual, /st-boost/);
+  const r = { ...resultLine(5, 'home') };
+  const pr = stakesView(state({ slate: [line(1), r], boost: { 1: 2 } }), o);
+  assert.match(pr, /Pays <b>440<\/b> if you are right/);
+  assert.match(pr, /pays 4\.4×/);
+});

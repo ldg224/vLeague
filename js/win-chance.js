@@ -21,6 +21,7 @@ export async function loadChanceSheets() {
 }
 
 export function chanceOf(season, fx, { sheets = [], now = new Date(), hidden = false } = {}) {
+  if (!fx?.home || !fx?.away) throw new Error('No win chance until both clubs are in');   // a final whose sides are still words (1.57.0); callers catch it
   const w = winChance(season, fx, { sheets, now, live: hidden ? null : liveState(fx, season, now) });
   return { w, pct: percents(w) };
 }

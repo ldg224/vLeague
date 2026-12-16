@@ -41,13 +41,13 @@ begin
   perform pg_temp.act('tur');
 
   -- ---- the manager cannot get rid of it
-  perform public.office_sign(t3);   -- sign him back
+  perform pg_temp.err('0125: a club cannot sign back a player it released this season', format('select public.office_sign(%L)', t3), 'until next season');
   perform pg_temp.act('su');
-  perform pg_temp.ok('signing him back keeps the fee', exists (select 1 from public.office_release_fees where id = f3 and cleared_at is null));
-  update public.office_settings set window_started_at = now() + interval '1 second';
+  perform pg_temp.ok('the fee stands', exists (select 1 from public.office_release_fees where id = f3 and cleared_at is null));
+  update public.office_settings set season_started_at = now() + interval '1 second';
   perform pg_temp.act('tur');
   st := public.office_state();
-  perform pg_temp.ok('a new window: the count starts again, the fees stay', (st #>> '{releases,used}')::int = 0 and jsonb_array_length(st -> 'release_fees') = 2, st::text);
+  perform pg_temp.ok('a new season: the count starts again, the fees stay', (st #>> '{releases,used}')::int = 0 and jsonb_array_length(st -> 'release_fees') = 2, st::text);
   perform pg_temp.err('a manager cannot clear a fee', format('select public.office_clear_release_fees(array[%s]::bigint[])', f3), 'Only the league office');
   perform pg_temp.err('a manager cannot write the fees table', format('update public.office_release_fees set cleared_at = now() where id = %s', f3), 'permission denied');
   perform pg_temp.err('a manager cannot delete a fee', format('delete from public.office_release_fees where id = %s', f3), 'permission denied');
@@ -77,14 +77,17 @@ begin
   perform pg_temp.ok('office: undoing a release clears its fee', public.office_fees('TUR') = 0 and pg_temp.club_of(t4) = 'TUR'
     and (select note from public.office_release_fees where move_id = m4) = 'release undone');
 
-  -- ---- queued releases past the limit are not refused; each past the limit gets its fee when the window opens
-  update public.office_settings set window_open = false;
+  -- ---- releases past the limit made during a round wait, and each past the limit gets its fee when the round ends (0125)
+  update public.office_settings set season_started_at = now() - interval '1 minute';
+  insert into public.rounds (week) values (97) on conflict (week) do nothing;
+  insert into public.fixtures (id, week, home, away, starts_at) values ('zz-office-97', 97, 'TUR', 'LAU', now() - interval '10 minutes');
+  insert into public.deadlines (week, locks_at) values (97, now() - interval '1 hour') on conflict (week) do update set locks_at = excluded.locks_at;
   perform pg_temp.act('lau');
   perform pg_temp.ok('queue: three releases wait (no cap on releases waiting)', public.office_release(l1) is null and public.office_release(l2) is null and public.office_release(l3) is null);
-  perform pg_temp.act('office');
-  perform public.office_save_settings('{"window_open": true}'::jsonb);
   perform pg_temp.act('su');
-  perform pg_temp.ok('queue: all three go through when the window opens', pg_temp.club_of(l1) is null and pg_temp.club_of(l2) is null and pg_temp.club_of(l3) is null,
+  update public.fixtures set postponed = true where id = 'zz-office-97';
+  perform public.office_process_queue();
+  perform pg_temp.ok('queue: all three go through when the round ends', pg_temp.club_of(l1) is null and pg_temp.club_of(l2) is null and pg_temp.club_of(l3) is null,
     (select string_agg(status || ' ' || coalesce(note, ''), '; ') from public.office_queue where club = 'LAU'));
   perform pg_temp.ok('queue: only the third carries a fee', (select count(*) from public.office_release_fees where club = 'LAU' and cleared_at is null) = 1
     and exists (select 1 from public.office_release_fees where club = 'LAU' and player = l3 and fee = round(pg_temp.wage(l3) * 0.1)::int));

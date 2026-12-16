@@ -268,7 +268,7 @@ function halfTime(r, show) {
 
 // The restart after a goal: another look at it, the score, and the teams going back for the kick-off.
 function restart(r, show, t) {
-  const g = r.goals.find(e => show.goal && Math.abs(e.t - show.goal.t) < 0.5);
+  const g = r.goals.find(e => show.goal && Math.abs((e.counts_at ?? e.t) - show.goal.t) < 0.5);   // a goal under VAR counts from the decision
   if (!g) { r.frame(t); return; }
   const loop = 15, u = show.local % loop, ts = Math.min(g.t - 8 + u, t);
   r.drawScene(r.mainCam(ts), ts);
@@ -276,7 +276,9 @@ function restart(r, show, t) {
   r.replayTag(u, { e: g });
   fade(r, u, loop, 0.3);
   const left = show.dur - show.local;
-  if (left < 9) r.momentPanel('BACK FOR THE RESTART', r.scoreAt(g.t + 0.01), seg01(9 - left, 0, 0.5) * (1 - seg01(9 - left, 8.5, 9)), false);
+  const pe = r.d.periods.find(p => g.t <= p.end_t + 0.01), whistle = pe && pe.end_t - (g.counts_at ?? g.t) < 22;   // the whistle went before the restart
+  const label = !whistle ? 'BACK FOR THE RESTART' : pe.period === r.d.periods.length ? (r.d.result?.extra_time ? 'AFTER EXTRA TIME' : 'FULL-TIME') : pe.period === 1 ? 'HALF-TIME' : pe.period === 2 ? 'END OF 90 MINUTES' : 'EXTRA TIME HALF-TIME';
+  if (left < 9) r.momentPanel(label, r.scoreAt(g.t + 0.01, false), seg01(9 - left, 0, 0.5) * (1 - seg01(9 - left, 8.5, 9)), false);
 }
 
 // Full time (B-37): the full stats, the player of the match, both teams' next games, then goodbye, once each. Then the match is over on the site.
@@ -317,7 +319,7 @@ function nextGames(r, t) {
   const c = r.c, S = r.season, now = kickoff(r.fx) || new Date(0), k = easeOut(t / 0.6);
   r.bg(0.88); r.stripes(t, 0.4);
   r.text('NEXT UP', W / 2, 150, { size: 50, weight: 900, align: 'center', colour: LIME, spacing: 12, alpha: k });
-  const teamOf = code => S?.teams?.find(x => x.code === code) || { code, name: code, colour: '#1e88e5' };
+  const teamOf = code => S?.teams?.find(x => x.code === code) || { code, name: code || '', colour: '#1e88e5' };
   const DAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'], MON = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
   const when = d => { const h = d.getHours(), m = d.getMinutes(); return `${DAYS[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}  ·  ${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
   [r.home, r.away].forEach((team, i) => {
@@ -329,9 +331,11 @@ function nextGames(r, t) {
     r.logoAt(team, W / 2 - 600, y + 125, 170);
     r.text(team.name.toUpperCase(), W / 2 - 470, y + 95, { size: 46, weight: 900 });
     if (next) {
-      const opp = teamOf(next.home === team.code ? next.away : next.home), home = next.home === team.code;
+      const home = next.home === team.code, oc = home ? next.away : next.home;
+      // a final whose other side isn't known yet shows the office's words ("Winner Game 1") on a grey badge marked "?" (1.57.0)
+      const opp = oc ? teamOf(oc) : { code: '?', name: (home ? next.away_label : next.home_label) || 'To be decided', colour: '#5f6b7a' };
       r.text(`${home ? 'HOME TO' : 'AWAY AT'}  ${opp.name.toUpperCase()}`, W / 2 - 470, y + 160, { size: 36, weight: 800, colour: 'rgba(255,255,255,.85)' });
-      r.text(`${next.round ? `${String(next.round).toUpperCase()}  ·  ` : ''}${when(kickoff(next))}`, W / 2 - 470, y + 212, { size: 28, weight: 800, colour: LIME, spacing: 2 });
+      r.text(`${next.round ? `${String(next.round).toUpperCase()}  ·  ` : ''}${next.name ? `${String(next.name).toUpperCase()}  ·  ` : ''}${when(kickoff(next))}`, W / 2 - 470, y + 212, { size: 28, weight: 800, colour: LIME, spacing: 2 });
       c.fillStyle = safeColour(opp.colour); c.beginPath(); c.arc(W / 2 + 640, y + 125, 56, 0, TAU); c.fill();
       r.text(opp.code, W / 2 + 640, y + 138, { size: 34, weight: 900, align: 'center', colour: onColour(safeColour(opp.colour)) });
     } else r.text('SEASON OVER', W / 2 - 470, y + 170, { size: 36, weight: 800, colour: 'rgba(255,255,255,.7)' });

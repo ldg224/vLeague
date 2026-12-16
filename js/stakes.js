@@ -17,7 +17,12 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ESC[c]);
 export const DEFAULTS = { result_win_mult: 2.2, result_draw_mult: 3, multiplier: 1.9, min_stake: 10, max_stake: 0, betting_open: true, show_board: true, start_coins: 1000, daily_topup: 200, lock_minutes: 0 };
 const STAT = { sv: ['Saves', 'saves'], pas: ['Passes', 'passes'], sot: ['Shots on target', 'shots on target'], tk: ['Tackles won', 'tackles won'], g: ['Goals', 'goals'], sh: ['Shots', 'shots'] };
 const POS = { GK: 'GK', DEF: 'DEF', MID: 'MID', FWD: 'FWD' };
-export const payout = (stake, mult = DEFAULTS.multiplier) => Math.floor(stake * Number(mult));
+// boost: the round's payout factor (stakes_round_boost, db 0111; 2 = the round pays double). The database settles floor(stake x odds x factor).
+export const payout = (stake, mult = DEFAULTS.multiplier, boost = 1) => Math.floor(stake * Number(mult) * Number(boost || 1) + 1e-9);
+// A round's payout factor from st.boost (week -> factor); 1 when the round has none.
+export const boostOf = (st, week) => Number(st?.boost?.[week]) > 0 ? Number(st.boost[week]) : 1;
+// The pill on a boosted round's headings: "Double payout" (or "3× payout").
+export const boostPill = f => (f > 1 ? `<span class="st-boost">${icon('coins')}<b>${f === 2 ? 'Double payout' : `${multText(f)} payout`}</b></span>` : '');
 // The stake buttons: the smallest stake and 5, 10, 25 and 50 times it (10, 50, 100, 250, 500 by default; S-41), within the biggest stake and what you hold, then
 // everything you may stake.
 export const STAKE_STEPS = [1, 5, 10, 25, 50];
@@ -95,7 +100,7 @@ function stakeCard(l, st, o) {
   const label = `${l.player_name}: open player stats`, cup = cupOf(o, l);
   const SETTLED = { won: 'Won', lost: 'Lost', void: 'Refunded' };
   const foot = mine
-    ? `<p class="st-pickline"><b class="is-${mine}">${mine === 'over' ? 'Over' : 'Under'} ${l.line}</b> · ${coins(l.my_stake)} Coins · ${SETTLED[l.my_status] ? `<b>${SETTLED[l.my_status]}</b>` : `pays <b>${coins(payout(l.my_stake, l.my_mult))}</b>`}${l.my_status === 'open' && !locked ? ` <button type="button" class="st-link" data-st="take" data-line="${l.line_id}">Take back</button>` : ''}</p>` : '';
+    ? `<p class="st-pickline"><b class="is-${mine}">${mine === 'over' ? 'Over' : 'Under'} ${l.line}</b> · ${coins(l.my_stake)} Coins · ${SETTLED[l.my_status] ? `<b>${SETTLED[l.my_status]}</b>` : `pays <b>${coins(payout(l.my_stake, l.my_mult, boostOf(st, l.week)))}</b>`}${l.my_status === 'open' && !locked ? ` <button type="button" class="st-link" data-st="take" data-line="${l.line_id}">Take back</button>` : ''}</p>` : '';
   return `<article class="lg-card st-stake${cup ? ' is-cup' : ''}${mine ? ' has-pick' : ''}${open ? ' is-open' : ''}${locked ? ' is-locked' : ''}" data-line-card="${l.line_id}" style="--cc:${colourOf(o, l.team)}">
     <div class="st-top"${pid} role="link" tabindex="0" aria-label="${esc(label)}"><span class="st-pos">${POS[l.pos] || ''}</span><div class="st-photo">${face}</div>
       <em class="st-close" data-closes="${esc(l.locks_at || l.starts_at)}">${lockLabel(l.locks_at || l.starts_at)}</em>${cupBadge(cup)}</div>
@@ -120,7 +125,7 @@ function stakePanel(l, st) {
   return `<div class="st-sheet is-${p.side}">
     <p class="st-sheet-title"><b>${p.side === 'over' ? 'Over' : 'Under'} ${l.line}</b> ${esc(STAT[l.stat]?.[1] || l.stat)}</p>
     <div class="st-chips" role="group" aria-label="Stake">${chipHtml(chips, cfg, bal, p.stake, 'data-st="stake"')}</div>
-    <p class="st-pays">Wins <b>${coins(payout(p.stake, cfg.multiplier))}</b> Coins back</p>
+    <p class="st-pays">Wins <b>${coins(payout(p.stake, cfg.multiplier, boostOf(st, l.week)))}</b> Coins back${boostOf(st, l.week) > 1 ? ` <em class="st-boostnote">${boostOf(st, l.week) === 2 ? 'double' : multText(boostOf(st, l.week))} this round</em>` : ''}</p>
     <div class="st-go"><button type="button" class="st-btn primary is-${p.side}" data-st="place"${st.busy || !canStake(cfg, bal, p.stake) ? ' disabled' : ''}>${st.busy ? 'Placing…' : `Stake ${coins(p.stake)}`}</button><button type="button" class="st-btn" data-st="cancel">Cancel</button></div>
   </div>`;
 }
@@ -141,13 +146,13 @@ function predictRow(l, st, o) {
   const locked = l.locks_at ? new Date(l.locks_at) <= Date.now() : false, closed = (st.cfg ? !st.cfg.betting_open : false) || locked, chosen = mine ? l.my_result : rs.pick;
   const hn = o.name(l.home), an = o.name(l.away), pcts = chancePcts(l), cup = cupOf(o, l);
   const choice = which => {
-    const on = chosen === which, mult = mine ? Number(l.my_mult) : resultMult(cfg, which, l);
+    const on = chosen === which, mult = (mine ? Number(l.my_mult) : resultMult(cfg, which, l)) * boostOf(st, l.week);
     const crest = which === 'home' ? o.crest(l.home, 40) : which === 'away' ? o.crest(l.away, 40) : `<span class="st-rr-draw" aria-hidden="true">=</span>`;
     return `<button type="button" class="st-rr is-${which}${on ? ' on' : ''}${chosen && !on ? ' off' : ''}" data-st="rpick" data-line="${l.line_id}" data-which="${which}" aria-pressed="${on}"${mine || closed ? ' disabled' : ''}>
       ${crest}<b>${esc(resultLabel(which, hn, an))}</b><span>${mine ? (on ? `pays ${multText(mult)}` : '') : `pays ${multText(mult)}`}</span>${!mine && pcts ? `<em>${chanceText(pcts[RESULTS.indexOf(which)])}</em>` : ''}</button>`;
   };
   const act = mine
-    ? `<div class="st-pr-act is-mine"><p><b>Locked in: ${esc(resultLabel(l.my_result, hn, an))}</b> · ${coins(l.my_stake)} Coins<br>Pays <b>${coins(payout(l.my_stake, l.my_mult))}</b> if you are right</p>${locked ? '' : `<button type="button" class="st-link" data-st="take" data-line="${l.line_id}">Take back</button>`}</div>`
+    ? `<div class="st-pr-act is-mine"><p><b>Locked in: ${esc(resultLabel(l.my_result, hn, an))}</b> · ${coins(l.my_stake)} Coins<br>Pays <b>${coins(payout(l.my_stake, l.my_mult, boostOf(st, l.week)))}</b> if you are right</p>${locked ? '' : `<button type="button" class="st-link" data-st="take" data-line="${l.line_id}">Take back</button>`}</div>`
     : `<div class="st-pr-act"><button type="button" class="st-pr-stake" data-st="stakecycle" data-line="${l.line_id}" aria-label="Stake ${rs.stake} Coins, tap to change">${icon('coins')}<span>Stake</span><b>${coins(rs.stake)}</b></button>
         <button type="button" class="st-pr-go" data-st="placeresult" data-line="${l.line_id}"${st.busy || closed || !rs.pick || !canStake(cfg, bal, rs.stake) ? ' disabled' : ''}>${st.busy ? 'Placing…' : rs.pick ? `Lock in: ${esc(resultLabel(rs.pick, hn, an))}` : 'Pick a result'}</button></div>`;
   return `<li class="st-pr st-rrow${cup ? ' is-cup' : ''}${mine ? ' has-pick' : ''}" data-line-card="${l.line_id}" style="--cc:${colourOf(o, l.home)};--ca:${colourOf(o, l.away)}">
@@ -160,7 +165,7 @@ function predictRow(l, st, o) {
 function predictSection(rows, st, o) {
   const weeks = [...rows.reduce((m, l) => m.set(l.week, [...(m.get(l.week) || []), l]), new Map()).entries()];
   const cfg = st.cfg || DEFAULTS;
-  return weeks.map(([w, list]) => `<section class="lg-card st-predict" data-tour="lineup"><div class="lg-card-head"><h2>Game predictors</h2><span class="st-lucount">${esc(roundName(o, w))} · ${list.length} game${list.length === 1 ? '' : 's'}</span></div>
+  return weeks.map(([w, list]) => `<section class="lg-card st-predict" data-tour="lineup"><div class="lg-card-head"><h2>Game predictors</h2>${boostPill(boostOf(st, w))}<span class="st-lucount">${esc(roundName(o, w))} · ${list.length} game${list.length === 1 ? '' : 's'}</span></div>
     <p class="st-predict-lead">Who wins? Call every game. Each result pays by its chance: a favourite pays a little, a long shot pays a lot, and your payout is fixed when you lock in.</p>
     <ul class="st-prs">${list.map(l => predictRow(l, st, o)).join('')}</ul></section>`).join('');
 }
@@ -177,7 +182,8 @@ function boardStrip(b, o) {
 function roundSection(rows, st, o) {
   const n = rows.length, vars = `--c-lg:${bestCols(n, 5)};--c-md:${bestCols(n, 3)};--c-sm:${bestCols(n, 2)}`;
   const lk = rows[0].locks_at, locked = lk ? new Date(lk) <= Date.now() : false;
-  return `<section class="st-round"><div class="st-roundhead"><h2>${esc(roundName(o, rows[0].week))} stakes</h2><span>${n} stake${n === 1 ? '' : 's'}</span></div>
+  return `<section class="st-round"><div class="st-roundhead"><h2>${esc(roundName(o, rows[0].week))} stakes</h2>${boostPill(boostOf(st, rows[0].week))}<span>${n} stake${n === 1 ? '' : 's'}</span></div>
+    ${boostOf(st, rows[0].week) > 1 ? `<p class="st-roundnote st-boostline">Every winning pick in ${esc(roundName(o, rows[0].week))} pays ${boostOf(st, rows[0].week) === 2 ? 'double' : `${multText(boostOf(st, rows[0].week))}`}: the amounts shown already include it.</p>` : ''}
     ${lk ? `<p class="st-roundnote">${locked ? 'Picks are locked: the round has started. Stakes settle as each game finishes.' : `Picks lock when the round’s first game starts: ${esc(kick(lk))}.`}</p>` : ''}
     <div class="st-grid" style="${vars}">${rows.map(l => stakeCard(l, st, o)).join('')}</div></section>`;
 }
@@ -271,7 +277,7 @@ export function mountStakes(root, o0) {
   const o = { ...o0 }, faces = new Map();
   // The players' portraits (js/portrait.js), read once; the cards show the club's crest until they are in.
   o.face = (id, code, px) => { const p = faces.get(String(id)); return p ? portrait(p, { code, ...(o0.club?.(code) || {}) }, px, true) : ''; };
-  const st = { cfg: null, rs: {}, wallet: null, slate: [], board: [], history: [], picked: null, busy: false, msg: null, loading: true, error: '' };
+  const st = { cfg: null, boost: {}, rs: {}, wallet: null, slate: [], board: [], history: [], picked: null, busy: false, msg: null, loading: true, error: '' };
   let gone = false, timer = 0, tick = 0, toured = false;
   root.innerHTML = '<div class="st-app"></div>';
   const app = root.querySelector('.st-app');
@@ -288,11 +294,15 @@ export function mountStakes(root, o0) {
   const rpc = async (name, args) => { const { db } = await import('./auth.js');   // loaded when first used, so the pure builders above run in node
     const { data, error } = await (await db()).rpc(name, args); if (error) throw error; return data; };
   const say = (text, bad = false) => { st.msg = { text, bad }; };
+  // The rounds that pay extra (db 0111); a failed read just shows the usual amounts.
+  const loadBoosts = async () => { try { const { db } = await import('./auth.js'); const { data } = await (await db()).from('stakes_round_boost').select('week, factor');
+    return Object.fromEntries((data || []).map(r => [r.week, Number(r.factor)])); } catch { return {}; } };
   const load = async (first = false) => {
     try {
       st.cfg = await rpc('stakes_config');   // the office's settings (Editor > Stakes)
       const w = (await rpc('stakes_wallet'))?.[0];
       const [slate, board, history] = await Promise.all([rpc('stakes_slate'), rpc('stakes_board'), rpc('stakes_history', { p_limit: 20 })]);
+      st.boost = await loadBoosts();
       st.wallet = w; st.slate = slate || []; st.board = board || []; st.history = history || []; st.error = '';
       if (first && w?.bonus > 0) say(st.cfg && w.bonus === st.cfg.daily_topup ? `Daily top-up: +${w.bonus} Coins.` : `Topped up to ${coins(st.wallet.coins)} Coins so you can keep playing.`);
     } catch (e) { st.error = /not open yet/.test(e?.message || '') ? 'Stakes isn’t open yet. The league will switch it on soon.' : 'Stakes could not load. Check your connection and refresh.'; }

@@ -111,7 +111,7 @@ function render() {
   if (t === 'stakes') mountStakes({ db, esc, explain });
   if (t === 'office') mountOffice({ db, esc, explain });
   if (t === 'advent') mountAdventEd({ db, esc, explain, clubs: state.clubs, crest });
-  if (t === 'history') mountHistory({ db, esc, explain, clubs: state.clubs });
+  if (t === 'history') mountHistory({ db, esc, explain, clubs: state.clubs, season: state.season });
   if (t === 'news') mountNews({ db, esc, explain, clubs: state.clubs, season: state.season, deadlines: state.deadlines, accounts: state.accounts });
   restoreInputs(main, snap);
 }

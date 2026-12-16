@@ -84,8 +84,8 @@ export function tableRows(season, { filter = 'all', now = new Date(), hidden = n
   // The next match for each club: its first league or finals match that isn't counted yet (not postponed, no Test or showcase games).
   const todo = season.fixtures.filter(f => !f.test && (scope === 'preseason' ? f.preseason : !f.exhibition) && !f.postponed && kickoff(f) && !(f.result && status(f, season, now) === 'ft' && !hidden.has(f.id))).sort(byKickoff);
   for (const f of todo) {
-    if (rows[f.home] && !rows[f.home].next) rows[f.home].next = { code: f.away, home: true };
-    if (rows[f.away] && !rows[f.away].next) rows[f.away].next = { code: f.home, home: false };
+    if (rows[f.home] && !rows[f.home].next) rows[f.home].next = { code: f.away, home: true, ...(f.away ? {} : { words: f.away_label || 'To be decided' }) };   // a final's other side may not be known yet (1.57.0)
+    if (rows[f.away] && !rows[f.away].next) rows[f.away].next = { code: f.home, home: false, ...(f.home ? {} : { words: f.home_label || 'To be decided' }) };
   }
 
   const list = Object.values(rows).map(r => ({ ...r, gd: r.gf - r.ga }));
@@ -157,8 +157,9 @@ export function tableCard(rows, ctx, { filter = 'all', filters = true, hiddenCou
   const anyPen = rows.some(r => r.pen);   // a pending penalty anywhere: every PTS cell keeps a slot for it, so the points stay in line
   const body = rows.map(r => {
     const club = ctx.club(r.team.code), zone = zones.shield && r.rank === 1 ? 'shield' : r.rank <= zones.finals ? 'finals' : zones.spoon && r.rank === rows.length ? 'spoon' : '';
-    const opp = r.next ? ctx.club(r.next.code) : null;
-    const next = r.next ? `<span class="tb-next" title="Next: ${r.next.home ? 'vs' : 'at'} ${esc(opp?.name || r.next.code)}">${ctx.crest(r.next.code, 22)}</span>` : '<span class="tb-none">–</span>';
+    const opp = r.next?.code ? ctx.club(r.next.code) : null;
+    const next = r.next?.words ? `<span class="tb-next" title="Next: ${r.next.home ? 'vs' : 'at'} ${esc(r.next.words)}"><span class="crest is-tbc" style="--s:22px" aria-hidden="true"></span></span>`
+      : r.next ? `<span class="tb-next" title="Next: ${r.next.home ? 'vs' : 'at'} ${esc(opp?.name || r.next.code)}">${ctx.crest(r.next.code, 22)}</span>` : '<span class="tb-none">–</span>';
     return `<tr data-code="${esc(r.team.code)}"${ctx.mine === r.team.code ? ' class="is-mine"' : ''}${zone ?` data-zone="${zone}"` : ''}>`
       + `<td class="tb-pos">${r.rank}</td>`
       + `<th scope="row" class="tb-club"><a class="cl" href="team.html?c=${esc(r.team.code)}">${ctx.crest(r.team.code, 24)}<b class="tb-full">${esc(club?.name || r.team.name)}</b><b class="tb-short">${esc(clubName(club) || r.team.name)}</b></a></th>`

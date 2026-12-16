@@ -63,3 +63,22 @@ test('a red in the real season still bans the next real game', () => {
   t.fixtures[2].result = { cards: [{ card: 'red', player: 7, team: 'AAA' }] };
   assert.deepEqual(suspensions(t).get('r2').map(x => x.player), ['7']);
 });
+
+// S-56: the ban goes with the player.
+const moved = moves => ({ ...structuredClone(season), moves, fixtures: [...structuredClone(season).fixtures, fx('d', '2026-11-01', 'DDD', 'BBB', null), fx('e', '2026-11-08', 'DDD', 'CCC', null)] });
+test('released and signed before the ban is served: he misses his new club\'s next game, not the old one\'s', () => {
+  const s = suspensions(moved([{ at: '2026-10-26T09:00', player: '7', to: null }, { at: '2026-10-27T09:00', player: '7', to: 'DDD' }]));
+  assert.equal(s.get('b'), undefined);
+  assert.deepEqual(s.get('d').map(x => x.player), ['7']);
+  assert.equal(s.get('e'), undefined);
+});
+test('a free agent holds his ban until he signs; a player traded after serving it does not serve it again', () => {
+  assert.equal(suspensions(moved([{ at: '2026-10-26T09:00', player: '7', to: null }])).size, 0);
+  const late = suspensions(moved([{ at: '2026-10-26T09:00', player: '7', to: null }, { at: '2026-11-03T09:00', player: '7', to: 'DDD' }]));
+  assert.deepEqual([...late.keys()], ['e']);
+  const served = suspensions(moved([{ at: '2026-10-31T21:00', player: '7', to: 'DDD' }]));
+  assert.deepEqual([...served.keys()], ['b']);
+});
+test('a move before the card does not matter', () => {
+  assert.deepEqual([...suspensions(moved([{ at: '2026-10-20T09:00', player: '7', to: 'AAA' }])).keys()], ['b']);
+});

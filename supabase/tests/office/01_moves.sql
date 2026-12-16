@@ -76,11 +76,11 @@ begin
   perform public.office_undo(mid);
   perform pg_temp.act('tur');
   perform pg_temp.act('su');
-  update public.office_settings set window_started_at = now() + interval '1 second';   -- a new window: (made_at is the transaction's start, so this puts the old releases before it)
+  update public.office_settings set season_started_at = now() + interval '1 second';   -- a new season: (made_at is the transaction's start, so this puts the old releases before it)
   perform pg_temp.act('tur');
-  perform pg_temp.ok('release limit: a new window starts the count again', (public.office_state() #>> '{releases,used}')::int = 0);
+  perform pg_temp.ok('release limit: a new season starts the count again', (public.office_state() #>> '{releases,used}')::int = 0);
   perform pg_temp.act('su');
-  update public.office_settings set window_started_at = now() - interval '1 minute';
+  update public.office_settings set season_started_at = now() - interval '1 minute';
 
   perform pg_temp.act('su');
   update public.office_settings set squad_min = 11;   -- 0093: live SKS may already be at 15; this part is about the cap
@@ -101,9 +101,7 @@ begin
   update public.office_settings set window_open = false;
   perform pg_temp.act('lau');
   qrel := pg_temp.pl('LAU', 'MID', 1);
-  perform pg_temp.ok('queue: a release while the window is closed waits', public.office_release(qrel) is null);
-  perform pg_temp.ok('queue: nothing moves yet, the release is queued', pg_temp.club_of(qrel) = 'LAU' and exists (select 1 from public.office_queue where player = qrel and kind = 'release' and status = 'queued'));
-  perform pg_temp.err('queue: the same release twice is refused', format('select public.office_release(%L)', qrel), 'already waiting');
+  perform pg_temp.ok('0125: a release while the window is closed goes through at once', public.office_release(qrel) is not null and pg_temp.club_of(qrel) is null);
   perform pg_temp.act('su');
   update public.office_settings set window_open = true, opens_at = now() + interval '1 day';
   perform pg_temp.act('lau');
@@ -112,8 +110,8 @@ begin
   perform pg_temp.act('su');
   update public.office_settings set opens_at = null;
   perform public.office_process_queue();
-  perform pg_temp.ok('queue: when the window opens they go through, in order', pg_temp.club_of(qrel) is null and pg_temp.club_of(qsign) = 'LAU'
-    and (select bool_and(status = 'done' and move_id is not null) from public.office_queue where player in (qrel, qsign)));
+  perform pg_temp.ok('queue: when the window opens the signing goes through', pg_temp.club_of(qsign) = 'LAU'
+    and (select bool_and(status = 'done' and move_id is not null) from public.office_queue where player = qsign));
   update public.office_settings set window_open = false;
   perform pg_temp.act('lau');
   qf := pg_temp.pl(null, 'DEF', 1);
@@ -125,7 +123,7 @@ begin
   perform pg_temp.ok('queue: a queued move that no longer works fails with the reason', (select status = 'failed' and note like '%free agent%' from public.office_queue where player = qf and kind = 'sign' order by id desc limit 1));
   update public.office_settings set window_open = false;
   perform pg_temp.act('lau');
-  perform public.office_release(pg_temp.pl('LAU', 'FWD', 1));
+  perform public.office_sign(pg_temp.pl(null, 'FWD', 1));
   select id into qc from public.office_queue where club = 'LAU' and status = 'queued' order by id desc limit 1;
   perform public.office_queue_cancel(qc);
   perform pg_temp.ok('queue: a waiting move can be taken back', (select status from public.office_queue where id = qc) = 'cancelled');
@@ -165,6 +163,7 @@ begin
 
   -- ---- 16 at most, and no maximum for any position (0093)
   update public.players set club = 'TUR' where id in (select id from public.players where club is null and position = 'FWD' order by id limit greatest(0, 16 - (select count(*) from public.players where club = 'TUR')));
+  update public.office_settings set cap = 10000000;
   perform pg_temp.err('squad: a 17th player is refused', format('select public.office_check(''TUR'', %L, %L)', array[]::text[], array[pg_temp.pl(null, 'MID', 1)]), '16 at most');
 
   -- ---- who may call

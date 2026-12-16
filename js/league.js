@@ -40,6 +40,7 @@ import { db } from './auth.js';
 import { loadChanceSheets, chanceOf } from './win-chance.js';
 import { VERSION } from './version.js';
 import { mountOfficeAlert } from './office-alert.js';
+import { friendlies } from './friendlies.js';
 import { portrait } from './portrait.js';
 import { sheen, pinClock } from './silk.js';
 
@@ -90,6 +91,12 @@ if (ctx) {
       season.cap = { cap: 125000, over_limit: 30000 };
       season.wage_bills = Object.fromEntries(season.teams.map((t, i) => [t.code, i === 1 ? 131200 : i === 4 ? 126800 : 112000 + i * 1300]));
       if (params.get('cap') === 'applied') season.adjustments = [{ team: season.teams[1].code, points: -3, reason: 'Cap penalty' }, { team: season.teams[4].code, points: -1, reason: 'Cap penalty' }];
+    }
+    // &tbc: the last two demo matches become finals before their teams are known (1.57.0): "Game 3" with words for a side, "Game 4" with words for both
+    if (params.has('tbc')) {
+      const [g3, g4] = season.fixtures.filter(f => !f.test).slice(-2);
+      if (g3) Object.assign(g3, { home: null, home_label: 'Winner Game 1', name: 'Game 3', result: undefined });
+      if (g4) Object.assign(g4, { home: null, away: null, home_label: 'Winner Game 2', away_label: 'Loser Game 3', name: 'Game 4', result: undefined });
     }
     // &cup: the Summer Cup's real groups (S-51) on the demo league, every demo match between two clubs of one group counting as a cup match
     if (params.has('cup')) {
@@ -258,7 +265,10 @@ if (ctx) {
   };
   // Overview is built in pieces (slots), each painted on its own, so a click on one card (a round arrow, a filter, a Team of the week pick) or a live minute
   // redraws only that card. A card swapped in keeps its silk look (the same style values). (The Instagram card was removed, user 27 Nov 2026.)
-  const SKELETON = `<div class="lg-cols" data-view="overview"><div class="lg-main"><div class="lg-slot" data-slot="table"></div><div class="lg-slot" data-slot="trio"></div></div>`
+  // The season break friendlies banner sits above both columns (js/friendlies.js); it fills its own slot and the page's redraws leave it alone.
+  // ?preview&mine=TUR&demo (localhost) shows it without sending anything.
+  const breakGames = season && (preview || office || ctx.club?.code) ? friendlies({ club: ctx.club?.code ? ctx.club : null, teams: season.teams.filter(t => !t.withdrawn), crest: sctx.crest, demo: preview }) : null;
+  const SKELETON = `<div class="lg-slot" data-friendlies></div><div class="lg-cols" data-view="overview"><div class="lg-main"><div class="lg-slot" data-slot="table"></div><div class="lg-slot" data-slot="trio"></div></div>`
     + '<aside class="lg-side"><div class="lg-slot" data-slot="round"></div><div class="lg-slot" data-slot="tw"></div></aside></div>';
   const overviewParts = () => ({ table: tableHtml(), trio: `${hiddenLine(visible().hiddenCount)}<div class="lg-trio">${leaders()}</div>`, round: roundWidget(inView(season, tableNow()), fixturesCtx(), widgetWeek), tw: teamHtml() });
   const fillSlot = (el, html, timed) => {
@@ -276,7 +286,7 @@ if (ctx) {
     if (did) { sheen(main); scrollTo(0, y); }
     return did;
   };
-  const showOverview = () => { paint(main, SKELETON); patchOverview(false); };
+  const showOverview = () => { paint(main, SKELETON); breakGames?.show(main.querySelector('[data-friendlies]')); patchOverview(false); };
   const rerender = (timed = false) => (!current || ['draft', 'stakes', 'advent'].includes(current[0]) ? false : current[0] === 'overview' ? patchOverview(timed) : draw(VIEWS[current[0]](current[2], current[1]), timed));
   // The Seasons tab (WR-24): this season's card from the league page, the others from History (read once, a moment after the page).
   let honours = null, clubRows = null;   // (not `history`: that is the browser's)
@@ -286,7 +296,8 @@ if (ctx) {
     const now = tableNow(), all = season ? season.fixtures : [], hidden = new Set(all.filter(f => f.result && !f.test && spoilerHidden(f, season, now)).map(f => f.id));
     const gf = all.find(f => f.stage === 'GF' && !f.test && f.result);
     return seasonsView({
-      current: { label: picked?.label || 'Season 1', live: picked?.live !== false }, final: grandFinal(all.filter(f => f.result), { hidden }), shield: season ? shield(season, { now, hidden }) : null, spoon: season ? woodenSpoon(season, { now, hidden }) : null,history: honours,
+      current: { label: picked?.label || 'Season 1', live: picked?.live !== false }, final: grandFinal(all.filter(f => f.result), { hidden }), shield: season ? shield(season, { now, hidden }) : null, spoon: season ? woodenSpoon(season, { now, hidden }) : null, history: honours,
+      cupFinals: Object.fromEntries((season?.cups || []).map(c => { const f = grandFinal(all.filter(x => x.result), { hidden, cup: c.key }); return [c.name.trim().toLowerCase(), f?.hiddenFinal ? null : f]; })),
       club: code => clubRows?.get(code) || sctx.club(code), crest: sctx.crest, trophy: trophyUrl, hiddenCount: gf && hidden.has(gf.id) ? 1 : 0, preseason: preseasonOver(season, now),
     });
   };

@@ -1,7 +1,7 @@
 // The Office's sums (S-35, js/office-model.js) and the Editor's settings form (js/editor-office.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { money, short, bill, need, NEED, rosterOf, check, after, windowText, windowReason, windowFromSettings, keepPicks, tradeView, fairness, rulesFrom, penaltyPoints, penaltyChange, LADDER } from '../js/office-model.js';
+import { money, short, bill, need, NEED, rosterOf, check, after, windowText, windowReason, windowFromSettings, moveStatus, waitsFor, keepPicks, tradeView, fairness, rulesFrom, penaltyPoints, penaltyChange, LADDER } from '../js/office-model.js';
 import { readOffice, localInput, fromLocal } from '../js/editor-office.js';
 
 const P = (id, position, value) => ({ id, position, value, name: id });
@@ -22,7 +22,7 @@ test('bill and roster', () => {
   assert.equal(r.short, 0); assert.equal(r.over, 0); assert.equal(r.positions.DEF.count, 5);
   assert.deepEqual(rulesFrom({ positions: { GK: { min: 1, max: 3, count: 2 } } }).GK, { min: 1, max: 3 });
   assert.deepEqual(rulesFrom(null).FWD, { min: 3, max: Infinity });   // 0093: a minimum, no maximum
-  assert.deepEqual(rulesFrom(null).squad, { min: 15, max: 16 });
+  assert.deepEqual(rulesFrom(null).squad, { min: 11, max: 16 });   // 0125
   assert.equal(rulesFrom({ positions: { GK: { min: 1, max: null } } }).GK.max, Infinity);
 });
 
@@ -108,6 +108,20 @@ test('window text', () => {
   assert.equal(windowText({ status: 'round', round_week: 6 }, now), 'Window paused while round 6 is played');
   assert.equal(windowReason({ status: 'open' }), null);
   assert.match(windowReason({ status: 'closed' }), /closed/);
+});
+
+test('0125: each kind of move has its own status, with the window as the fallback', () => {
+  const st = { window: { status: 'closed' }, moves: { release: 'open', sign: 'closed', trade: 'closed' } };
+  assert.equal(moveStatus(st, 'release'), 'open'); assert.equal(moveStatus(st, 'trade'), 'closed');
+  assert.equal(moveStatus({ window: { status: 'closed' } }, 'release'), 'closed');   // before the database update
+  assert.equal(moveStatus(null, 'sign'), 'closed');
+  assert.equal(waitsFor('round'), 'the round ends'); assert.equal(waitsFor('closed'), 'the window opens');
+});
+
+test('0125: releases down to 11 players', () => {
+  const s = [P('g', 'GK', 1), ...['DEF', 'DEF', 'DEF', 'DEF', 'DEF', 'MID', 'MID', 'MID', 'FWD', 'FWD', 'FWD'].map((p, i) => P(`q${i}`, p, 1))];   // 12
+  assert.equal(check({ squad: s, cap: 100, out: [s[1]] }), null);
+  assert.match(check({ squad: s.slice(0, 1).concat(s.slice(2)), cap: 100, out: [s[2]] }), /at least/);
 });
 
 test('editor settings form', () => {

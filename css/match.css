@@ -192,3 +192,4 @@ canvas.lg-prop { filter: none; }
 
 /* Lite mode: the header's glow stays where it is (moving it restyled the page every frame). */
 .lite .mh-band::before, .lite .mh-band::after { animation: none; }
+.mh .mh-team.is-tbc .mh-name { color: var(--muted); font-style: italic; }   /* a final's side before its club is known (1.57.0) */

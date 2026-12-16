@@ -209,13 +209,13 @@ export function bracketCard(season, ctx, { now = new Date(), hidden = new Set() 
   const opts = { now, hidden };
   let ties;
   if (semis.length) {
-    ties = semis.map((f, i) => tie(season, ctx, `Semi-final ${i + 1}`, day(f), { code: f.home }, { code: f.away }, f, opts));
+    ties = semis.map((f, i) => tie(season, ctx, f.name || `Semi-final ${i + 1}`, day(f), { code: f.home, label: f.home ? '' : f.home_label }, { code: f.away, label: f.away ? '' : f.away_label }, f, opts));
   } else if (played && q.length === 4) {
     ties = [[q[0], q[3]], [q[1], q[2]]].map(([h, a], i) => tie(season, ctx, `Semi-final ${i + 1}`, 'Week of 12 Jan', { code: h.team.code, label: seedLabel(h) }, { code: a.team.code, label: seedLabel(a) }, null, opts));
   } else {
     ties = [['Best qualifier', '4th best qualifier'], ['2nd best qualifier', '3rd best qualifier']].map(([h, a], i) => tie(season, ctx, `Semi-final ${i + 1}`, 'Week of 12 Jan', { label: h }, { label: a }, null, opts));
   }
-  const fin = final ? tie(season, ctx, 'Final', day(final), { code: final.home }, { code: final.away }, final, opts)
+  const fin = final ? tie(season, ctx, final.name || 'Final', day(final), { code: final.home, label: final.home ? '' : final.home_label }, { code: final.away, label: final.away ? '' : final.away_label }, final, opts)
     : tie(season, ctx, 'Final', 'Mid-January, date TBC', { label: 'Winner, semi-final 1' }, { label: 'Winner, semi-final 2' }, null, opts);
   const note = !semis.length && played && q.length === 4 ? '<p class="cup-lede">If the groups ended now. The higher seed plays at home.</p>'
     : '<p class="cup-lede">Cup-only matches: they don\'t count for the league. Level after 90 minutes: extra time, then penalties.</p>';

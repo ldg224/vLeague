@@ -10,6 +10,7 @@
 // gets the engine's own picks. Players suspended by a red card are left out. Finals use their round's locked sheets too (S-33).
 
 import { isFormation } from './pitch.js';
+import { penaltySaver } from './match-marks.js';
 
 const POSITIONS = ['GK', 'DEF', 'MID', 'FWD'];
 const BAN_MATCHES = 1;                       // games a red card or two yellows costs
@@ -56,20 +57,24 @@ const stamp = f => `${f.date || ''}T${f.time || ''}`;
 // Players who miss each fixture: a red card or second yellow bans the player from the club's next game(s), in
 // kick-off order, skipping postponed ones. A preseason ban is only served in preseason games: one with no preseason
 // game left is held for next season's preseason and never touches the real season (user, 4 Nov 2026).
+// The ban goes with the player (S-56): it is served in the first game after the card of whichever club he is at by then, and a free agent
+// serves it once he signs. season.moves says who went where ([{ at, player, to }], oldest first; none = he never moved).
+// A friendly is outside all of it: a card there bans nobody, and no ban is served there (user, 16 Dec 2026).
 // Returns Map(fixture id -> [{ player, name, reason }]).
 export function suspensions(season) {
   const out = new Map();
-  const played = season.fixtures.filter(f => f.date && !f.postponed && !f.test);
-  const clubGames = (code, pre) => played.filter(f => (f.home === code || f.away === code) && Boolean(f.preseason) === pre).sort((a, b) => stamp(a).localeCompare(stamp(b)));
+  const played = season.fixtures.filter(f => f.date && !f.postponed && !f.test && !f.friendly);
+  const games = [false, true].map(pre => played.filter(f => Boolean(f.preseason) === pre).sort((a, b) => stamp(a).localeCompare(stamp(b))));
+  const clubAt = (id, team, from, to) => (season.moves || []).filter(m => m.player === String(id) && m.at > from && m.at <= to).reduce((_, m) => m.to, team);
   const owner = id => season.players.find(p => String(p.id) === String(id))?.team;
   for (const f of season.fixtures) {
-    if (!f.result || !f.date || f.test) continue;
+    if (!f.result || !f.date || f.test || f.friendly) continue;
     for (const c of f.result.cards || []) {
       if (c.card !== 'red' && c.card !== 'second_yellow') continue;
       const team = c.team || owner(c.player);
       if (!team) continue;
       const reason = `${c.card === 'red' ? 'Red card' : 'Two yellows'} v ${f.home === team ? f.away : f.home} (week ${f.week})`;
-      clubGames(team, Boolean(f.preseason)).filter(g => stamp(g) > stamp(f)).slice(0, BAN_MATCHES).forEach(g => {
+      games[Number(Boolean(f.preseason))].filter(g => stamp(g) > stamp(f) && [g.home, g.away].includes(clubAt(c.player, team, stamp(f), stamp(g)) || '-')).slice(0, BAN_MATCHES).forEach(g => {
         if (!out.has(g.id)) out.set(g.id, []);
         out.get(g.id).push({ player: String(c.player), name: c.name, reason });
       });
@@ -238,7 +243,7 @@ export function summariseMatch(d) {
   const team = Object.fromEntries(d.players.map(p => [p.id, p.team]));
   const pens = new Set(d.events.filter(e => e.type === 'shot' && e.subtype === 'penalty').map(e => e.id));
   const goals = d.events.filter(e => e.type === 'goal').map(e => ({
-    t: e.t, minute: e.minute, team: e.team, scorer: e.scorer, scorer_name: names[e.scorer] ?? null,
+    t: e.counts_at ?? e.t, ...(e.counts_at ? { var_from: d.events.find(v => v.id === e.var)?.t ?? e.t } : {}), minute: e.minute, team: e.team, scorer: e.scorer, scorer_name: names[e.scorer] ?? null,   // a goal under VAR review counts from the decision
     assist: e.assist ?? null, assist_name: e.assist ? names[e.assist] ?? null : null, own_goal: !!e.own_goal, pen: pens.has(e.shot),
   }));
   const cards = d.events.filter(e => e.type === 'card').map(e => ({ t: e.t, minute: e.minute, team: e.team, player: e.player, name: names[e.player] ?? null, card: e.card }));
@@ -254,6 +259,9 @@ export function summariseMatch(d) {
       fl: s.fouls, fd: s.fouled, dr: s.take_ons, aw: s.aerials_won, off: s.offsides, cr: s.crosses, tch: s.touches, pw: 0, pcn: 0,
     };
   }
+  d.events.forEach((e, i) => {
+    if (e.type === 'shot' && e.subtype === 'penalty' && e.outcome === 'saved') { const k = penaltySaver(d.events, i); if (players[k]) players[k].ps = (players[k].ps || 0) + 1; }   // B-58: the keeper's penalty saves
+  });
   for (const e of d.events) {
     if (e.type === 'shot' && e.subtype === 'penalty' && (e.outcome === 'saved' || e.outcome === 'off_target') && players[e.player]) players[e.player].pm = (players[e.player].pm || 0) + 1;   // S-33: penalties not scored
     if (e.type !== 'foul' || !e.penalty) continue;

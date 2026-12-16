@@ -9,7 +9,7 @@ import { icon } from './icons.js';
 import { loadKits } from './kits-data.js';
 import { FIELD_SLOTS, kitName } from './kit.js';
 import { lookPicker, mountLookPicker } from './look-picker.js';
-import { PRESET_ROWS } from './looks.js';
+import { PRESET_ROWS, stageLook, STAGE_LOOK_KEYS } from './looks.js';
 const { melbourneToIso, toLocalInput, addDays, addMinutes, dateOf, timeOf, shiftIso, mondayOf, daysBetween, WEEK_MAX } = R;
 
 const ZONE = R.ZONE;
@@ -23,7 +23,7 @@ export function fixturesView() {
 
 const TEST_WEEK = 99;   // test matches live here (js/simulate.js); they never count as part of the season
 const LOCKS = [[0, 'At the first kick-off'], [30, '30 minutes'], [60, '1 hour'], [180, '3 hours'], [360, '6 hours'], [720, '12 hours'], [1440, '1 day'], [2880, '2 days'], [4320, '3 days'], [10080, '1 week']];
-const KINDS = [['regular', 'Regular'], ['preseason', 'Preseason'], ['special', 'Special'], ['finals', 'Finals']];   // Preseason: its own purple table and stats, never the real season (js/preseason.js)
+const KINDS = [['regular', 'Regular'], ['preseason', 'Preseason'], ['special', 'Special'], ['friendly', 'Friendly'], ['finals', 'Finals']];   // Preseason: its own purple table and stats, never the real season (js/preseason.js)
 const STAGES = [['', 'Regular'], ['EF', 'Elimination final'], ['SF', 'Semi-final'], ['TP', 'Third place final'], ['GF', 'Grand Final']];
 // A cup match (S-51, db 0099): a group match is a league match that also counts for its cup group; a semi-final or Final is cup-only and never counts for the table.
 const CUP_STAGES = [['', 'Group match'], ['SF', 'Semi-final'], ['GF', 'Final']];
@@ -45,9 +45,10 @@ export async function mountFixtures(ctx) {
 
   // ---------------------------------------------------------------- state
   let fixtures = [], results = new Map(), rounds = [], looks = [], deadlines = new Map(), sheets = [];
+  let hasLabels = false;   // a match's name and words instead of a club (0115_fixture_labels.sql)
   let busy = false, msg = '', msgKind = '', hasRoster = true, hasLadder = true, hasByes = true, hasFxLook = false, hasCup = false, cups = [];
   const open = new Set();   // rounds the office has opened (the next round to play opens on its own)
-  const setOpen = new Set(); let moreOpen = false, plan = null;   // which round-settings panels and the More menu are open, so a redraw leaves them as they were
+  const setOpen = new Set(); let moreOpen = false, friendliesOpen = null, plan = null;   // which round-settings panels and the More menu are open, so a redraw leaves them as they were
 
   const active = () => ctx.clubs.filter(c => c.status === 'active');
   const codes = () => active().map(c => c.code);
@@ -85,6 +86,9 @@ export async function mountFixtures(ctx) {
     const fl = await c.from('fixtures').select('id, look').range(0, 1999);   // a match's own look (0071_match_looks.sql)
     hasFxLook = !fl.error;
     if (hasFxLook) { const m = new Map(fl.data.map(r => [r.id, r.look])); for (const f of fixtures) f.look = m.get(f.id) ?? null; }
+    const lb = await c.from('fixtures').select('id, name, home_label, away_label').range(0, 1999);
+    hasLabels = !lb.error;
+    if (hasLabels) { const m = new Map(lb.data.map(r => [r.id, r])); for (const f of fixtures) Object.assign(f, { name: m.get(f.id)?.name ?? null, home_label: m.get(f.id)?.home_label ?? null, away_label: m.get(f.id)?.away_label ?? null }); }
     hasByes = !(await c.from('rounds').select('byes').limit(1)).error;   // false until 0028_byes.sql is run
     const [cf, cl] = await Promise.all([c.from('fixtures').select('id, cup').range(0, 1999), c.from('cups').select('key, name, settings').order('created_at', { ascending: false })]);   // cups (0099_summer_cup.sql)
     hasCup = !cf.error && !cl.error; cups = hasCup ? cl.data : [];
@@ -92,8 +96,9 @@ export async function mountFixtures(ctx) {
   }
 
   const real = () => fixtures.filter(f => f.week !== TEST_WEEK);
-  const isPre = w => round(w).kind === 'preseason';
-  const counted = () => real().filter(f => !isPre(f.week));   // the real season: preseason games don't count towards who has played whom, home and away, or byes   // the season, without any test match
+  const isFriendly = w => round(w).kind === 'friendly';
+  const isPre = w => ['preseason', 'friendly'].includes(round(w).kind);   // a friendly is outside the season too
+  const counted = () => real().filter(f => !isPre(f.week) && teamsIn(f));   // the real season: preseason games don't count towards who has played whom, home and away, or byes   // the season, without any test match
   const model = () => {
     const weeks = R.weekNumbers(fixtures, rounds), labels = R.roundLabels(weeks, rounds);
     return { weeks, labels, by: new Map(weeks.map(w => [w, fixtures.filter(f => f.week === w).sort(byKick)])) };
@@ -102,7 +107,7 @@ export async function mountFixtures(ctx) {
   // Who sat out each round: the byes written down, plus any club missing from a round that has matches.
   const byeMap = () => {
     const out = new Map([...R.byeMapOf(rounds)].map(([w, s]) => [w, new Set(s)]));
-    for (const w of new Set(real().map(f => f.week))) {
+    for (const w of new Set(real().filter(f => round(f.week).kind !== 'friendly').map(f => f.week))) {
       const playing = new Set(real().filter(f => f.week === w).flatMap(f => [f.home, f.away]));
       const set = out.get(w) || new Set();
       codes().filter(c => !playing.has(c)).forEach(c => set.add(c));
@@ -113,7 +118,8 @@ export async function mountFixtures(ctx) {
   const isLocked = w => !!deadlines.get(w)?.locked_at;
   const played = list => list.filter(f => results.has(f.id));
   const lastWeek = () => Math.max(0, ...real().map(f => f.week), ...rounds.filter(r => r.week !== TEST_WEEK).map(r => r.week));
-  const todo = week => fixtures.filter(f => !f.postponed && !results.has(f.id) && (week == null ? f.week !== TEST_WEEK : f.week === week));
+  const teamsIn = f => !!(f.home && f.away);   // a side can be words ("Winner Game 1") until the office picks the club
+  const todo = week => fixtures.filter(f => teamsIn(f) && !f.postponed && !results.has(f.id) && (week == null ? f.week !== TEST_WEEK : f.week === week));
 
   function lockText(w, list) {
     const first = list.filter(f => f.starts_at && !f.postponed).map(f => f.starts_at).sort()[0], r = round(w), d = deadlines.get(w);
@@ -181,7 +187,7 @@ export async function mountFixtures(ctx) {
     if (!list.length) return;
     const dead = played(list);
     if (dead.length) { const sim = await import('./simulate.js'), c = await ctx.db(); for (const f of dead) await sim.removeResult(c, f); }
-    const keep = list.map(f => ({ id: f.id, week: f.week, home: f.home, away: f.away, starts_at: f.starts_at, stage: f.stage, postponed: f.postponed, ...(hasFxLook ? { look: f.look ?? null } : {}), ...(hasCup ? { cup: f.cup ?? null } : {}) }));
+    const keep = list.map(f => ({ id: f.id, week: f.week, home: f.home, away: f.away, starts_at: f.starts_at, stage: f.stage, postponed: f.postponed, ...(hasLabels ? { name: f.name ?? null, home_label: f.home_label ?? null, away_label: f.away_label ?? null } : {}), ...(hasFxLook ? { look: f.look ?? null } : {}), ...(hasCup ? { cup: f.cup ?? null } : {}) }));
     await step(tx, async () => walk(keep, 100, async part => (await ctx.db()).from('fixtures').delete().in('id', part.map(f => f.id))),
       async () => walk(keep, 100, async part => (await ctx.db()).from('fixtures').insert(part)));
   }
@@ -223,7 +229,7 @@ export async function mountFixtures(ctx) {
   // ---------------------------------------------------------------- drawing
   function warnings(list) {
     const out = [], count = new Map();
-    for (const f of list) for (const c of [f.home, f.away]) count.set(c, (count.get(c) || 0) + 1);
+    for (const f of list) for (const c of [f.home, f.away]) if (c) count.set(c, (count.get(c) || 0) + 1);
     const twice = [...count].filter(([, n]) => n > 1).map(([c]) => name(c));
     if (twice.length) out.push(`${twice.join(', ')} ${twice.length > 1 ? 'play' : 'plays'} more than once this round.`);
     const none = list.filter(f => !f.starts_at && !f.postponed).length;
@@ -236,23 +242,39 @@ export async function mountFixtures(ctx) {
   function matchState(f, done) {
     if (f.postponed) return ['postponed', 'Postponed', ''];
     if (done) return ['done', 'Simulated', f.starts_at && new Date(f.starts_at) > new Date() ? 'Hidden until kick-off' : ''];
+    if (!teamsIn(f)) return ['tba', 'Teams to come', f.starts_at ? '' : 'No kick-off yet'];
     if (!f.starts_at) return ['tba', 'No kick-off yet', ''];
     return new Date(f.starts_at) < new Date() ? ['overdue', 'Kicked off, not simulated', ''] : ['todo', 'To simulate', ''];
+  }
+  // One side of a match: a club, or (with 0115) words such as "Winner Game 1" until the club is known.
+  const TBC = '__words';
+  function side(f, k) {
+    const code = f[k], label = f[`${k}_label`] || '', what = k === 'home' ? 'Home' : 'Away';
+    const pick = `<select data-k="${k}" aria-label="${what} club">${hasLabels ? `<option value="${TBC}" ${code ? '' : 'selected'}>Not decided yet</option>` : ''}${clubOpts(code)}</select>`;
+    return code ? pick : `<span class="fx-side"><input data-k="${k}_label" maxlength="40" value="${esc(label)}" placeholder="e.g. Winner Game 1" aria-label="${what} team, as shown" title="Shown on the site until you pick the club">${pick}</span>`;
   }
   function matchRow(f, r) {
     const res = results.get(f.id), done = !!res, [state, label, hint] = matchState(f, done);
     return `<div class="fx-row is-${state}" data-id="${esc(f.id)}">
       <div class="fx-rtop"><span class="fx-chip">${esc(label)}</span>${hint ? `<span class="fx-hint">${esc(hint)}</span>` : ''}${hasFxLook ? lookPicker({ scope: 'match', id: f.id, looks, value: f.look || '', roundLook: r.look || 'classic' }) : ''}</div>
-      <span class="fx-teams"><select data-k="home" aria-label="Home club">${clubOpts(f.home)}</select><span class="fx-v">v</span><select data-k="away" aria-label="Away club">${clubOpts(f.away)}</select></span>
+      ${hasLabels ? `<label class="fx-title"><span>Match name</span><input data-k="name" maxlength="40" value="${esc(f.name || '')}" placeholder="Optional, e.g. Game 1" aria-label="Match name"></label>` : ''}
+      <span class="fx-teams">${side(f, 'home')}<span class="fx-v">v</span>${side(f, 'away')}</span>
       <label class="fx-ko"><span>Kick-off</span><input type="datetime-local" value="${toLocalInput(f.starts_at)}" aria-label="Kick-off (Melbourne time)"></label>
-      ${hasKitPick && (kits[f.home] || kits[f.away]) ? `<span class="fx-kits"><label>${esc(name(f.home))} kit <select data-k="home_kit">${kitOpts(f.home, f.home_kit)}</select></label><label>${esc(name(f.away))} kit <select data-k="away_kit">${kitOpts(f.away, f.away_kit)}</select></label></span>` : ''}
+      ${hasKitPick && ((f.home && kits[f.home]) || (f.away && kits[f.away])) ? `<span class="fx-kits">${f.home ? `<label>${esc(name(f.home))} kit <select data-k="home_kit">${kitOpts(f.home, f.home_kit)}</select></label>` : ''}${f.away ? `<label>${esc(name(f.away))} kit <select data-k="away_kit">${kitOpts(f.away, f.away_kit)}</select></label>` : ''}</span>` : ''}
       ${hasCup && cups.length ? `<select data-k="cup" aria-label="Cup">${opts([['', 'League only'], ...cups.map(c => [c.key, c.name])], f.cup || '')}</select>` : ''}
       ${f.cup && r.kind !== 'finals' ? `<select data-k="stage" aria-label="Cup stage">${opts(CUP_STAGES, f.stage || '')}</select>` : r.kind === 'finals' ? `<select data-k="stage" aria-label="Stage">${opts(STAGES, f.stage || '')}</select>` : ''}
       ${f.cup && f.stage ? '<span class="fx-hint">Cup only: doesn’t count for the table</span>' : ''}
       <span class="fx-btns">
-        ${f.postponed ? '' : done ? '<button class="btn ghost small" type="button" data-act="again">Play again</button><button class="btn ghost small" type="button" data-act="unplay">Remove result</button>' : '<button class="btn small" type="button" data-act="sim">Simulate</button>'}
+        ${f.postponed ? '' : !teamsIn(f) && !done ? '<span class="fx-hint">Pick both clubs to simulate</span>' : done ? '<button class="btn ghost small" type="button" data-act="again">Play again</button><button class="btn ghost small" type="button" data-act="unplay">Remove result</button>' : '<button class="btn small" type="button" data-act="sim">Simulate</button>'}
         <button class="btn ghost small" type="button" data-act="postpone">${f.postponed ? 'Restore' : 'Postpone'}</button>
         <button class="btn ghost small" type="button" data-act="del">Remove</button></span></div>`;
+  }
+
+  // The friendlies as one round: each is a card inside it, because each has its own line-up lock and is simulated on its own.
+  function friendliesHtml(ws, m, nextUp) {
+    const list = ws.flatMap(w => m.by.get(w)), days = list.map(f => f.starts_at).filter(Boolean).sort();
+    return `<details class="fx-friendlies" ${friendliesOpen ?? ws.includes(nextUp) ? 'open' : ''}><summary><b>${R.FRIENDLIES}</b> <span>${days.length ? `${esc(dayFmt.format(new Date(days[0])))} to ${esc(dayFmt.format(new Date(days.at(-1))))} · ` : ''}${played(list).length} of ${list.length} played</span></summary>
+      ${ws.map(w => roundHtml(w, m, nextUp)).join('')}</details>`;
   }
 
   function roundHtml(w, m, nextUp) {
@@ -262,9 +284,9 @@ export async function mountFixtures(ctx) {
     const playing = new Set(list.flatMap(f => [f.home, f.away])), resting = active().filter(c => !playing.has(c.code));
     const warn = warnings(list), isOpen = open.has(w) || (nextUp === w && !open.has(-w));
     return `<details class="fx-round${locked ? ' is-locked' : ''}${r.kind === 'preseason' ? ' is-pre' : ''}" data-week="${w}" ${isOpen ? 'open' : ''}>
-      <summary>${w === TEST_WEEK ? '' : `<span class="fx-grip" role="button" tabindex="${locked ? -1 : 0}" draggable="${!locked}" data-grip="${w}" aria-disabled="${locked}" aria-label="Move ${esc(L.label)}: drag onto another round, or press the up and down arrow keys" title="${locked ? 'Locked: this round can’t be moved' : 'Drag to reorder the rounds'}">${icon('grip-vertical')}</span>`}<b>${esc(L.label)}</b> <span>${esc(span)} · ${list.length ? `${done} of ${list.length} played` : 'no matches'}</span>${locked ? '<span class="ed-pill approved">Locked</span>' : ''}${r.kind === 'preseason' ? '<span class="ed-pill fx-pre">Preseason</span>' : r.counts_for_ladder === false && w !== TEST_WEEK ? '<span class="ed-pill warn">Not on the table</span>' : ''}${lookPicker({ scope: 'round', id: w, looks, value: r.look || 'classic' })}</summary>
+      <summary>${w === TEST_WEEK || isFriendly(w) ? '' : `<span class="fx-grip" role="button" tabindex="${locked ? -1 : 0}" draggable="${!locked}" data-grip="${w}" aria-disabled="${locked}" aria-label="Move ${esc(L.label)}: drag onto another round, or press the up and down arrow keys" title="${locked ? 'Locked: this round can’t be moved' : 'Drag to reorder the rounds'}">${icon('grip-vertical')}</span>`}<b>${esc(isFriendly(w) && list.length ? list.map(f => `${name(f.home)} v ${name(f.away)}`).join(', ') : L.label)}</b> <span>${esc(span)} · ${list.length ? `${done} of ${list.length} played` : 'no matches'}</span>${locked ? '<span class="ed-pill approved">Locked</span>' : ''}${r.kind === 'preseason' ? '<span class="ed-pill fx-pre">Preseason</span>' : r.kind === 'friendly' ? '<span class="ed-pill">Friendly</span>' : r.counts_for_ladder === false && w !== TEST_WEEK ? '<span class="ed-pill warn">Not on the table</span>' : ''}${lookPicker({ scope: 'round', id: w, looks, value: r.look || 'classic' })}</summary>
       <div class="fx-body">
-        <p class="fx-lock">${esc(lockText(w, list))}${locked ? ' <button class="btn ghost small" type="button" data-act="unlock">Unlock line-ups</button>' : ''}</p>
+        <p class="fx-lock">${esc(lockText(w, list))}${locked ? ' <button class="btn ghost small" type="button" data-act="unlock">Unlock line-ups</button>' : deadlines.has(w) ? ' <button class="btn" type="button" data-act="lock-now">Lock line-ups now</button>' : ''}</p>
         <div class="fx-cards">${list.map(f => matchRow(f, r)).join('') || '<p class="quiet">No matches yet. Add one below.</p>'}</div>
         ${warn.map(t => `<p class="fx-warn">${esc(t)}</p>`).join('')}
         <p class="fx-foot">${resting.length && list.length ? `<span class="fx-rest">Not playing: ${resting.map(c => esc(c.name)).join(', ')}</span>` : ''}
@@ -275,7 +297,7 @@ export async function mountFixtures(ctx) {
             <label>Name <input data-r="name" value="${esc(r.name || '')}" placeholder="Optional, for example Derby Day" maxlength="40"></label>
             <label>Type <select data-r="kind">${opts(KINDS, r.kind)}</select></label>
             <label>Lock line-ups <select data-r="lock_minutes_before">${opts(LOCKS, r.lock_minutes_before)}</select> before the first match</label>
-            <label class="fx-check"><input type="checkbox" data-r="counts_for_ladder" ${r.counts_for_ladder === false || r.kind === 'preseason' ? '' : 'checked'} ${hasLadder && r.kind !== 'preseason' ? '' : 'disabled'}> Counts for the table${r.kind === 'preseason' ? ' (a preseason round has its own table)' : ''}</label>
+            <label class="fx-check"><input type="checkbox" data-r="counts_for_ladder" ${r.counts_for_ladder === false || isPre(w) ? '' : 'checked'} ${hasLadder && !isPre(w) ? '' : 'disabled'}> Counts for the table${r.kind === 'preseason' ? ' (a preseason round has its own table)' : ''}</label>
             <label class="fx-check"><input type="checkbox" data-r="numbered" ${r.numbered ? 'checked' : ''} ${hasRoster ? '' : 'disabled'}> Has a round number</label>
             <label>Move the whole round to <input type="date" data-k="date" value="${esc(first ? dateOf(first) : '')}"></label>
             <span><button class="btn small" type="button" data-act="round-date">Move</button></span>
@@ -306,15 +328,17 @@ export async function mountFixtures(ctx) {
 
   function draw() {
     mountLookPicker(root, { looks, onPick: pickLook });
-    const y = window.scrollY, m = model(), season = real(), weeks = m.weeks.filter(w => w !== TEST_WEEK);
+    const y = window.scrollY, m = model(), season = real();
+    const first = w => Math.min(...(m.by.get(w) || []).filter(f => f.starts_at).map(f => +new Date(f.starts_at)));
+    const weeks = R.showOrder(m.weeks.filter(w => w !== TEST_WEEK), isFriendly, first), groups = R.groupFriendlies(weeks, isFriendly);
     const nextUp = weeks.find(w => todo(w).length) ?? null;
     const tests = fixtures.filter(f => f.week === TEST_WEEK).length;
-    root.innerHTML = `<p class="fx-top"><b>${plural(season.length, 'match', 'matches')}</b> in ${plural(weeks.length, 'round')}, ${played(season).length} played.
+    root.innerHTML = `<p class="fx-top"><b>${plural(season.length, 'match', 'matches')}</b> in ${plural(groups.length, 'round')}, ${played(season).length} played.
         <button class="btn small" type="button" data-act="sim-all" ${todo().length ? '' : 'disabled'}>Simulate all unplayed (${todo().length})</button></p>
       ${hasRoster ? '' : '<p class="fx-warnbar">Round numbering needs the database update <b>0021_roster_tools.sql</b>. Everything else works now.</p>'}
       <p class="ed-msg fx-status" id="fx-msg" role="status" data-kind="${esc(msgKind)}">${esc(msg)}</p>
       ${weeks.length ? '' : seasonForm()}
-      ${weeks.map(w => roundHtml(w, m, nextUp)).join('')}
+      ${groups.map(ws => (isFriendly(ws[0]) ? friendliesHtml(ws, m, nextUp) : roundHtml(ws[0], m, nextUp))).join('')}
       ${weeks.length ? `<p class="fx-add"><button class="btn" type="button" data-act="next-round">Add the next round</button> <button class="btn ghost" type="button" data-act="empty-round">Add an empty round</button></p>` : ''}
       ${tests ? roundHtml(TEST_WEEK, m, null) : ''}
       ${codes().length >= 2 ? plannerHtml(weeks.length) : ''}
@@ -430,7 +454,7 @@ export async function mountFixtures(ctx) {
     const m = model(), cs = codes();
     let week; try { week = newWeekNumber(); } catch (err) { return notify(err.message, 'bad'); }
     if (cs.length < 2) return notify('You need at least two active clubs.', 'bad');
-    const lastW = m.weeks.filter(w => w !== TEST_WEEK).at(-1), prev = round(lastW || 1);
+    const lastW = m.weeks.filter(w => w !== TEST_WEEK && !isFriendly(w)).at(-1), prev = round(lastW || 1);
     const datedLast = lastW ? m.by.get(lastW).map(f => f.starts_at).filter(Boolean) : [];
     const blocks = R.inferBlocks(datedLast) || PATTERNS.saturday[1];
     const base = datedLast.length ? addDays(mondayOf(dateOf(datedLast.sort()[0])), 7) : nextMon();
@@ -491,7 +515,7 @@ export async function mountFixtures(ctx) {
   // Saves the previewed plan: each round dated like the last real round, a week apart, blank where the dates have passed.
   async function createPlan() {
     if (!plan) return;
-    const m = model(), lastW = m.weeks.filter(w => w !== TEST_WEEK).at(-1), prev = round(lastW || 1);
+    const m = model(), lastW = m.weeks.filter(w => w !== TEST_WEEK && !isFriendly(w)).at(-1), prev = round(lastW || 1);
     const datedLast = lastW ? m.by.get(lastW).map(f => f.starts_at).filter(Boolean) : [];
     const blocks = R.inferBlocks(datedLast) || PATTERNS.saturday[1];
     const base = datedLast.length ? addDays(mondayOf(dateOf(datedLast.sort()[0])), 7) : nextMon(), first = lastWeek() + 1, weeks = plan.weeks.map(w => ({ ...w, week: first + (w.week - plan.first) }));
@@ -524,7 +548,7 @@ export async function mountFixtures(ctx) {
   const csvCell = v => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
   function toCsv() {
     const m = model();
-    return ['round,label,home,away,date,time,stage,postponed', ...real().slice().sort((a, b) => a.week - b.week || byKick(a, b)).map(f => [f.week, m.labels.get(f.week).label, f.home, f.away, f.starts_at ? dateOf(f.starts_at) : '', f.starts_at ? timeOf(f.starts_at) : '', f.stage || '', f.postponed ? 'yes' : ''].map(csvCell).join(','))].join('\n');
+    return ['round,label,home,away,date,time,stage,postponed', ...real().filter(teamsIn).sort((a, b) => a.week - b.week || byKick(a, b)).map(f => [f.week, m.labels.get(f.week).label, f.home, f.away, f.starts_at ? dateOf(f.starts_at) : '', f.starts_at ? timeOf(f.starts_at) : '', f.stage || '', f.postponed ? 'yes' : ''].map(csvCell).join(','))].join('\n');
   }
   async function copy(text, say) {
     try { await navigator.clipboard.writeText(text); say('Copied.'); }
@@ -619,7 +643,7 @@ export async function mountFixtures(ctx) {
     if (act === 'postpone') return run(f.postponed ? 'Restore a match' : 'Postpone a match', async tx => setFx(tx, f, { postponed: !f.postponed }));
     if (act === 'del') {
       const n = results.has(f.id);
-      if ((await ask(`Remove ${name(f.home)} v ${name(f.away)}${n ? ' and its result' : ''}?`, ['Remove it'])) !== 0) return;
+      if ((await ask(`Remove ${f.home ? name(f.home) : f.home_label || 'To be decided'} v ${f.away ? name(f.away) : f.away_label || 'To be decided'}${n ? ' and its result' : ''}?`, ['Remove it'])) !== 0) return;
       return run('Remove a match', async tx => deleteFx(tx, [f]));
     }
 
@@ -627,6 +651,11 @@ export async function mountFixtures(ctx) {
     if (act === 'unlock') {
       if ((await ask(`Unlock ${m.labels.get(week).label}'s line-ups? The saved copies of the club team sheets for this round are dropped, and the lock time is worked out again from its kick-offs. If that time is already in the past it locks again within a minute, so set the kick-offs or the lock time first. This can't be undone, and a round with played matches can't be unlocked.`, ['Unlock it'])) !== 0) return;
       return run(`Unlock ${m.labels.get(week).label}`, async () => { const r = await (await ctx.db()).rpc('office_unlock_week', { p_week: week }); if (r.error) throw r.error; });
+    }
+    // Lock now (user, 5 Dec 2026): the round's line-ups lock straight away, exactly as at the timed lock (db 0116).
+    if (act === 'lock-now') {
+      if ((await ask(`Lock ${m.labels.get(week).label}'s line-ups now? Each club's submitted team sheet is kept (a club with none gets a random XI) and managers can't change it any more. You can unlock it again until a match in the round is played.`, ['Lock them'])) !== 0) return;
+      return run(`Lock ${m.labels.get(week).label}`, async () => { const r = await (await ctx.db()).rpc('office_lock_week', { p_week: week }); if (r.error) throw r.error; });
     }
     if (act === 'lock-auto') return run('Lock automatically', async tx => setRound(tx, week, { lock_at_override: null }));
     if (act === 'round-date') {
@@ -651,7 +680,7 @@ export async function mountFixtures(ctx) {
   // ---------------------------------------------------------------- reordering rounds (0.62.1): drag a round by its handle onto
   // another round to take its place (the rounds between shift along one), or focus the handle and press the up or down arrow.
   // office_move_weeks() renumbers the matches, round settings and deadlines together; it refuses rounds with locked line-ups.
-  const order = () => model().weeks.filter(w => w !== TEST_WEEK);
+  const order = () => model().weeks.filter(w => w !== TEST_WEEK && !isFriendly(w));   // a friendly sits by its date, so it isn't moved by hand
   async function moveRound(from, to) {
     const map = R.mapReorder(order(), from, to);
     if (!Object.keys(map).length) return;
@@ -680,7 +709,7 @@ export async function mountFixtures(ctx) {
     const card = e.target.closest('.fx-round'); if (dragging === null || !card) return;
     e.preventDefault();
     const from = dragging, to = Number(card.dataset.week); dragging = null; clearDrag();
-    if (to !== TEST_WEEK && to !== from) moveRound(from, to);
+    if (to !== TEST_WEEK && to !== from && !isFriendly(to)) moveRound(from, to);
   });
   root.addEventListener('keydown', e => {
     const g = e.target.closest?.('[data-grip]'); if (!g || g.getAttribute('aria-disabled') === 'true' || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
@@ -693,6 +722,7 @@ export async function mountFixtures(ctx) {
 
   root.addEventListener('toggle', e => {
     const d = e.target;
+    if (d.classList?.contains('fx-friendlies')) { friendliesOpen = d.open; return; }
     if (d.classList?.contains('fx-more')) { moreOpen = d.open; return; }
     if (d.classList?.contains('fx-set')) { const w = Number(d.closest('.fx-round').dataset.week); if (d.open) setOpen.add(w); else setOpen.delete(w); return; }
     if (!d.classList?.contains('fx-round')) return;
@@ -719,20 +749,39 @@ export async function mountFixtures(ctx) {
     }
     // the teams, or the stage of a final
     if (t.dataset.k === 'home_kit' || t.dataset.k === 'away_kit') return run('Set the kit', async tx => setFx(tx, f, { [t.dataset.k]: t.value || null }));
-    if (t.dataset.k === 'stage') return run('Set the stage', async tx => setFx(tx, f, { stage: t.value || null }));
+    // a knockout stage dresses the match in its stage's look (Summer Cup semi-final / Final, Elimination final), unless the match has a look of its own
+    if (t.dataset.k === 'stage') {
+      const stage = t.value || null, patch = { stage }, cupLook = cups.find(c => c.key === f.cup)?.settings?.look || null;
+      if (hasFxLook && (!f.look || f.look === cupLook || STAGE_LOOK_KEYS.includes(f.look))) patch.look = stageLook(f.cup, stage) || (f.cup ? cupLook : null);
+      return run('Set the stage', async tx => setFx(tx, f, patch));
+    }
     // a cup: tagging a match gives it the cup's look (unless it has its own); taking it out of the cup drops that look and any cup stage
     if (t.dataset.k === 'cup') {
       const cup = cups.find(c => c.key === t.value), was = cups.find(c => c.key === f.cup), cupLook = c => c?.settings?.look || null;
       const patch = { cup: cup ? cup.key : null };
-      if (hasFxLook) { if (cup && (!f.look || f.look === cupLook(was))) patch.look = cupLook(cup) || f.look || null; else if (!cup && f.look && f.look === cupLook(was)) patch.look = null; }
+      if (hasFxLook) { if (cup && (!f.look || f.look === cupLook(was))) patch.look = cupLook(cup) || f.look || null; else if (!cup && f.look && (f.look === cupLook(was) || STAGE_LOOK_KEYS.includes(f.look))) patch.look = null; }
       if (!cup && f.stage && round(f.week).kind !== 'finals') patch.stage = null;
       return run(cup ? `Put the match in the ${cup.name}` : 'Take the match out of the cup', async tx => setFx(tx, f, patch));
     }
+    // a match's name, shown above it on the site ("Game 1")
+    if (t.dataset.k === 'name') return run('Name the match', async tx => setFx(tx, f, { name: t.value.trim().slice(0, 40) || null }));
+    // words in place of a club, until the club is known ("Winner Game 1")
+    if (t.dataset.k === 'home_label' || t.dataset.k === 'away_label') {
+      const v = t.value.trim().slice(0, 40);
+      if (!v) { notify('Type what to show for this team, or pick a club.', 'bad'); return draw(); }
+      return run('Change the team’s words', async tx => setFx(tx, f, { [t.dataset.k]: v }));
+    }
     if (t.dataset.k === 'home' || t.dataset.k === 'away') {
-      const h = row.querySelector('[data-k="home"]').value, a = row.querySelector('[data-k="away"]').value;
-      if (h === a) { notify('Pick two different clubs.', 'bad'); return draw(); }
+      const val = k => { const v = row.querySelector(`[data-k="${k}"]`).value; return v === TBC ? null : v; };
+      const h = val('home'), a = val('away');
+      if (h && h === a) { notify('Pick two different clubs.', 'bad'); return draw(); }
       if (!(await confirmPlayed([f], 'Changing the teams'))) return draw();
-      return run('Change teams', async tx => { await clearResult(f); await setFx(tx, f, { home: h, away: a, ...(hasKitPick ? { home_kit: null, away_kit: null } : {}) }); });
+      const k = t.dataset.k, words = val(k) ? {} : { [`${k}_label`]: f[`${k}_label`] || (k === 'home' ? 'Home team to come' : 'Away team to come') };
+      const labels = hasLabels ? { home_label: h ? null : f.home_label || null, away_label: a ? null : f.away_label || null, ...words } : {};
+      const ok = await run('Change teams', async tx => { await clearResult(f); await setFx(tx, f, { home: h, away: a, ...labels, ...(hasKitPick ? { home_kit: null, away_kit: null } : {}) }); });
+      // the match's id follows its clubs, so find the new words box by its placeholder words, ready to type over
+      if (ok && words[`${k}_label`] && !f[`${k}_label`]) requestAnimationFrame(() => { const i = [...root.querySelectorAll(`[data-k="${k}_label"]`)].find(x => x.value === words[`${k}_label`]); if (i) { i.focus(); i.select(); } });
+      return ok;
     }
   });
 

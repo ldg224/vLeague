@@ -261,3 +261,8 @@ html { scrollbar-gutter: stable; }
 .plk { color: inherit !important; font-size: inherit !important; font-weight: inherit !important; font-family: inherit; line-height: inherit; letter-spacing: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 @media (hover: hover) { .plk:hover { text-decoration: underline dotted; text-decoration-color: color-mix(in oklab, currentColor 45%, transparent); text-underline-offset: 3px; } }
 .plk:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 3px; }
+
+/* A goal being checked by VAR (9 Dec 2026): a small chip by the score, as FotMob; the goal is not in the score until the decision. */
+.var-chip { display: inline-grid; place-items: center; height: 16px; margin-left: 6px; padding: 0 5px; border-radius: 4px; background: var(--text); color: var(--surface); font: 800 10px/1 var(--font); letter-spacing: .04em; vertical-align: middle; }
+.mh-var { display: flex; align-items: center; justify-content: center; gap: 2px; font-size: var(--fs-s); font-weight: 600; }
+.mh-var .var-chip { margin: 0 6px 0 0; }

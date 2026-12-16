@@ -49,7 +49,7 @@ const OUTFIELD = [
 ];
 const KEEPER = [
   ['Goalkeeping', [L('Saves', 'sv', { rate: 1, dp: 1 }), L('Goals conceded', 'gc', { rate: 1, dp: 1, low: 1 }),
-    { label: 'Save percentage', pct: r => (r.saves + r.conceded ? (100 * r.saves) / (r.saves + r.conceded) : null) }, L('Clean sheets', 'cs'), L('Clearances', 'clr', { rate: 1, dp: 1 }), L('Penalties conceded', 'pcn')]],
+    { label: 'Save percentage', pct: r => (r.saves + r.conceded ? (100 * r.saves) / (r.saves + r.conceded) : null) }, L('Clean sheets', 'cs'), L('Clearances', 'clr', { rate: 1, dp: 1 }), L('Penalties saved', 'ps'), L('Penalties conceded', 'pcn')]],
   ['Passing', [L('Passes', 'pas', { rate: 1, dp: 1 }), L('Passes completed', 'pc', { rate: 1, dp: 1 }), ACC, L('Touches', 'tch', { rate: 1, dp: 1 })]],
   ['Discipline', [L('Yellow cards', 'yc', { rate: 1, dp: 2, low: 1 }), L('Red cards', 'rc')]],
 ];
@@ -82,8 +82,9 @@ export function playerView(season, id, { hidden = new Set(), scope = 'season' } 
   const groups = [];
   let compare = { eligible: false, n: 0, word: POS_WORD[player.position] || 'players' };
   if (row) {
-    const sums = { ...row, pm: log.reduce((n, l) => n + (l.s.pm || 0), 0) };
-    const km = log.reduce((n, l) => n + (l.s.km || 0), 0);
+    const own = log.filter(l => !l.fx.friendly);   // a friendly shows in the log but adds to none of his numbers
+    const sums = { ...row, pm: own.reduce((n, l) => n + (l.s.pm || 0), 0), ps: own.reduce((n, l) => n + (l.s.ps || 0), 0) };
+    const km = own.reduce((n, l) => n + (l.s.km || 0), 0);
     // His peers: players of the position he played, with enough minutes. A keeper's minutes are his minutes in goal.
     const minutes = r => (r.pos === 'GK' ? r.gkMin : r.min);
     const peers = players.filter(r => r.pos === row.pos && minutes(r) >= MIN_MINUTES);

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<!-- Editor -> History on made-up, in-memory data (nothing is written anywhere). Serve the repo locally and open tests/history-editor-preview.html
+     (?pending: nothing decided yet this season; ?light: light theme). -->
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>History editor preview</title>
+<script>document.documentElement.dataset.theme = location.search.includes('light') ? 'light' : 'dark';</script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Oswald:wght@500;700&family=Figtree:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="../css/site.css"><link rel="stylesheet" href="../css/member.css"><link rel="stylesheet" href="../css/league-page.css">
+<link rel="stylesheet" href="../css/menus.css"><link rel="stylesheet" href="../css/select-menu.css"><link rel="stylesheet" href="../css/editor.css">
+</head><body class="lg lg-sub is-editor"><main class="member-main wide editor-main" id="main"><nav class="ed-tabs"></nav><section id="view"></section></main>
+<script type="module">
+import { historyView, mountHistory } from '../js/editor-history.js';
+import { demoSeason } from '../js/demo-season.js';
+const DATA = {"history_competitions": [{"id": 4, "name": "Regular Season", "sort": 1, "winner_art": "t-1791715391071-rw3by.png", "runner_art": null, "created_at": "2026-10-11T10:42:57.471073+00:00", "source": "final"}, {"id": 7, "name": "Summer Cup", "sort": 2, "winner_art": "t-summer-cup-2026.png", "runner_art": null, "created_at": "2026-11-27T05:10:47.682781+00:00", "source": "cup"}, {"id": 5, "name": "vLeague Shield", "sort": 3, "winner_art": "t-1793773625659-xiney.png", "runner_art": null, "created_at": "2026-10-18T23:38:51.744729+00:00", "source": "shield"}, {"id": 6, "name": "Wooden Spoon", "sort": 4, "winner_art": "t-1793773843811-ojm5g.png", "runner_art": null, "created_at": "2026-10-18T23:38:51.744729+00:00", "source": "spoon"}], "history_seasons": [{"id": 7, "name": "Season 2", "sort": 2, "notes": null, "league": 1}, {"id": 6, "name": "Season 1", "sort": 1, "notes": null, "league": 1}], "history_past_teams": [{"id": 1, "name": "Pectorial Flys", "code": "PCF", "manager_name": null, "crest_path": null}], "history_awards": [{"id": 1, "season": 6, "competition": 4, "place": "winner", "club": "TUR", "past_team": null, "art_path": null}, {"id": 2, "season": 6, "competition": 4, "place": "runner_up", "club": null, "past_team": 1, "art_path": null}, {"id": 3, "season": 7, "competition": 4, "place": "winner", "club": "SKS", "past_team": null, "art_path": null}, {"id": 4, "season": 7, "competition": 4, "place": "runner_up", "club": "TUR", "past_team": null, "art_path": null}], "history_leagues": [{"id": 1, "name": "Heineken C League", "sort": 1}, {"id": 2, "name": "vLeague", "sort": 2}]};
+const CLUBS = [{"code": "PRF", "name": "Paragon Rangers FC", "short_name": "Rangers", "crest_path": "prf/crest-1791167596441.png", "colour": "#86d0a2"}, {"code": "SKS", "name": "SKS FC", "short_name": "SKS", "crest_path": "sks/crest-1794726755692.png", "colour": "#011e44"}, {"code": "NGY", "name": "Neegy FC", "short_name": "Neegy", "crest_path": "nee/crest-1791167514899.png", "colour": "#ffa200"}, {"code": "CCF", "name": "Come Come FC", "short_name": "Come Come", "crest_path": "ccf/crest-1791269297082.png", "colour": "#4987eb"}, {"code": "DTP", "name": "Donald Trump FC", "short_name": "Donald Trump", "crest_path": "dtp/crest-1791269285353.png", "colour": "#5b0606"}, {"code": "LFC", "name": "Lucky FC", "short_name": "Lucky", "crest_path": "lfc/crest.png", "colour": "#ff9900"}, {"code": "SSF", "name": "Spider Society FC", "short_name": "Spiders", "crest_path": "ssf/crest-1791166551386.png", "colour": "#d1001c"}, {"code": "TUR", "name": "FC Turtle", "short_name": "Turds", "crest_path": "tur/crest-1791269133849.png", "colour": "#13f6d0"}, {"code": "VVS", "name": "FC Viper Athletic", "short_name": "Vipers", "crest_path": "vvs/crest-1791163158035.png", "colour": "#7cff00"}, {"code": "CFC", "name": "Cranbourne United FC", "short_name": "Cranbourne", "crest_path": "cfc/crest.png", "colour": "#ff409f"}, {"code": "LAU", "name": "Lads United", "short_name": "The Lads", "crest_path": "lau/crest.png", "colour": "#1b2e9d"}];
+// A tiny stand-in for the Supabase client: select / insert / update / delete with eq, in, is, order, single.
+let next = 100;
+function from(table) {
+  const rows = DATA[table];
+  let op = 'select', vals = null, wants = false, one = false; const where = [];
+  const q = {
+    select() { if (op === 'select') op = 'select'; else wants = true; return q; },
+    order() { return q; }, single() { one = true; return q; },
+    insert(v) { op = 'insert'; vals = v; return q; }, update(v) { op = 'update'; vals = v; return q; }, delete() { op = 'delete'; return q; },
+    eq(k, v) { where.push(r => String(r[k]) === String(v)); return q; }, in(k, list) { where.push(r => list.includes(r[k])); return q; }, is(k, v) { where.push(r => r[k] === v); return q; },
+    then(res, rej) { return Promise.resolve(run()).then(res, rej); },
+  };
+  const hit = r => where.every(f => f(r));
+  function run() {
+    console.log('db', table, op, JSON.stringify(vals || ''));
+    if (op === 'select') return { data: structuredClone(rows.sort((a, b) => (table === 'history_seasons' ? b.sort - a.sort : (a.sort ?? 0) - (b.sort ?? 0)))), error: null };
+    if (op === 'insert') { const row = { id: next++, art_path: null, notes: null, crest_path: null, winner_art: null, runner_art: null, ...vals };
+      if (table === 'history_competitions' && rows.some(r => r.name === row.name)) return { data: null, error: { code: '23505', message: 'duplicate' } };
+      rows.push(row); return { data: one ? { ...row } : null, error: null }; }
+    if (op === 'update') { rows.filter(hit).forEach(r => Object.assign(r, vals)); return { data: null, error: null }; }
+    if (op === 'delete') { const gone = rows.filter(hit); DATA[table] = rows.filter(r => !hit(r));
+      if (table === 'history_seasons') DATA.history_awards = DATA.history_awards.filter(a => !gone.some(g => g.id === a.season));
+      if (table === 'history_competitions') DATA.history_awards = DATA.history_awards.filter(a => !gone.some(g => g.id === a.competition));
+      return { data: null, error: null }; }
+  }
+  return q;
+}
+const season = demoSeason({ rounds: 6, clubs: CLUBS.slice(0, 8) });
+const pending = location.search.includes('pending');
+const [a, b, c, d] = season.teams.map(t => t.code);
+season.cups = [{ key: 'summer_2026', name: 'Summer Cup', groups: {} }];
+if (!pending) season.fixtures.push(
+  { ...season.fixtures.at(-1), id: 'gf', stage: 'GF', home: a, away: b, result: { home: 2, away: 1 } },
+  { ...season.fixtures.at(-1), id: 'cupf', stage: 'GF', cup: 'summer_2026', home: c, away: d, result: { home: 1, away: 1, pens: { winner: d } } });
+else season.fixtures.forEach((f, i) => { if (i > season.fixtures.length / 2) delete f.result; });
+window.DATA = DATA;
+document.getElementById('view').innerHTML = historyView();
+mountHistory({ db: async () => ({ from }), esc: v => String(v ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])), explain: e => e.message, clubs: CLUBS, season });
+</script></body></html>

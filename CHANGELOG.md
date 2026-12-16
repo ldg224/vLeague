@@ -3,6 +3,266 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.66.1 (16 Dec 2026)
+### Changed
+- Fixtures: the season break friendlies are one round, between Round 11 and Round 12, instead of ten. Each game still locks its line-ups an hour before its own kick-off.
+- Editor, Fixtures: the friendlies are one group in the same place, instead of after the Grand Final.
+
+Database change: no.
+
+## 1.66.0 (16 Dec 2026)
+
+Headlines: Season break friendlies, Transfer window open during friendlies
+
+### Added
+- Season break friendlies: 10 games from 22 to 29 December, three of them on Christmas Day, and every club plays at least once. Each game's line-ups lock an hour before its own kick-off.
+- Editor, Fixtures: a round can be a Friendly. It stays out of the table, stats, Stakes and bans: a red card there bans nobody, and nobody serves a ban there. Boosted Captains and items can't be used.
+
+### Changed
+- The transfer window stays open during friendlies. Only the two clubs playing have to wait, from their line-up lock until their game is over.
+- My club: the lock countdown is for your own next game, not another club's.
+- Reminder emails say "your friendly" instead of a week number, and a friendly's line-ups are only emailed to its two clubs.
+
+Database change: yes, `0129_friendlies.sql` (applied), and the `send-reminders` Edge Function (deployed).
+
+## 1.65.2 (15 Dec 2026)
+### Fixed
+- Matches start at the same moment for everyone, wherever they are. The site was treating Melbourne kick-off times as if they were in each viewer's own time zone, so someone on the Gold Coast saw a match start an hour late.
+- Kick-offs show in your own time: a 5:30 pm Melbourne match reads 4:30 pm on the Gold Coast.
+- My club: line-up lock times show in your own time too. They were in Melbourne time without saying so.
+
+Database change: no.
+
+## 1.65.1 (15 Dec 2026)
+### Changed
+- The season break friendlies banner stands out more: a neon rainbow border that moves and glows, and Christmas lights that flash. Lite mode keeps both still.
+
+Database change: no.
+
+## 1.65.0 (15 Dec 2026)
+
+Headlines: Ask for a season break friendly
+
+### Added
+- Season break friendlies: a festive banner on the Overview, between the tabs and the table. Managers can ask for a friendly on a day from 22 to 30 December, against a club of their choice or anyone. It is a request, not a booking: the league office decides. The banner shows what you have asked for, and goes away once the last day has passed.
+
+Database change: yes, `0128_friendly_requests.sql` (applied), and a new Edge Function, `request-friendly` (deployed).
+
+## 1.64.2 (15 Dec 2026)
+### Fixed
+- Office, Market: with signings waiting for the window, the page gave the penalty points they would bring as if the club had them now. It now says what happens if the waiting moves go through, and how many points the club has now.
+
+Database change: no.
+
+## 1.64.1 (15 Dec 2026)
+### Changed
+- Every club starts with 4 free releases from today. Releases made before this no longer count towards the 4. A club still can't sign back a player it released earlier this season.
+
+Database change: yes, `0126_fresh_releases.sql` (applied).
+
+## 1.64.0 (15 Dec 2026)
+
+Headlines: Release players any time | 4 free releases a season
+
+### Added
+- Release a player at any time, not only in the transfer window (the managers' vote, 14 December). He leaves straight away. A release made during a round goes through when the round ends.
+- Squads lock for the finals: no releases, signings or trades once the last regular round's line-ups lock, until the new season.
+- Editor, Office: a switch to let clubs sign free agents at any time (off for now), and Start new season, which resets free releases, clears release fees and takes the finals lock off.
+
+### Changed
+- The 4 free releases are per season, not per window. Releases already made this season count; nobody is charged for past ones. Each one after that still costs 10% of the player's wage.
+- A squad can go down to 11 players (was 15), with at least 1 GK, 4 DEF, 3 MID and 3 FWD.
+- A club can't sign back a player it released this season.
+
+### Fixed
+- A suspended player who changes clubs takes his ban with him. Before, it stayed with his old club and he could play straight away.
+
+Database change: yes, `0125_release_anytime.sql` (applied).
+
+## 1.63.2 (10 Dec 2026)
+### Changed
+- Pages ask the database for everything they need in a few requests instead of dozens, to stay inside the Free plan's log limit.
+
+Database change: yes, `0124_read_many.sql` (applied).
+
+## 1.63.1 (10 Dec 2026)
+### Removed
+- The half-time video added in 1.63.0. Half-time is back to the score and stats.
+
+Database change: yes, `0123_remove_half_time_clips.sql` (applied).
+
+## 1.62.0 (10 Dec 2026)
+
+Headlines: A gold look for the Semi-finals
+
+### Added
+- A Semi-final look for the league's semi-finals: a navy board with a gold edge and tab, gold ticker tape and the trophy on the match page, and the same gold on the score bar over the video.
+- Editor, Fixtures: setting a league match to Semi-final or Third place final gives it that look, unless it has one picked by hand.
+
+### Fixed
+- A match whose name repeats its stage ("Semi Final 1") no longer says it twice in the heading.
+
+Database change: yes, `0121_semi_final_look.sql` (applied).
+
+## 1.61.2 (10 Dec 2026)
+### Fixed
+- Fixtures, By round: the Summer Cup's and the league's semi-finals and finals shared an address, so the arrows jumped from the Elimination Finals back to the Summer Cup. Every round can be reached now.
+
+No database change.
+
+## 1.61.1 (9 Dec 2026)
+### Fixed
+- The match engine survey stuck on "Loading…" since 1.61.0. It opens again.
+
+No database change. (Also included: `0120_cron_one_minute_job.sql`, already applied on 9 Dec: the three every-minute scheduled jobs run as one.)
+
+## 1.61.0 (9 Dec 2026)
+### Added
+- Match engine survey: four more one-tap questions: what matters most in a match (realistic, exciting or fair), the pace of a match, how you follow your matches, and whether matches play smoothly on your device.
+- "Something else" in what bothers you, with a box to say what.
+- "Another match" under your recent matches: every played match this season, grouped by day, so an example can come from any game, not just your own last six.
+- The office's summary counts the new questions and shows the "something else" answers.
+
+Database change: yes, `0119_engine_survey_more.sql` (applied; new columns only, answers already sent are kept).
+
+## 1.60.0 (9 Dec 2026)
+### Added
+- Match engine survey (`survey.html`), a page only reached by its link. Managers answer in about a minute: how happy they are with matches, whether results feel random, whether there are too many goals, whether tactics matter, up to three things that bother them, one moment from a recent match (optional), and a vote on which way to take the engine. Each account answers once for its own club and can come back to change it.
+- The league office sees every answer on the same page: which clubs haven't answered yet, the count for each question and the written examples.
+
+Database change: yes, `0118_engine_survey.sql` (applied).
+
+## 1.59.1 (9 Dec 2026)
+### Fixed
+- A goal in the last seconds before half-time or full-time: its banner and celebration are no longer covered by the half-time or full-time scoreline. The goal show after it now ends on "Half-time" or "Full-time" rather than "Back for the restart".
+- VAR: the check runs at the same pace on the live broadcast as in a replay, and the restart show after a goal that VAR checked waits until the decision graphics have finished.
+
+No database change.
+
+## 1.59.0 (2026-12-09)
+
+Headline: VAR
+
+**Added:** VAR checks on the live broadcast, a full check after a goal, as on TV:
+- the referee holds his earpiece (REF CAM);
+- the vLeague VAR Replay Centre: the officials at a wall of screens;
+- the build-up, then slowed down around the pass;
+- the operator finds the kick point; on the main camera the VAR puts a crosshair on the body part nearest the goal of the second-last defender (red) and the attacker (blue), and each line runs across the pitch parallel to the goal line; then the gap between them and ONSIDE or OFFSIDE;
+- CHECK COMPLETE, the referee signals the TV screen with both hands and points to the centre spot, then the decision.
+
+A VAR tag with a running clock stays up throughout. A goal under review isn't in the score until the decision: the score bug, the match page and the fixtures show the old score with a small VAR mark by it (as FotMob), and the goal joins the Events list once it stands. Play is held during the check and the added time grows to match. The Events list shows the check and its decision, and the tactical view's caption names it. The office adds checks to a match by hand for now (the first is SKS v TUR tonight); the engine doesn't make them yet.
+
+Database change: none.
+
+## 1.58.0 (2026-12-09)
+
+Headlines: penalty missed and penalty saved icons; keepers may handle a headed back pass
+
+**Added:** a penalty that isn't scored has its own mark: the football with a small red cross, for the taker, whether it was saved or went wide (it used to be the red football, the own goal's mark). A saved penalty also gives the keeper a green glove mark on the line-up, and Events say who saved it ("Penalty saved by Murphy"). Keepers' stats gain **Penalties saved** (this season's two are already counted: Aidan Murphy, PRF, and Robert Freeman, SKS). B-53, B-58.
+
+**Fixed:** match engine 0.5.5.2. A keeper may now pick up a teammate's headed back pass, as the laws allow. A kicked back pass or a throw-in still can't be handled. Matches already played are unchanged. B-56.
+
+Database change: none (two past results were given their keepers' penalty saves).
+
+## 1.57.4 (2026-12-09)
+
+Headlines: no more bodyless players after switching tabs on a phone
+
+**Fixed:** in the match video on a phone, leaving for another tab or app and coming back could show players as floating heads with no bodies (CFC v PRF, reported by Sreehari). The phone wipes the pictures the video draws once and keeps (shirts, shirt numbers, crests, boards, crowd) while the page is in the background. They are now all drawn again as soon as the page is back on screen.
+
+Database change: none.
+
+## 1.57.3 (2026-12-09)
+
+Headlines: no more frozen matches after a shot stops on the pitch
+
+**Fixed:** match engine 0.5.5.1. A shot that stopped rolling inside the pitch (short of the goal line) was still treated as a shot in flight, so nobody went to get it and the match stood still until the end of the half (CFC v PRF, 8 Dec, from 42:46 to half-time). Such a ball is now a loose ball and players chase it as normal. Nothing else in the engine changed: every other match plays exactly as before. It happened in 1 of the season's 55 matches.
+
+**Changed:** a penalty goal in the scorers list shows (p) instead of (pen).
+
+**Added (database only):** an office member who has seen a round's results can lock their own Stakes for that round (`0117_stakes_self_lock.sql`, already applied).
+
+Database change: `0117_stakes_self_lock.sql`, already applied to the live project.
+
+## 1.57.2 (2026-12-05)
+
+Headlines: a Lock line-ups now button
+
+**Added:** in Editor, Fixtures, each round that isn't locked yet has a **Lock line-ups now** button next to its lock time. It locks the round's line-ups straight away, exactly as the timed lock does: each club's submitted team sheet is kept (a club with none gets a random XI) and managers can't change it any more. Unlock line-ups still works until a match in the round is played.
+
+**Removed:** Simulate no longer locks the week by itself (1.57.1). Before the lock it says when the line-ups lock again; lock the round with the new button first.
+
+Database change: none (the button uses `office_lock_week` from `0116_office_lock_week.sql`, already applied).
+
+## 1.57.1 (2026-12-05)
+
+Headlines: Simulate locks the week
+
+**Changed:** in Editor, Fixtures, pressing Simulate (one match, the round, or all unplayed) before a week's line-up lock no longer stops with "Simulate after that". It locks that week's line-ups there and then, exactly as the timed lock would: each club's submitted team sheet is kept (a club with none gets a random XI), managers can't change it any more, and the match is played with those line-ups. The round shows Locked straight away. "Unlock line-ups" still works only while none of the week's matches has been played.
+
+Database change: `0116_office_lock_week.sql` (new function `office_lock_week`, office only). Already applied to the live project.
+
+## 1.57.0 (2026-12-04)
+
+Headlines: name a match ("Game 1") and show words for a team that isn't known yet ("Winner Game 1")
+
+Database change: migration 0115 (applied). If anything goes wrong, `v1.56.0` is the version to go back to.
+
+**Added, Editor → Fixtures:** every match has a Match name box. A team picker has "Not decided yet": pick it and type what to show, such as "Winner Game 1". Pick the club later and it takes the words' place. Such a match can't be simulated until both clubs are in.
+
+**Added, site:** the words show in place of the club with a blank dashed badge, and the match's name shows under its kick-off time. This covers Fixtures, the Overview round, the table's Next column, My club, the match page, the Summer Cup bracket, the full-time show and reminder emails. The match page says the preview and line-ups come once both clubs are in.
+
+**Changed:** a match with words for a side gets no result and no Stakes lines until both clubs are in.
+
+## 1.56.0 (2026-12-04)
+
+Headlines: Summer Cup semi-final, Summer Cup Final and Elimination Final looks
+
+**Added:** three scoreboard looks, on the match page, the video score bug and in the Editor's look picker. **Summer Cup Semi-final:** the cup's ocean board with a coral edge and glow, floodlight beams and sparkles; the sun and a small trophy on the match page. **Summer Cup Final:** gold edge, score and plate, a coral clock, gold ticker tape and confetti; a big trophy and the sun. **Elimination Final:** vLeague navy with a silver plate and edge, a step below the Finals' gold; a trophy and crossed swords.
+
+**Changed:** in Editor, Fixtures, setting a Summer Cup match's stage to Semi-final or Final gives it that look, and a league match set to Elimination final gets the Elimination Final look (unless the match has a look of its own picked by hand). Clearing the stage puts the cup's look back.
+
+Database change: none (the Editor adds the three `looks` rows by itself the first time it opens).
+
+## 1.55.1 (2026-12-03)
+
+Headlines: the Seasons tab shows this season's trophies from History
+
+**Fixed:** the Seasons tab's card for the season being played only ever showed League, vLeague Shield and Wooden spoon, and ignored what the office saves in Editor, History. It now lists the same trophies as the Editor's "This season" (Regular Season, the Summer Cup, the Shield, the Wooden Spoon, and any other trophy recorded for it). Each place shows what History records, else what the results say (the Grand Final, the top and bottom of the table, the cup final, with hidden results still hidden), else "To be decided".
+
+Database change: none.
+
+## 1.55.0 (2026-12-03)
+
+Headlines: Editor, History rebuilt around the season: winners fill in from the results, and nothing saves until you press Save
+
+**Changed:** Editor, History is rebuilt so it follows how a season is recorded.
+- **This season** sits at the top, always open. Each trophy fills in from the results once it's decided (the Grand Final, the top and bottom of the table, the Summer Cup Final). Check the picks and press Save: the first save puts the season into History. "Use this" puts the results' answer back if you changed it.
+- **Past seasons** list only the trophies each season actually had. Add one with "Add a trophy", take one off with "Remove". No more "3 to fill in" for trophies a season never had.
+- **Saving:** a season form, the league names, the trophies and the teams that have left each have their own Save button, with "Unsaved changes", "Saved" or what went wrong written right beside it (it used to appear at the top of the page, off screen). "Undo changes" puts things back. Pictures, moving, deleting and the Add forms still act straight away.
+- **League names** have their own card: fix a spelling in place, or start a new name after a rebrand (the seasons so far keep the old one). Typing in the old "name the league uses now" box no longer turns a spelling fix into a rebrand.
+- **Trophies** say where their winner comes from (the Grand Final, top or bottom of the table, the cup final, or by hand).
+
+**Fixed:** the Seasons tab treated the season being played as finished as soon as any trophy was recorded for it, for example the Summer Cup. Now only the league's own trophy ends it, and a trophy won mid-season shows on its in-progress card.
+
+Database change: yes, migration 0114 (`history_competitions.source`: where a trophy's winner comes from; set for Regular Season, Summer Cup, vLeague Shield and Wooden Spoon). Additive, already applied.
+
+## 1.54.3 (2026-12-02)
+
+Headlines: Advent calendar: the office can set what a door shows
+
+**Changed:** the Advent calendar can show an opened door as something the office has set, while the club still gets what was behind it.
+
+Database change: yes, migration 0112 (`advent_disguises`; `advent_state` and `advent_open` send a door's shown name and text). Already applied.
+
+## 1.54.2 (2026-12-02)
+
+Headlines: Round 6 pays double on Stakes
+
+**Added:** a round can pay extra on Stakes (the office's call after the mix-up with Round 6's matches). Round 6 pays double: every winning pick (player, result and score) pays twice the usual amount, including picks already placed. The Stakes tab shows a "Double payout" pill on the round's stakes and the game predictors, a line saying the amounts include it, and every return on the cards, the stake chooser and the predictors is shown doubled. Refunded picks still get just the stake back.
+
+Database change: yes, migration 0111 (`stakes_round_boost`, and `stakes_settle` pays stake × odds × the round's factor). Already applied.
+
 ## 1.54.1 (2026-12-01)
 
 Headlines: Engine 0.5.5: no more runaway matches or stand-offs

@@ -361,6 +361,12 @@
 .fx-round > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 12px 14px; cursor: pointer; }
 .fx-round > summary b { font-size: var(--fs-l); }
 .fx-round > summary span { color: var(--muted); font-size: var(--fs-m); }
+/* The friendlies, shown as one round: its rounds are split by hairlines, not boxes inside a box. */
+.fx-friendlies { margin: 0 0 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.fx-friendlies > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 12px 14px; cursor: pointer; }
+.fx-friendlies > summary b { font-size: var(--fs-l); }
+.fx-friendlies > summary span { color: var(--muted); font-size: var(--fs-m); }
+.fx-friendlies > .fx-round { margin: 0; border-width: 1px 0 0; border-radius: 0; }
 .fx-round.is-locked { border-left: 3px solid var(--res-w, var(--res-w)); }
 /* The handle for dragging a round into another round's place (0.62.1). */
 .fx-round > summary { align-items: center; }
@@ -373,6 +379,7 @@
 .fx-round.is-over { outline: 2px dashed var(--brand); outline-offset: 2px; }
 .fx-body { padding: 0 14px 12px; }
 .fx-lock { margin: 0 0 8px; color: var(--muted); font-size: var(--fs-s); }
+.fx-lock .btn { margin-left: 8px; vertical-align: middle; }
 .fx-row.is-postponed .fx-teams { opacity: .6; }
 .fx-teams { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .fx-teams select { min-width: 0; max-width: 100%; flex: 1 1 120px; }
@@ -419,8 +426,48 @@
 .tt-msg:empty { display: none; }
 @media (max-width: 640px) { .tt-two { grid-template-columns: 1fr; } .tt-row { grid-template-columns: 1fr 1fr; } .tt-row button { grid-column: 1 / -1; } }
 /* Editor -> History (0.66) */
-.hi-msg { min-height: 1.4em; margin: 0 0 8px; color: var(--accent-text); font-weight: 600; font-size: var(--fs-s); }
+/* Editor -> History (rebuilt 1.55.0): This season + Past seasons on the left, the set-up lists on the right from 1100 px */
+.member-main:has(.ed-tabs) #view > #hi-root { max-width: 1180px; }
+.hi-cols { display: grid; gap: 16px; max-width: 760px; }
+.hi-main, .hi-side { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.hi-main .hi-card, .hi-side .hi-card { margin: 0; }
+@media (min-width: 1100px) { .hi-cols { max-width: none; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; } }
+.hi-head { display: flex; align-items: center; gap: 8px; }
+.hi-head h2 { flex: 1; }
+.hi-pill { margin-bottom: 12px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); font: 600 var(--fs-xs)/1.6 var(--font); color: var(--muted); white-space: nowrap; }
+.hi-pill.is-on { border-color: transparent; background: color-mix(in oklab, var(--brand) 14%, transparent); color: var(--brand); }
+.hi-setrow .hi-pill { margin: 0; }
+.hi-count { font-size: var(--fs-s); color: var(--muted); }
+/* the Save bar: the message for that Save sits right beside it */
+.hi-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 16px; padding: 12px 16px; border-top: 1px solid var(--line); }
+.hi-form > .hi-bar { margin: 0 -16px; padding-bottom: 0; background: none; }
+.hi-bar .btn { width: auto; }
+.hi-bar .btn:disabled { opacity: .45; cursor: default; box-shadow: none; filter: none; }
+.hi-msg { flex: 1 1 12em; min-height: 1.4em; margin: 0; color: var(--muted); font-weight: 600; font-size: var(--fs-s); }
+.hi-msg.warn { color: var(--text-soft); }
+.hi-msg.warn::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; border-radius: 50%; background: var(--amber); vertical-align: 1px; }
 .hi-msg.bad { color: var(--err-text); }
+.hi-sug { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 0 0 4px; font-size: var(--fs-s); color: var(--muted); }
+.hi-sug.is-ready { color: var(--text-soft); }
+.hi-sug b { font-weight: 700; color: var(--text); }
+.hi-ok { display: inline-flex; align-items: center; gap: 4px; color: var(--res-w); font-weight: 600; }
+.hi-ok svg { width: 14px; height: 14px; }
+.hi-trophy h3 > span { flex: 1; }
+.hi-drop { font-size: var(--fs-s) !important; color: var(--muted) !important; font-weight: 600 !important; }
+.hi-addcomp select { max-width: 22em; background: var(--surface) !important; }
+.hi-cfields { display: grid; gap: 8px; flex: 1 1 12em; min-width: 0; }
+.hi-cfields .hi-name { max-width: none; }
+.hi-src { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+.hi-src span { white-space: nowrap; }
+.hi-src select { flex: 1; min-width: 0; }
+#hi-trophies .hi-setrow { flex-wrap: nowrap; align-items: center; }
+#hi-trophies .hi-tools { align-self: center; }
+@media (max-width: 480px) { #hi-trophies .hi-setrow { flex-wrap: wrap; } }
+.hi-newseason .hi-strip { margin: 0; }
+.hi-card .btn.hi-btn2 { width: auto; background: none; border: 1px solid var(--line); color: var(--text); box-shadow: none; display: inline-flex; align-items: center; gap: 6px; }
+@media (hover: hover) { .hi-card .btn.hi-btn2:hover { background: var(--surface-hover); filter: none; box-shadow: none; } }
+.hi-card .btn.hi-btn2 svg { width: 16px; height: 16px; }
+#hi-seasons > .hi-add { padding-top: 12px; border-top: 1px solid var(--line); }
 /* Editor -> History (1.46.0): a Seasons card of rows that open into a form, and a Trophies & past teams card for the set-up. */
 .hi-card { margin: 0 0 16px; padding: 16px 0 0; overflow: hidden; }
 .hi-head { padding: 0 16px; }
@@ -609,6 +656,14 @@ span.hi-pic svg { width: 45%; height: 45%; }
 .fx-v { color: var(--faint); font: 700 var(--fs-s) var(--font); text-transform: uppercase; }
 .fx-ko { display: grid; gap: 4px; color: var(--muted); font: 600 var(--fs-xs) var(--font); text-transform: uppercase; letter-spacing: .05em; }
 .fx-ko input { width: 100%; font-weight: 500; text-transform: none; letter-spacing: 0; }
+/* A match's name ("Game 1") and a side typed as words until the club is known ("Winner Game 1"), 1.57.0 */
+.fx-title { display: grid; gap: 4px; color: var(--muted); font: 600 var(--fs-xs) var(--font); text-transform: uppercase; letter-spacing: .05em; }
+.fx-title input { width: 100%; font-weight: 600; text-transform: none; letter-spacing: 0; }
+.fx-side { display: grid; gap: 6px; min-width: 0; }
+.fx-row .fx-teams:has(.fx-side) { grid-template-columns: minmax(0, 1fr); gap: 4px; }   /* words need the width: home over away */
+.fx-row .fx-teams:has(.fx-side) > .fx-v { justify-self: center; }
+.fx-side select { width: 100%; min-width: 0; color: var(--muted); font-weight: 500; }
+.fx-side input { width: 100%; min-width: 0; font-weight: 600; border-style: dashed; }
 .fx-row .fx-kits { flex: none; display: grid; gap: 6px; }
 .fx-row .fx-btns { margin-top: 2px; }
 .fx-row > select[data-k="stage"] { width: 100%; }

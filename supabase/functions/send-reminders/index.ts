@@ -69,6 +69,8 @@ type Row = { user_id: string; email: string; name: string; kind: string; key: st
 type Season = { teams: any[]; players: any[]; fixtures: any[] };
 
 const teamName = (s: Season | null, code: string) => s?.teams.find(t => t.code === code)?.name || code;
+// A side of a match: its club, or the office's words while a final's club isn't known yet ("Winner Game 1", migration 0115).
+const sideName = (s: Season | null, f: any, k: 'home' | 'away') => (f[k] ? teamName(s, f[k]) : f[`${k}_label`] || 'To be decided');
 const fixtureOf = (s: Season | null, club: string, week: number) =>
   s?.fixtures.find(f => f.week === week && (f.home === club || f.away === club)) || null;
 const kickoff = (f: any) => new Date(f.starts_at);
@@ -79,7 +81,7 @@ async function loadSeason(admin: any): Promise<Season | null> {
   const [clubs, players, fixtures, results] = await Promise.all([
     admin.from('clubs').select('code, name'),
     admin.from('players').select('id, name'),
-    admin.from('fixtures').select('id, week, home, away, starts_at, postponed').range(0, 1999),
+    admin.from('fixtures').select('id, week, home, away, home_label, away_label, starts_at, postponed').range(0, 1999),
     admin.from('results').select('fixture, summary').range(0, 1999),
   ]);
   if (clubs.error || players.error || fixtures.error || results.error) return null;
@@ -96,12 +98,13 @@ async function loadSeason(admin: any): Promise<Season | null> {
 async function compose(r: Row, s: Season | null, admin: any): Promise<Mail | null> {
   const first = esc(r.name.split(' ')[0]);
   const d = r.data;
+  const round = d.friendly ? 'your friendly' : `week ${d.week}`;   // 0129: a friendly's week number means nothing to a manager
   if (r.kind === 'deadline') {
     const fx = fixtureOf(s, d.club, d.week);
-    const vs = fx ? `${teamName(s, fx.home)} v ${teamName(s, fx.away)}` : `week ${d.week}`;
+    const vs = fx ? `${sideName(s, fx, 'home')} v ${sideName(s, fx, 'away')}` : round;
     return {
-      subject: `Pick your XI: week ${d.week} locks ${shortWhen(d.locks_at)}`,
-      heading: `Pick your XI for week ${d.week}`,
+      subject: `Pick your XI: ${round} locks ${shortWhen(d.locks_at)}`,
+      heading: `Pick your XI for ${round}`,
       lines: [`Hi ${first}, you haven’t submitted a team for <b>${esc(vs)}</b> yet.`,
         `Line-ups lock <b>${esc(when(d.locks_at))}</b>. If you don’t submit one, a random XI is picked for you.`],
       button: ['Pick your XI', `${SITE}club.html`],
@@ -119,15 +122,16 @@ async function compose(r: Row, s: Season | null, admin: any): Promise<Mail | nul
     const fx = fixtureOf(s, d.club, d.week);
     if (!fx) return null;
     const opp = fx.home === d.club ? fx.away : fx.home;
+    if (!opp) return null;   // the other side isn't known yet: no line-up to show
     const { data: sheet } = await admin.from('week_sheets').select('*').eq('week', d.week).eq('club', opp).maybeSingle();
     const names = new Map((s?.players || []).map((p: any) => [String(p.id), p.name]));
     const xi = sheet && Object.keys(sheet.lineup || {}).length
       ? `<b>${esc(sheet.formation || '')}</b>${sheet.random ? ' (picked at random: no team sheet submitted)' : ''}: ${Object.values(sheet.lineup).map(id => esc(names.get(String(id)) || '?')).join(', ')}`
       : 'No team sheet yet.';
     return {
-      subject: `Week ${d.week} line-ups are out`,
+      subject: `${d.friendly ? 'Friendly' : `Week ${d.week}`} line-ups are out`,
       heading: `${teamName(s, opp)}’s line-up`,
-      lines: [`Week ${d.week}: ${esc(teamName(s, fx.home))} v ${esc(teamName(s, fx.away))}.`, xi],
+      lines: [`${d.friendly ? 'Friendly' : `Week ${d.week}`}: ${esc(teamName(s, fx.home))} v ${esc(teamName(s, fx.away))}.`, xi],
       button: ['See both teams', `${SITE}home.html`],
     };
   }
@@ -145,8 +149,8 @@ async function compose(r: Row, s: Season | null, admin: any): Promise<Mail | nul
   if (r.kind === 'office_digest') {
     const clubs: string[] = d.clubs || [];
     return {
-      subject: `${clubs.length} club${clubs.length === 1 ? '' : 's'} without a team for week ${d.week}`,
-      heading: `Week ${d.week} locks ${shortWhen(d.locks_at)}`,
+      subject: `${clubs.length} club${clubs.length === 1 ? '' : 's'} without a team for ${d.friendly ? 'a friendly' : `week ${d.week}`}`,
+      heading: `${d.friendly ? 'A friendly' : `Week ${d.week}`} locks ${shortWhen(d.locks_at)}`,
       lines: [`These clubs haven’t picked a team yet: ${clubs.map(esc).join(', ')}.`],
       button: ['Open the Editor', `${SITE}editor.html#fixtures`],
     };

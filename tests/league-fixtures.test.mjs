@@ -171,3 +171,21 @@ test('a match simulated ahead of time shows nothing of its result before kick-of
   const over = rowHtml(fx('CCC', 'DDD', '2026-10-13', '19:30', done(3, 1, [{ team: 'DDD', card: 'red' }])), season, ctx(), {});
   assert.equal(count(over, /fx-reds/g), 1, 'a finished match still shows its red card');
 });
+
+test('a final before its teams are known shows the office words, a blank badge and the match name (1.57.0)', () => {
+  const f = { id: 'gf-tbc-tbc', week: 3, round: 'Finals', home: null, away: 'BBB', home_label: 'Winner Game 1', name: 'Game 3', date: '2026-10-27', time: '19:00' };
+  const html = rowHtml(f, season, ctx({ chance: () => { throw new Error('no chance for a side with no club'); } }));
+  assert.match(html, /Winner Game 1/);
+  assert.match(html, /crest is-tbc/);
+  assert.match(html, /fx-mname">Game 3</);
+  assert.match(html, /aria-label="Game 3: Winner Game 1 against BBB United"/);
+  assert.doesNotMatch(html, /undefined|null/);
+});
+
+test('rounds that share a code (the cup\'s and the league\'s finals) can all be reached', () => {
+  const ks = [[20, 'SF', 'Cup Semis', 'c'], [23, 'GF', 'Cup Final', 'c'], [29, 'EF', 'Elimination Finals'], [30, 'SF', 'Semi Finals'], [31, 'TP', 'Third Place'], [32, 'GF', 'Grand Final']];
+  const season = { teams: [], fixtures: ks.map(([week, stage, round, cup]) => ({ id: `x${week}`, week, round, stage, cup })), rounds: Object.fromEntries(ks.map(([w, code]) => [w, { code }])) };
+  const list = rounds(season);
+  assert.deepEqual(list.map(r => r.code), ['w20', 'w23', 'EF', 'SF', 'TP', 'GF']);
+  assert.equal(new Set(list.map(r => r.code)).size, list.length);
+});
