@@ -3,6 +3,21 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.66.0 (16 Dec 2026)
+
+Headlines: Season break friendlies, Transfer window open during friendlies
+
+### Added
+- Season break friendlies: 10 games from 22 to 29 December, three of them on Christmas Day, and every club plays at least once. Each game's line-ups lock an hour before its own kick-off.
+- Editor, Fixtures: a round can be a Friendly. It stays out of the table, stats, Stakes and bans: a red card there bans nobody, and nobody serves a ban there. Boosted Captains and items can't be used.
+
+### Changed
+- The transfer window stays open during friendlies. Only the two clubs playing have to wait, from their line-up lock until their game is over.
+- My club: the lock countdown is for your own next game, not another club's.
+- Reminder emails say "your friendly" instead of a week number, and a friendly's line-ups are only emailed to its two clubs.
+
+Database change: yes, `0129_friendlies.sql` (applied), and the `send-reminders` Edge Function (deployed).
+
 ## 1.65.2 (15 Dec 2026)
 ### Fixed
 - Matches start at the same moment for everyone, wherever they are. The site was treating Melbourne kick-off times as if they were in each viewer's own time zone, so someone on the Gold Coast saw a match start an hour late.

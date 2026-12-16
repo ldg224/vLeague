@@ -117,6 +117,7 @@ export function when(iso, now = new Date()) {
 export function windowText(w, now = new Date()) {
   const st = w?.status || 'closed';
   if (st === 'open') return w.closes_at ? `Window open, closes ${when(w.closes_at, now)}` : 'Window open';
+  if (st === 'round' && w.friendly) return 'Window paused for you during your friendly';   // 0129: the other clubs carry on
   if (st === 'round') return `Window paused while ${w.round_week ? `round ${w.round_week}` : 'a round'} is played`;
   if (st === 'not_yet') return w.opens_at ? `Window opens ${when(w.opens_at, now)}` : 'Window opens soon';
   return 'Window closed';
@@ -136,12 +137,14 @@ export const keepPicks = (ids, squad) => { const at = new Set((squad || []).map(
 export const moveStatus = (st, kind) => st?.moves?.[kind] || st?.window?.status || 'closed';
 export const FINALS = 'Squads are locked for the finals. Moves start again next season.';
 // What a waiting move waits for, to finish "goes through when …".
-export const waitsFor = status => (status === 'round' ? 'the round ends' : 'the window opens');
+export const waitsFor = (status, friendly = false) => (status === 'round' ? (friendly ? 'the friendly ends' : 'the round ends') : 'the window opens');
+// Why a move waits, to start a sentence.
+export const waitsBecause = (status, friendly = false) => (status === 'round' ? (friendly ? 'A friendly is being played' : 'A round is being played') : 'The window isn’t open');
 // Why nothing can be done now, or null when the window is open.
 export function windowReason(w) {
   const st = w?.status || 'closed';
   if (st === 'open') return null;
-  if (st === 'round') return 'No moves while a round is being played.';
+  if (st === 'round') return w.friendly ? 'No moves during your friendly.' : 'No moves while a round is being played.';
   if (st === 'not_yet') return 'The transfer window is not open yet.';
   return 'The transfer window is closed.';
 }

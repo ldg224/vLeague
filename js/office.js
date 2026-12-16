@@ -17,7 +17,7 @@ import { icon } from './icons.js';
 import { portrait } from './portrait.js';
 import { plink } from './player-link.js';
 import { loadPlayers, forgetPlayers } from './players-data.js';
-import { moveStatus, waitsFor, FINALS, POSITIONS, POS_NAME, NEED, money, bill, rulesFrom, rosterOf, check, after, need, windowText, windowReason, windowFromSettings, keepPicks, tradeView, fairness, when, penaltyPoints, penaltyChange, LADDER, pts, DEFAULT_LIMIT, squadAfter, withFees, releaseFee, FEE_PCT } from './office-model.js';
+import { moveStatus, waitsFor, waitsBecause, FINALS, POSITIONS, POS_NAME, NEED, money, bill, rulesFrom, rosterOf, check, after, need, windowText, windowReason, windowFromSettings, keepPicks, tradeView, fairness, when, penaltyPoints, penaltyChange, LADDER, pts, DEFAULT_LIMIT, squadAfter, withFees, releaseFee, FEE_PCT } from './office-model.js';
 import { sortRows, clickSort, sortHead, sortBar } from './sort-table.js';
 import { overall } from './names.js';
 import { accentFor, onColour, isHex } from './club-colour.js';
@@ -48,6 +48,7 @@ const cap = () => Number(S.st?.cap ?? 125000);
 const limit = () => Number(S.st?.over_limit ?? DEFAULT_LIMIT);   // how far over the cap a club may go (0092)
 const rules = () => rulesFrom(S.st?.roster);
 const win = () => S.st?.window || { status: 'closed' };
+const friendlyOn = () => Boolean(win().friendly);   // this club's own friendly is on (0129)
 const statusOf = kind => moveStatus(S.st, kind);   // 0125: releases any time, signings and trades by the window (signings any time if the office says so)
 const waiting = kind => statusOf(kind) !== 'open';   // 0093: a move made now waits in the queue
 const locked = () => (statusOf('release') === 'finals' ? FINALS : '');
@@ -350,7 +351,7 @@ function marketTab() {
     if (ui.confirm?.kind === 'sign' && ui.confirm.id === p.id) {
       const a = after({ squad: mine, cap: cap(), inn: [p] });
       return { p, on: true, below: confirmBody(`sign-${p.id}`, `Sign ${esc(p.name)}?`,
-        `${q ? `${statusOf('sign') === 'round' ? 'A round is being played' : 'The window isn’t open'}, so this waits and goes through when ${waitsFor(statusOf('sign'))}, if he is still a free agent then (first come, first served). ` : ''}His wage is ${money(p.value)}. ${q && outs.length + ins.length ? 'Counting your other waiting moves, your' : 'Your'} wage bill goes to <b>${money(a.bill)}</b>, ${a.over ? `<b class="of-over">${money(a.bill - cap())} over the cap</b>` : `<b>${money(a.room)}</b> room left`}. ${penaltyLine(bill(squadOf(S.my)), a.bill)}`,
+        `${q ? `${waitsBecause(statusOf('sign'), friendlyOn())}, so this waits and goes through when ${waitsFor(statusOf('sign'), friendlyOn())}, if he is still a free agent then (first come, first served). ` : ''}His wage is ${money(p.value)}. ${q && outs.length + ins.length ? 'Counting your other waiting moves, your' : 'Your'} wage bill goes to <b>${money(a.bill)}</b>, ${a.over ? `<b class="of-over">${money(a.bill - cap())} over the cap</b>` : `<b>${money(a.room)}</b> room left`}. ${penaltyLine(bill(squadOf(S.my)), a.bill)}`,
         q ? 'Queue the signing' : 'Sign player', `data-of="sign" data-id="${esc(p.id)}"`) };
     }
     const off = why(p);
@@ -369,7 +370,7 @@ function marketTab() {
       <label class="dr-max"><span>Max $</span><input type="number" inputmode="numeric" min="0" step="500" data-f="max" placeholder="Any" aria-label="Maximum wage" value="${esc(f.max)}"></label>
       ${S.my ? `<label class="dr-fit"><input type="checkbox" data-f="fit"${f.fit ? ' checked' : ''}><span>Fits my squad</span></label>` : ''}</div>
     ${sortChips('market')}
-    ${!S.my ? '' : locked() ? hint('lock', FINALS) : q ? hint('clock', `${statusOf('sign') === 'round' ? 'A round is being played' : esc(windowText(win()))}. Signings you make now wait and go through when ${waitsFor(statusOf('sign'))}, first come, first served.`) : ''}${S.my && !locked() ? marketHint(mine, q ? outs.length + ins.length : 0) : ''}
+    ${!S.my ? '' : locked() ? hint('lock', FINALS) : q ? hint('clock', `${statusOf('sign') === 'round' ? waitsBecause('round', friendlyOn()) : esc(windowText(win()))}. Signings you make now wait and go through when ${waitsFor(statusOf('sign'), friendlyOn())}, first come, first served.`) : ''}${S.my && !locked() ? marketHint(mine, q ? outs.length + ins.length : 0) : ''}
     ${playerTable('market', rows, f.fit ? 'Nobody here fits your squad right now. Turn off Fits my squad to see everyone.' : 'No free agents match.', Boolean(S.my))}
   </section>`;
 }
@@ -431,8 +432,8 @@ function offerRow(o, dir) {
   if (asked === 'accept') {
     const mine = squadOf(S.my), a = after({ squad: mine, cap: cap(), out: youGive, inn: youGet });
     confirm = confirmBody(key, `Accept ${esc(clubName(other))}’s offer?`,
-      `${q ? `${statusOf('trade') === 'round' ? 'A round is being played' : 'The window isn’t open'}, so the trade waits and goes through when ${waitsFor(statusOf('trade'))} (checked again then). After that your` : 'The players move now. Your'} wage bill goes from ${money(bill(mine))} to <b>${money(a.bill)}</b>, ${a.over ? `<b class="of-over">${money(a.bill - cap())} over the cap</b>` : `<b>${money(a.room)}</b> room`}. ${penaltyLine(bill(mine), a.bill)}`,
-      q ? `Accept (waits until ${waitsFor(statusOf('trade'))})` : 'Accept trade', `data-of="accept" data-id="${o.id}"`);
+      `${q ? `${waitsBecause(statusOf('trade'), friendlyOn())}, so the trade waits and goes through when ${waitsFor(statusOf('trade'), friendlyOn())} (checked again then). After that your` : 'The players move now. Your'} wage bill goes from ${money(bill(mine))} to <b>${money(a.bill)}</b>, ${a.over ? `<b class="of-over">${money(a.bill - cap())} over the cap</b>` : `<b>${money(a.room)}</b> room`}. ${penaltyLine(bill(mine), a.bill)}`,
+      q ? `Accept (waits until ${waitsFor(statusOf('trade'), friendlyOn())})` : 'Accept trade', `data-of="accept" data-id="${o.id}"`);
   } else if (asked === 'reject') {
     confirm = confirmBody(key, `Reject ${esc(clubName(other))}’s offer?`, 'The offer closes and nobody moves. Your wage bill stays the same. To change the deal instead, use Counter.',
       'Reject offer', `data-of="reject" data-id="${o.id}"`);
@@ -558,13 +559,13 @@ function render() {
 async function act(key, fn, okText, noteKey) {
   if (ui.busy) return;
   ui.busy = true; ui.err = null; main.classList.add('of-busy');
-  let done = false;
-  try { await fn(); done = true; } catch (e) { ui.err = { key, text: explain(e) }; }
+  let done = false, out;
+  try { out = await fn(); done = true; } catch (e) { ui.err = { key, text: explain(e) }; }
   if (done) {
     ui.confirm = null;
     let fresh = true;
     try { await load(); } catch { fresh = false; }   // the move went through either way: a failed reload is not an error with the move
-    ui.note = { key: noteKey, text: okText() + (fresh ? '' : ' The page didn’t refresh: reload it to see the change.') };   // built after the reload, so it reads the new numbers
+    ui.note = { key: noteKey, text: okText(out) + (fresh ? '' : ' The page didn’t refresh: reload it to see the change.') };   // built after the reload, so it reads the new numbers
   }
   ui.busy = false; main.classList.remove('of-busy');
   render();
@@ -598,7 +599,7 @@ main.addEventListener('click', e => {
   const nameOf = pid => playerById(pid)?.name || 'The player';
   if (['ask-release', 'ask-sign', 'ask-accept', 'ask-reject'].includes(k)) { ui.confirm = { kind: k.slice(4), id }; ui.err = null; ui.note = null; ui.focus = 'confirm'; return render(); }
   if (k === 'cancel') { closeConfirm(); return render(); }
-  const kindOf = { release: 'release', sign: 'sign', accept: 'trade' }[k], q = kindOf ? waiting(kindOf) : false, until = waitsFor(statusOf(kindOf));   // 0093: decided before the move, since the reload may change it
+  const kindOf = { release: 'release', sign: 'sign', accept: 'trade' }[k], q = kindOf ? waiting(kindOf) : false, until = waitsFor(statusOf(kindOf), friendlyOn());   // 0093: decided before the move, since the reload may change it
   if (k === 'release') return act(`rel-${id}`, () => api.release(id), () => (q ? `${nameOf(id)}’s release is waiting. It goes through when ${until}.` : `${nameOf(id)} released. He is a free agent now.`), 'squad');
   if (k === 'sign') return act(`sign-${id}`, () => api.sign(id), () => (q ? `Signing ${nameOf(id)} is waiting. It goes through when ${until}, if he is still a free agent.` : `${nameOf(id)} signed. Your wage bill is ${money(bill(squadOf(S.my)))}.`), 'market');
   if (k === 'qcancel') return act(`q-${id}`, () => api.queueCancel(Number(id)), () => 'Taken back. That move won’t go through.', 'squad');
@@ -616,7 +617,7 @@ main.addEventListener('click', e => {
     return act('trade', () => (t.counter ? api.counter(t.counter, t.give, t.get) : api.offer(t.other, t.give, t.get)),
       () => { ui.trade = { other: t.other, give: [], get: [], counter: null }; return `${t.counter ? 'Counter-offer' : 'Offer'} sent to ${clubName(t.other)}. It shows under Offers until they answer.`; }, 'trade');
   }
-  if (k === 'accept') return act(`offer-${id}`, () => api.respond(Number(id), true), () => (q ? `Trade agreed. It goes through when ${until}.` : 'Trade done. The players have moved.'), 'offers');
+  if (k === 'accept') return act(`offer-${id}`, () => api.respond(Number(id), true), out => (q ? `Trade agreed. It goes through when ${until}.` : out === null ? 'Trade agreed. It goes through when their friendly ends.' : 'Trade done. The players have moved.'), 'offers');
   if (k === 'reject') return act(`offer-${id}`, () => api.respond(Number(id), false), () => 'Offer rejected.', 'offers');
   if (k === 'withdraw') return act(`offer-${id}`, () => api.withdraw(Number(id)), () => 'Offer withdrawn.', 'offers');
   if (k === 'counter') {

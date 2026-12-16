@@ -23,7 +23,7 @@ export function fixturesView() {
 
 const TEST_WEEK = 99;   // test matches live here (js/simulate.js); they never count as part of the season
 const LOCKS = [[0, 'At the first kick-off'], [30, '30 minutes'], [60, '1 hour'], [180, '3 hours'], [360, '6 hours'], [720, '12 hours'], [1440, '1 day'], [2880, '2 days'], [4320, '3 days'], [10080, '1 week']];
-const KINDS = [['regular', 'Regular'], ['preseason', 'Preseason'], ['special', 'Special'], ['finals', 'Finals']];   // Preseason: its own purple table and stats, never the real season (js/preseason.js)
+const KINDS = [['regular', 'Regular'], ['preseason', 'Preseason'], ['special', 'Special'], ['friendly', 'Friendly'], ['finals', 'Finals']];   // Preseason: its own purple table and stats, never the real season (js/preseason.js)
 const STAGES = [['', 'Regular'], ['EF', 'Elimination final'], ['SF', 'Semi-final'], ['TP', 'Third place final'], ['GF', 'Grand Final']];
 // A cup match (S-51, db 0099): a group match is a league match that also counts for its cup group; a semi-final or Final is cup-only and never counts for the table.
 const CUP_STAGES = [['', 'Group match'], ['SF', 'Semi-final'], ['GF', 'Final']];
@@ -96,7 +96,7 @@ export async function mountFixtures(ctx) {
   }
 
   const real = () => fixtures.filter(f => f.week !== TEST_WEEK);
-  const isPre = w => round(w).kind === 'preseason';
+  const isPre = w => ['preseason', 'friendly'].includes(round(w).kind);   // a friendly is outside the season too
   const counted = () => real().filter(f => !isPre(f.week) && teamsIn(f));   // the real season: preseason games don't count towards who has played whom, home and away, or byes   // the season, without any test match
   const model = () => {
     const weeks = R.weekNumbers(fixtures, rounds), labels = R.roundLabels(weeks, rounds);
@@ -106,7 +106,7 @@ export async function mountFixtures(ctx) {
   // Who sat out each round: the byes written down, plus any club missing from a round that has matches.
   const byeMap = () => {
     const out = new Map([...R.byeMapOf(rounds)].map(([w, s]) => [w, new Set(s)]));
-    for (const w of new Set(real().map(f => f.week))) {
+    for (const w of new Set(real().filter(f => round(f.week).kind !== 'friendly').map(f => f.week))) {
       const playing = new Set(real().filter(f => f.week === w).flatMap(f => [f.home, f.away]));
       const set = out.get(w) || new Set();
       codes().filter(c => !playing.has(c)).forEach(c => set.add(c));
@@ -276,7 +276,7 @@ export async function mountFixtures(ctx) {
     const playing = new Set(list.flatMap(f => [f.home, f.away])), resting = active().filter(c => !playing.has(c.code));
     const warn = warnings(list), isOpen = open.has(w) || (nextUp === w && !open.has(-w));
     return `<details class="fx-round${locked ? ' is-locked' : ''}${r.kind === 'preseason' ? ' is-pre' : ''}" data-week="${w}" ${isOpen ? 'open' : ''}>
-      <summary>${w === TEST_WEEK ? '' : `<span class="fx-grip" role="button" tabindex="${locked ? -1 : 0}" draggable="${!locked}" data-grip="${w}" aria-disabled="${locked}" aria-label="Move ${esc(L.label)}: drag onto another round, or press the up and down arrow keys" title="${locked ? 'Locked: this round can’t be moved' : 'Drag to reorder the rounds'}">${icon('grip-vertical')}</span>`}<b>${esc(L.label)}</b> <span>${esc(span)} · ${list.length ? `${done} of ${list.length} played` : 'no matches'}</span>${locked ? '<span class="ed-pill approved">Locked</span>' : ''}${r.kind === 'preseason' ? '<span class="ed-pill fx-pre">Preseason</span>' : r.counts_for_ladder === false && w !== TEST_WEEK ? '<span class="ed-pill warn">Not on the table</span>' : ''}${lookPicker({ scope: 'round', id: w, looks, value: r.look || 'classic' })}</summary>
+      <summary>${w === TEST_WEEK ? '' : `<span class="fx-grip" role="button" tabindex="${locked ? -1 : 0}" draggable="${!locked}" data-grip="${w}" aria-disabled="${locked}" aria-label="Move ${esc(L.label)}: drag onto another round, or press the up and down arrow keys" title="${locked ? 'Locked: this round can’t be moved' : 'Drag to reorder the rounds'}">${icon('grip-vertical')}</span>`}<b>${esc(L.label)}</b> <span>${esc(span)} · ${list.length ? `${done} of ${list.length} played` : 'no matches'}</span>${locked ? '<span class="ed-pill approved">Locked</span>' : ''}${r.kind === 'preseason' ? '<span class="ed-pill fx-pre">Preseason</span>' : r.kind === 'friendly' ? '<span class="ed-pill">Friendly</span>' : r.counts_for_ladder === false && w !== TEST_WEEK ? '<span class="ed-pill warn">Not on the table</span>' : ''}${lookPicker({ scope: 'round', id: w, looks, value: r.look || 'classic' })}</summary>
       <div class="fx-body">
         <p class="fx-lock">${esc(lockText(w, list))}${locked ? ' <button class="btn ghost small" type="button" data-act="unlock">Unlock line-ups</button>' : deadlines.has(w) ? ' <button class="btn" type="button" data-act="lock-now">Lock line-ups now</button>' : ''}</p>
         <div class="fx-cards">${list.map(f => matchRow(f, r)).join('') || '<p class="quiet">No matches yet. Add one below.</p>'}</div>
@@ -289,7 +289,7 @@ export async function mountFixtures(ctx) {
             <label>Name <input data-r="name" value="${esc(r.name || '')}" placeholder="Optional, for example Derby Day" maxlength="40"></label>
             <label>Type <select data-r="kind">${opts(KINDS, r.kind)}</select></label>
             <label>Lock line-ups <select data-r="lock_minutes_before">${opts(LOCKS, r.lock_minutes_before)}</select> before the first match</label>
-            <label class="fx-check"><input type="checkbox" data-r="counts_for_ladder" ${r.counts_for_ladder === false || r.kind === 'preseason' ? '' : 'checked'} ${hasLadder && r.kind !== 'preseason' ? '' : 'disabled'}> Counts for the table${r.kind === 'preseason' ? ' (a preseason round has its own table)' : ''}</label>
+            <label class="fx-check"><input type="checkbox" data-r="counts_for_ladder" ${r.counts_for_ladder === false || isPre(w) ? '' : 'checked'} ${hasLadder && !isPre(w) ? '' : 'disabled'}> Counts for the table${r.kind === 'preseason' ? ' (a preseason round has its own table)' : ''}</label>
             <label class="fx-check"><input type="checkbox" data-r="numbered" ${r.numbered ? 'checked' : ''} ${hasRoster ? '' : 'disabled'}> Has a round number</label>
             <label>Move the whole round to <input type="date" data-k="date" value="${esc(first ? dateOf(first) : '')}"></label>
             <span><button class="btn small" type="button" data-act="round-date">Move</button></span>

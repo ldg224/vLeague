@@ -98,12 +98,13 @@ async function loadSeason(admin: any): Promise<Season | null> {
 async function compose(r: Row, s: Season | null, admin: any): Promise<Mail | null> {
   const first = esc(r.name.split(' ')[0]);
   const d = r.data;
+  const round = d.friendly ? 'your friendly' : `week ${d.week}`;   // 0129: a friendly's week number means nothing to a manager
   if (r.kind === 'deadline') {
     const fx = fixtureOf(s, d.club, d.week);
-    const vs = fx ? `${sideName(s, fx, 'home')} v ${sideName(s, fx, 'away')}` : `week ${d.week}`;
+    const vs = fx ? `${sideName(s, fx, 'home')} v ${sideName(s, fx, 'away')}` : round;
     return {
-      subject: `Pick your XI: week ${d.week} locks ${shortWhen(d.locks_at)}`,
-      heading: `Pick your XI for week ${d.week}`,
+      subject: `Pick your XI: ${round} locks ${shortWhen(d.locks_at)}`,
+      heading: `Pick your XI for ${round}`,
       lines: [`Hi ${first}, you haven’t submitted a team for <b>${esc(vs)}</b> yet.`,
         `Line-ups lock <b>${esc(when(d.locks_at))}</b>. If you don’t submit one, a random XI is picked for you.`],
       button: ['Pick your XI', `${SITE}club.html`],
@@ -128,9 +129,9 @@ async function compose(r: Row, s: Season | null, admin: any): Promise<Mail | nul
       ? `<b>${esc(sheet.formation || '')}</b>${sheet.random ? ' (picked at random: no team sheet submitted)' : ''}: ${Object.values(sheet.lineup).map(id => esc(names.get(String(id)) || '?')).join(', ')}`
       : 'No team sheet yet.';
     return {
-      subject: `Week ${d.week} line-ups are out`,
+      subject: `${d.friendly ? 'Friendly' : `Week ${d.week}`} line-ups are out`,
       heading: `${teamName(s, opp)}’s line-up`,
-      lines: [`Week ${d.week}: ${esc(teamName(s, fx.home))} v ${esc(teamName(s, fx.away))}.`, xi],
+      lines: [`${d.friendly ? 'Friendly' : `Week ${d.week}`}: ${esc(teamName(s, fx.home))} v ${esc(teamName(s, fx.away))}.`, xi],
       button: ['See both teams', `${SITE}home.html`],
     };
   }
@@ -148,8 +149,8 @@ async function compose(r: Row, s: Season | null, admin: any): Promise<Mail | nul
   if (r.kind === 'office_digest') {
     const clubs: string[] = d.clubs || [];
     return {
-      subject: `${clubs.length} club${clubs.length === 1 ? '' : 's'} without a team for week ${d.week}`,
-      heading: `Week ${d.week} locks ${shortWhen(d.locks_at)}`,
+      subject: `${clubs.length} club${clubs.length === 1 ? '' : 's'} without a team for ${d.friendly ? 'a friendly' : `week ${d.week}`}`,
+      heading: `${d.friendly ? 'A friendly' : `Week ${d.week}`} locks ${shortWhen(d.locks_at)}`,
       lines: [`These clubs haven’t picked a team yet: ${clubs.map(esc).join(', ')}.`],
       button: ['Open the Editor', `${SITE}editor.html#fixtures`],
     };

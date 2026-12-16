@@ -101,6 +101,10 @@ export function roundLabels(weeks, rounds) {
       out.set(w, { no: code, code, numbered: true, preseason: true, name, label: name ? `Round ${code} · ${name}` : `Round ${code}`, short: code });
       continue;
     }
+    if (r.kind === 'friendly') {   // a season break friendly: its name only, never a number
+      out.set(w, { no: null, code: null, numbered: false, friendly: true, name, label: name || 'Friendly', short: 'F' });
+      continue;
+    }
     const fin = r.numbered === false || r.kind === 'finals' ? finalCode(r) : null;
     if (fin) {
       out.set(w, { no: fin, code: fin, numbered: false, finals: true, name, label: name || ({ GF: 'Grand Final', EF: 'Elimination finals', TP: 'Third place final' })[fin] || 'Semi-finals', short: fin });

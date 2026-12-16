@@ -167,8 +167,20 @@ export function byDate(season, ctx, arg) {
   return `${arrows(esc(rangeLabel(from, to)), prev, next, 'week')}${rest}<ul class="fx-list">${body}</ul>`;
 }
 
+// Week numbers in order, except that a friendly (numbered after the season's last round) goes where its date puts it.
+function weekOrder(season) {
+  const list = season.fixtures.filter(f => !f.test && f.week != null), sorted = fs => [...new Set(fs.map(f => f.week))].sort((a, b) => a - b);
+  const first = w => Math.min(...list.filter(f => f.week === w && kickoff(f)).map(f => +kickoff(f)));   // Infinity without a date
+  const weeks = sorted(list.filter(f => !f.friendly));
+  for (const w of sorted(list.filter(f => f.friendly)).sort((a, b) => first(a) - first(b))) {
+    const at = weeks.findIndex(x => first(x) > first(w));
+    weeks.splice(at < 0 ? weeks.length : at, 0, w);
+  }
+  return weeks;
+}
+
 export function rounds(season) {
-  const weeks = [...new Set(season.fixtures.filter(f => !f.test && f.week != null).map(f => f.week))].sort((a, b) => a - b);
+  const weeks = weekOrder(season);
   // `code` goes in the address (#fixtures/round/P1, /round/1, /round/SF): the round code, or w<week> for a round without one
   // two rounds can share a code (the Summer Cup's semi-finals and the league's are both SF): the league's keeps it, any other goes by w<week>, so every round can be reached
   const raw = w => season.rounds?.[w]?.code, isCup = w => season.fixtures.filter(f => f.week === w && !f.test).every(f => f.cup && f.stage);

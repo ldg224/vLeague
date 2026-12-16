@@ -69,7 +69,7 @@ export async function loadSeason() {
   const labels = roundLabels(weekNumbers(fx.data, rd.data || []), rd.data || []);
   const lookOf = f => f.look || windowLook.get(f.window_id) || rounds.get(f.week)?.look || 'classic';   // the match's own look, else its window's, else its round's (1.17)
   return {
-    looks, rounds: Object.fromEntries([...labels].map(([w, l]) => [w, { label: l.label, short: l.short, code: l.code, numbered: l.numbered, no: l.no, name: l.name, ...(rounds.get(w)?.kind === 'preseason' ? { preseason: true } : {}) }])),
+    looks, rounds: Object.fromEntries([...labels].map(([w, l]) => [w, { label: l.label, short: l.short, code: l.code, numbered: l.numbered, no: l.no, name: l.name, ...(rounds.get(w)?.kind === 'preseason' ? { preseason: true } : {}), ...(rounds.get(w)?.kind === 'friendly' ? { friendly: true } : {}) }])),
     season: 1, league: 'vLeague', live_minutes: 60, points: { win: 3, draw: 1, loss: 0 }, news: [], players,
     adjustments: (adj || []).map(a => ({ team: a.club, points: Number(a.points) || 0, reason: a.reason })),
     cap: capRow?.cap != null ? { cap: Number(capRow.cap), over_limit: Number(capRow.over_limit ?? 30000) } : null,
@@ -81,7 +81,7 @@ export async function loadSeason() {
       groups: (cupGroups || []).filter(g => g.cup === x.key).reduce((o, g) => { (o[g.grp] ??= []).push(g.club); return o; }, {}) })),
     teams: cl.data.map(x => ({ code: x.code, name: x.name, short_name: x.short_name, colour: x.colour || '#475569', manager: x.manager_name || '',
       ...(x.status === 'withdrawn' || x.status === 'pending' ? { withdrawn: true } : {}) })),
-    fixtures: fx.data.map(f => ({ id: f.id, week: f.week, ...(f.week === 99 ? { test: true } : {}), look: lookOf(f), round: labels.get(f.week).label, ...(rounds.get(f.week)?.counts_for_ladder === false || rounds.get(f.week)?.kind === 'preseason' ? { exhibition: true } : {}), ...(rounds.get(f.week)?.kind === 'preseason' ? { preseason: true } : {}), ...(labels.get(f.week).name ? { round_name: labels.get(f.week).name } : {}), home: f.home, away: f.away, ...(f.name ? { name: f.name } : {}), ...(!f.home ? { home_label: f.home_label || 'To be decided' } : {}), ...(!f.away ? { away_label: f.away_label || 'To be decided' } : {}), ...(f.starts_at ? { starts_at: f.starts_at, ...localParts(f.starts_at) } : {}),
+    fixtures: fx.data.map(f => ({ id: f.id, week: f.week, ...(f.week === 99 ? { test: true } : {}), look: lookOf(f), round: labels.get(f.week).label, ...(rounds.get(f.week)?.counts_for_ladder === false || ['preseason', 'friendly'].includes(rounds.get(f.week)?.kind) ? { exhibition: true } : {}), ...(rounds.get(f.week)?.kind === 'preseason' ? { preseason: true } : {}), ...(rounds.get(f.week)?.kind === 'friendly' ? { friendly: true } : {}), ...(labels.get(f.week).name ? { round_name: labels.get(f.week).name } : {}), home: f.home, away: f.away, ...(f.name ? { name: f.name } : {}), ...(!f.home ? { home_label: f.home_label || 'To be decided' } : {}), ...(!f.away ? { away_label: f.away_label || 'To be decided' } : {}), ...(f.starts_at ? { starts_at: f.starts_at, ...localParts(f.starts_at) } : {}),
       ...(f.stage ? { stage: f.stage } : {}), ...(f.cup ? { cup: f.cup, cup_name: (cupRows || []).find(x => x.key === f.cup)?.name || 'Summer Cup' } : {}), ...(f.postponed ? { postponed: true } : {}), ...(result.has(f.id) ? { result: result.get(f.id) } : {}) })),
   };
 }

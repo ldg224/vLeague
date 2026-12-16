@@ -59,15 +59,16 @@ const stamp = f => `${f.date || ''}T${f.time || ''}`;
 // game left is held for next season's preseason and never touches the real season (user, 4 Nov 2026).
 // The ban goes with the player (S-56): it is served in the first game after the card of whichever club he is at by then, and a free agent
 // serves it once he signs. season.moves says who went where ([{ at, player, to }], oldest first; none = he never moved).
+// A friendly is outside all of it: a card there bans nobody, and no ban is served there (user, 16 Dec 2026).
 // Returns Map(fixture id -> [{ player, name, reason }]).
 export function suspensions(season) {
   const out = new Map();
-  const played = season.fixtures.filter(f => f.date && !f.postponed && !f.test);
+  const played = season.fixtures.filter(f => f.date && !f.postponed && !f.test && !f.friendly);
   const games = [false, true].map(pre => played.filter(f => Boolean(f.preseason) === pre).sort((a, b) => stamp(a).localeCompare(stamp(b))));
   const clubAt = (id, team, from, to) => (season.moves || []).filter(m => m.player === String(id) && m.at > from && m.at <= to).reduce((_, m) => m.to, team);
   const owner = id => season.players.find(p => String(p.id) === String(id))?.team;
   for (const f of season.fixtures) {
-    if (!f.result || !f.date || f.test) continue;
+    if (!f.result || !f.date || f.test || f.friendly) continue;
     for (const c of f.result.cards || []) {
       if (c.card !== 'red' && c.card !== 'second_yellow') continue;
       const team = c.team || owner(c.player);

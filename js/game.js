@@ -171,7 +171,7 @@ async function run() {
     // results): N/A until they have played.
     const played = {};
     for (const f of season.fixtures) {
-      if (f.id === fx.id || f.test || !f.result || status(f, season, now) !== 'ft' || spoilerHidden(f, season)) continue;
+      if (f.id === fx.id || f.test || f.friendly || !f.result || status(f, season, now) !== 'ft' || spoilerHidden(f, season)) continue;
       for (const [pid, p] of Object.entries(f.result.players || {})) if (p.r != null) { const a = played[pid] ??= { sum: 0, n: 0 }; a.sum += p.r; a.n++; }
     }
     const avg = pid => { const a = played[pid]; return a ? { value: (a.sum / a.n).toFixed(1), n: a.n } : null; };

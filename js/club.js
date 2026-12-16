@@ -155,7 +155,8 @@ async function teamSheet(box, { club, squad, userId, season }) {
   // Boosted captain (S-33): off unless a round's submitted sheet has it or the manager turns it on for that round, so it never carries over to the next one.
   const BOOST_USES = allowRes.error || !(allowRes.data >= 5) ? 5 : allowRes.data, boostUsed = new Set((boostRes.error ? [] : boostRes.data || []).map(r => r.week)), boostPick = new Map();
   const boostWeek = () => { const rounds = upcoming(); return picking && rounds.some(r => r.week === pickWeek) ? pickWeek : rounds[0]?.week ?? null; };
-  const boostOn = week => week != null && Boolean(sheet.captain) && !boostRes.error && !season?.rounds?.[week]?.preseason && itemOf(week)?.item !== 'golden_captain' && (boostPick.has(week) ? boostPick.get(week) : Boolean(submitted.get(week)?.sheet?.boost));
+  const isFriendly = week => Boolean(season?.rounds?.[week]?.friendly);   // no Boosted Captain or items in a friendly (0129)
+  const boostOn = week => week != null && Boolean(sheet.captain) && !boostRes.error && !season?.rounds?.[week]?.preseason && !isFriendly(week) && itemOf(week)?.item !== 'golden_captain' && (boostPick.has(week) ? boostPick.get(week) : Boolean(submitted.get(week)?.sheet?.boost));
   // Match items (S-53, 0104): one item a match, picked for one round like the Boosted Captain and never carried over. Only the Golden Captain
   // can go in preseason, and it replaces the Boosted Captain. An item is spent only if it plays. The database has the last word.
   const PLAYER_ITEMS = ['sports_drink', 'golden_boots'];
@@ -168,7 +169,7 @@ async function teamSheet(box, { club, squad, userId, season }) {
     return k && ITEMS[k] ? { item: k, target: v[k] } : null;
   };
   const itemsLeft = (item, week) => (owned().find(g => g.item === item)?.count || 0) - itemUses.filter(u => u.item === item && u.week !== week).length;
-  const itemAllowed = (item, week) => item === 'golden_captain' || !season?.rounds?.[week]?.preseason;
+  const itemAllowed = (item, week) => !isFriendly(week) && (item === 'golden_captain' || !season?.rounds?.[week]?.preseason);
   const bootsOk = id => ['FWD', 'MID'].includes(byId.get(String(id))?.position);
   const itemReady = it => !it || (PLAYER_ITEMS.includes(it.item) ? it.target != null && Object.values(sheet.lineup).map(String).includes(String(it.target)) && (it.item !== 'golden_boots' || bootsOk(it.target))
     : it.item === 'golden_captain' ? Boolean(sheet.captain) : true);
@@ -262,7 +263,7 @@ async function teamSheet(box, { club, squad, userId, season }) {
   // Boosted captain (S-33): the switch for one round, in the captain's menu and on the submit panel. The database has the last word on the 5 uses (0082).
   function boostSwitch() {
     const week = boostWeek();
-    if (boostRes.error || week == null || season?.rounds?.[week]?.preseason) return '';
+    if (boostRes.error || week == null || season?.rounds?.[week]?.preseason || isFriendly(week)) return '';
     const on = boostOn(week), left = BOOST_USES - [...boostUsed].filter(w => w !== week).length, after = Math.max(0, left - (on ? 1 : 0));
     const why = itemOf(week)?.item === 'golden_captain' ? 'The Golden Captain is on for this round.' : !sheet.captain ? 'Pick a captain first.' : left <= 0 ? `You've used all ${BOOST_USES} this season.` : '';
     const pips = Array.from({ length: BOOST_USES }, (_, i) => `<i class="bc-pip${i < after ? ' on' : ''}">C</i>`).join('');
@@ -281,7 +282,7 @@ async function teamSheet(box, { club, squad, userId, season }) {
     $('#dlg-items-t', box).textContent = `Item for ${wk(week)}`;
     const row = g => {
       const on = it?.item === g.item, left = Math.max(0, itemsLeft(g.item, week) - (on ? 1 : 0));
-      const why = !itemAllowed(g.item, week) ? 'Not in preseason' : !on && itemsLeft(g.item, week) <= 0 ? 'All used' : '';
+      const why = !itemAllowed(g.item, week) ? (isFriendly(week) ? 'Not in friendlies' : 'Not in preseason') : !on && itemsLeft(g.item, week) <= 0 ? 'All used' : '';
       return `<li><button type="button" class="pk-row it-row" data-item="${esc(g.item)}" aria-pressed="${on}"${why ? ' disabled' : ''}>${itemSvg(g.item, 'it-pic')}<span class="pk-name">${esc(ITEMS[g.item].name)}<small>${esc(why || ITEMS[g.item].does)}</small></span><span class="it-left">${left} left</span></button></li>`;
     };
     const pick = it && PLAYER_ITEMS.includes(it.item) ? xiList().filter(x => it.item !== 'golden_boots' || bootsOk(x.p.id)) : null;
@@ -360,7 +361,7 @@ async function teamSheet(box, { club, squad, userId, season }) {
   const crestOf = code => (code === club.code && club.crest_path ? crestUrl(club.crest_path) : logoUrl(code));
 
   function drawDeadline(now = new Date()) {
-    const next = deadlines.find(d => new Date(d.locks_at) > now), el = $('#deadline', box);
+    const mine = upcoming(now)[0], next = mine ? { locks_at: mine.locks } : deadlines.find(d => !isFriendly(d.week) && new Date(d.locks_at) > now), el = $('#deadline', box);   // this club's next lock: a friendly's is its two clubs' only
     if (!next) { el.textContent = 'No deadline set'; return; }
     const at = new Date(next.locks_at), m = Math.ceil((at - now) / 60000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
     const count = d ? `${d} d ${h} h` : h ? `${h} h ${m % 60} min` : `${m} min`;
@@ -438,8 +439,8 @@ async function teamSheet(box, { club, squad, userId, season }) {
   // per round. A player who can't play now (banned for this game, or gone from the club) leaves his spot empty and marked.
   const openGaps = () => [...gaps.keys()].filter(sl => FORMATIONS[sheet.formation][sl] && !sheet.lineup[sl]).length;
   const lastRound = () => {
-    const next = upcoming()[0];
-    return [...submitted.values()].filter(s => s.sheet && (!next || s.week < next.week)).sort((a, b) => b.week - a.week)[0] || null;
+    const next = upcoming()[0], lockOf = w => +new Date(deadlines.find(d => d.week === w)?.locks_at || 0);   // by date: a friendly's week number is after the season's
+    return [...submitted.values()].filter(s => s.sheet && (!next || lockOf(s.week) < +next.locks)).sort((a, b) => lockOf(b.week) - lockOf(a.week))[0] || null;
   };
   function drawCopy() {
     const el = $('#copy', box); if (!el) return;
