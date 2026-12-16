@@ -200,11 +200,11 @@ function overviewHtml(club, season, ctx, fixtures, squad, won, sum) {
     </div>`;
 }
 
-// Players banned for the club's next game (red card or two yellows). Only finished matches count, and results hidden by spoiler-free mode stay out.
+// Players banned for the club's next game (red card or two yellows); a friendly serves no ban, so it isn't that game. Only finished matches count, and results hidden by spoiler-free mode stay out.
 function suspendedCard(club, season, ctx, squad) {
   if (!season) return '';
   const { now } = ctx, seen = { ...season, fixtures: season.fixtures.map(f => (status(f, season, now) === 'ft' && !ctx.hidden.has(f.id) ? f : { ...f, result: null })) };
-  const next = season.fixtures.filter(f => f.date && !f.postponed && !f.test && (f.home === club.code || f.away === club.code) && status(f, season, now) !== 'ft').sort(byKickoff)[0];
+  const next = season.fixtures.filter(f => f.date && !f.postponed && !f.test && !f.friendly && (f.home === club.code || f.away === club.code) && status(f, season, now) !== 'ft').sort(byKickoff)[0];
   const bans = next ? suspensions(seen).get(next.id) || [] : [];
   const who = b => squad.find(p => String(p.id) === String(b.player));
   const row = b => { const p = who(b); return `<li class="sus-row"><span class="sus-pic">${p ? portrait(p, club, undefined, true) : ''}</span>`

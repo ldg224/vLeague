@@ -2,7 +2,7 @@
 // S-46 "Use last week's line-up": copySheet turns a round's submitted sheet into the sheet to work on.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { FORMATIONS, copySheet, normaliseSheet } = await import('../js/pitch.js');
+const { FORMATIONS, copySheet, normaliseSheet, reshape } = await import('../js/pitch.js');
 
 const POS = ['GK', 'DEF', 'DEF', 'DEF', 'DEF', 'MID', 'MID', 'MID', 'FWD', 'FWD', 'FWD', 'GK', 'DEF', 'MID', 'FWD', 'MID'];
 const squad = POS.map((position, i) => ({ id: i + 1, name: `P${i + 1}`, position, offense: 50, defense: 50 }));
@@ -40,4 +40,13 @@ test('a player who cannot play now leaves his spot empty, and the captain armban
 test('no sheet to copy gives an ordinary default sheet and no gaps', () => {
   const { gaps } = copySheet(null, squad);
   assert.deepEqual(gaps, []);
+});
+
+// One sheet serves every round: a player suspended for the next one keeps a spot he was given, but never fills an empty one by himself.
+test('a suspended player stays where the manager put him, and is never used to fill a gap', () => {
+  const pool = squad.filter(p => p.id !== 9);
+  assert.deepEqual(normaliseSheet(prev, squad, { pool }).lineup, lineup);
+  const without = Object.fromEntries(Object.entries(lineup).filter(([, id]) => id !== '9'));
+  assert.equal(Object.values(normaliseSheet({ ...prev, lineup: without }, squad, { pool }).lineup).includes('9'), false);
+  assert.equal(Object.values(reshape(without, '4-3-3', '4-4-2', squad, pool)).includes('9'), false);
 });

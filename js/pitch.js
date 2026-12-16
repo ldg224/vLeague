@@ -199,7 +199,8 @@ function fill(formation, squad, lineup = {}) {
 }
 export const autoLineup = (formation, squad) => fill(formation, squad);
 export const fillLineup = fill;   // keeps who is already placed and fills the empty spots with the best of the rest
-export function reshape(lineup, from, to, squad) {
+// pool: who may fill an empty spot (a player suspended for the round being picked is in the squad but not in the pool).
+export function reshape(lineup, from, to, squad, pool = squad) {
   const keep = {};
   for (const [slot, id] of Object.entries(lineup)) if (slotsOf(to)[slot]) keep[slot] = id;
   // Players whose slot vanished go to the free slots that want their position, before anyone from the bench.
@@ -210,12 +211,13 @@ export function reshape(lineup, from, to, squad) {
     const p = byId.get(String(id)), i = p ? free.findIndex(n => slotsOf(to)[n].want === p.position) : -1;
     if (i >= 0) keep[free.splice(i, 1)[0]] = id;
   }
-  return fill(to, squad, keep);
+  return fill(to, pool, keep);
 }
 
 // A complete sheet from a stored row: unknown slots, players who left the squad and repeats are dropped and refilled.
 // keepGaps (S-46): leave a spot empty when its player is gone, instead of filling it with the best of the rest.
-export function normaliseSheet(row, squad, { keepGaps = false } = {}) {
+// pool: who may fill an empty spot, when that isn't the whole squad.
+export function normaliseSheet(row, squad, { keepGaps = false, pool = squad } = {}) {
   const ids = new Set(squad.map(p => String(p.id)));
   const formation = FORMATIONS[row?.formation] ? row.formation : DEFAULT_FORMATION;
   const lineup = {}, seen = new Set();
@@ -223,7 +225,7 @@ export function normaliseSheet(row, squad, { keepGaps = false } = {}) {
     const v = String(id);
     if (slotsOf(formation)[slot] && ids.has(v) && !seen.has(v)) { lineup[slot] = v; seen.add(v); }
   }
-  const full = keepGaps ? lineup : fill(formation, squad, lineup);
+  const full = keepGaps ? lineup : fill(formation, pool, lineup);
   const tactics = {};
   for (const t of TACTICS) {
     const v = Number(row?.tactics?.[t.key]);

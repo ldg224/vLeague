@@ -3,6 +3,14 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.67.2 (16 Dec 2026)
+### Fixed
+- Team sheet: a suspended player can be picked for friendlies and for rounds after his suspension. Before, he was blocked from every round until the suspension was served, so line-ups couldn't be submitted early with him in.
+- Team sheet: the squad list now says which round a suspended player misses. A sheet with him in the XI can't be submitted for that round, and the page says who to change. "Pick best XI" leaves him out for that round only.
+- Team pages: the Suspended card still lists who misses the next league game when a friendly comes first.
+
+Database change: no.
+
 ## 1.67.1 (16 Dec 2026)
 ### Removed
 - Overview: the season break friendlies banner and its request form. The friendlies are confirmed, and requests are closed.

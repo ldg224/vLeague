@@ -128,15 +128,23 @@ async function teamSheet(box, { club, squad, userId, season }) {
   const chestOf = (key, design, art) => { if (!design) return ''; if (!chestMemo.has(key)) chestMemo.set(key, kitChest(cleanDesign(design), { art })); return chestMemo.get(key); };
   const pitchKits = () => { const wear = sheet.kit && kitsMade[sheet.kit] ? sheet.kit : 'home'; return { field: chestOf(wear, kitsMade[wear], kitArt[wear]), gk: chestOf('gk', gkDesign, kitArt.gk) }; };
   let deadlines = dlRes.error ? [] : dlRes.data || [];   // no table yet (or it didn't load) = no deadline set
-  // A red card (or two yellows) bans the player from the club's next game. Only matches that have kicked off and finished
-  // count here, so nothing shows early. The banned can't be picked, and the club's next game says who is out.
+  // The rounds this club plays that haven't locked, soonest first, each with its match.
+  const upcoming = (now = new Date()) => deadlines.filter(d => d.week !== 99 && !d.locked_at && new Date(d.locks_at) > now).map(d => {
+    const fx = (season?.fixtures || []).find(f => f.week === d.week && !f.postponed && (f.home === club.code || f.away === club.code));
+    return fx ? { week: d.week, locks: new Date(d.locks_at), fx } : null;
+  }).filter(Boolean).sort((a, b) => a.locks - b.locks);
+  // A red card (or two yellows) bans the player from the club's next game, and only that one: he can still be picked for a friendly or a
+  // later round (user, 16 Dec 2026). One sheet is used for every round, so he stays pickable, marked with the round he misses, and the sheet
+  // can't be submitted for that round with him in the XI. Only matches that have kicked off and finished count here, so nothing shows early.
   const now0 = new Date();
-  const seen = { ...season, fixtures: season.fixtures.map(f => (status(f, season, now0) === 'ft' ? f : { ...f, result: null })) };
-  const nextGame = season.fixtures.filter(f => f.date && !f.postponed && !f.test && (f.home === club.code || f.away === club.code) && status(f, season, now0) !== 'ft')
-    .sort((a, b) => `${a.date}T${a.time || ''}`.localeCompare(`${b.date}T${b.time || ''}`))[0];
-  const bans = new Map((nextGame ? suspensions(seen).get(nextGame.id) || [] : []).map(b => [String(b.player), b]));
-  const avail = squad.filter(p => !bans.has(String(p.id)));
-  let sheet = normaliseSheet(rowRes.data, avail);
+  const banList = suspensions({ ...season, fixtures: (season?.fixtures || []).map(f => (status(f, season, now0) === 'ft' ? f : { ...f, result: null })) });
+  const bansOf = r => new Map((r ? banList.get(r.fx.id) || [] : []).map(b => [String(b.player), b]));
+  const bansIn = week => bansOf(upcoming().find(r => r.week === week));
+  const fitFor = week => { const out = bansIn(week); return squad.filter(p => !out.has(String(p.id))); };
+  const misses = () => { const m = new Map(); for (const r of upcoming()) for (const [id, b] of bansOf(r)) if (!m.has(id)) m.set(id, { ...b, round: wk(r.week) }); return m; };
+  const bannedXI = (week, lineup) => { const out = bansIn(week); return Object.values(lineup || {}).map(String).filter(id => out.has(id) && byId.has(id)).map(id => byId.get(id).name); };
+  const wk = w => season?.rounds?.[w]?.label || `Week ${w}`;
+  let sheet = normaliseSheet(rowRes.data, squad, { pool: fitFor(upcoming()[0]?.week) });
   if (!rowRes.data && !rowRes.error) suggestPieces(sheet, byId);
   let saved = rowRes.data ? JSON.stringify(sheet) : null;   // what the database has; null = never saved
   // Items from the Advent calendar: the card shows once the club has some, or while the calendar is on (to point to it).
@@ -316,7 +324,7 @@ async function teamSheet(box, { club, squad, userId, season }) {
   const wantOf = slot => FORMATIONS[sheet.formation][slot]?.want;
   const formTot = totals(hiddenIds.size ? { ...season, fixtures: season.fixtures.map(f => (hiddenIds.has(f.id) ? { ...f, result: null } : f)) } : season);
   const xiUI = mountXI(dlg('lineup'), {
-    sheet: () => sheet, squad, avail, bans, byId, club, kits: pitchKits, gap: slot => gaps.get(slot),
+    sheet: () => sheet, squad, fit: () => fitFor(boostWeek()), misses, byId, club, kits: pitchKits, gap: slot => gaps.get(slot),
     formOf: id => { const t = formTot[String(id)]; return t?.apps ? { avg: t.rsum / t.apps, apps: t.apps } : null; },
     changed: () => changed(),
   });
@@ -356,8 +364,6 @@ async function teamSheet(box, { club, squad, userId, season }) {
     }[state];
   }
 
-  const wk = w => season?.rounds?.[w]?.label || `Week ${w}`;
-
   const crestOf = code => (code === club.code && club.crest_path ? crestUrl(club.crest_path) : logoUrl(code));
 
   function drawDeadline(now = new Date()) {
@@ -370,28 +376,25 @@ async function teamSheet(box, { club, squad, userId, season }) {
   }
 
   // ----- submitting (0.63) -----
-  // The rounds this club plays that haven't locked, soonest first, each with its match.
-  const upcoming = (now = new Date()) => deadlines.filter(d => d.week !== 99 && !d.locked_at && new Date(d.locks_at) > now).map(d => {
-    const fx = (season?.fixtures || []).find(f => f.week === d.week && !f.postponed && (f.home === club.code || f.away === club.code));
-    return fx ? { week: d.week, locks: new Date(d.locks_at), fx } : null;
-  }).filter(Boolean).sort((a, b) => a.locks - b.locks);
   const bodyOf = () => { const b = JSON.parse(JSON.stringify(sheet)); if (b.kit == null) delete b.kit; return b; };
-  const sameAsNow = s => s && Boolean(s.sheet?.boost) === boostOn(s.week) && JSON.stringify(s.sheet?.items || null) === JSON.stringify(itemBody(s.week)) && JSON.stringify(normaliseSheet(s.sheet, avail)) === JSON.stringify(normaliseSheet(bodyOf(), avail));
+  const sameAsNow = s => s && Boolean(s.sheet?.boost) === boostOn(s.week) && JSON.stringify(s.sheet?.items || null) === JSON.stringify(itemBody(s.week)) && JSON.stringify(normaliseSheet(s.sheet, squad)) === JSON.stringify(normaliseSheet(bodyOf(), squad));
   const teamName = code => season?.teams?.find(x => x.code === code)?.name || code;
   const filled = () => Object.keys(FORMATIONS[sheet.formation]).filter(s => sheet.lineup[s]).length;
+
+  const banLine = (week, names) => `${names.join(' and ')} ${names.length === 1 ? 'is' : 'are'} suspended for ${wk(week)}.`;
 
   function drawSubmit(now = new Date()) {
     const el = $('#submit', box); if (!el) return;
     const rounds = upcoming(now), next = rounds[0];
     if (!next) { el.innerHTML = '<p class="ts-sub-line">No upcoming round to submit for yet.</p>'; return; }
-    const s = submitted.get(next.week), same = sameAsNow(s);
-    const line = s ? (same ? `<b>Submitted</b> for ${esc(wk(next.week))} · ${esc(tidy(dayTime.format(new Date(s.submitted_at))))}`
+    const s = submitted.get(next.week), same = sameAsNow(s), out = bannedXI(next.week, sheet.lineup);
+    const line = out.length ? `<b>${esc(banLine(next.week, out))}</b> Change your Starting XI before you submit for that round.` : s ? (same ? `<b>Submitted</b> for ${esc(wk(next.week))} · ${esc(tidy(dayTime.format(new Date(s.submitted_at))))}`
       : `<b>Changed since you submitted</b> for ${esc(wk(next.week))}. Submit again to use these changes.`)
       : `<b>Not submitted</b> for ${esc(wk(next.week))} yet. If you don’t, a random XI is picked for you.`;
-    const cls = s ? (same ? 'is-done' : 'is-changed') : 'is-todo';
+    const cls = out.length ? 'is-changed' : s ? (same ? 'is-done' : 'is-changed') : 'is-todo';
     if (!picking) {
       // Already submitted and unchanged: say so, and offer the next round's sheet instead of asking again.
-      if (s && same) {
+      if (s && same && !out.length) {
         const after = rounds.find(r => !submitted.has(r.week));
         el.innerHTML = `<p class="ts-sub-line ${cls} ts-sub-done" role="status"><b>SUBMITTED</b> for ${esc(wk(next.week))} · ${esc(tidy(dayTime.format(new Date(s.submitted_at))))}${subMsg ? ` <span class="ts-sub-msg">${esc(subMsg)}</span>` : ''}</p>`
           + (after ? `<button type="button" class="ts-submit-btn" data-sub-open data-sub-week="${after.week}">Submit ${esc(wk(after.week))} instead</button>` : '');
@@ -401,7 +404,7 @@ async function teamSheet(box, { club, squad, userId, season }) {
       return;
     }
     pickWeek = rounds.some(r => r.week === pickWeek) ? pickWeek : next.week;
-    const xi = filled(), slots = Object.keys(FORMATIONS[sheet.formation]).length;
+    const barred = bannedXI(pickWeek, sheet.lineup), xi = filled(), slots = Object.keys(FORMATIONS[sheet.formation]).length;
     el.innerHTML = `<fieldset class="ts-rounds"><legend>Which round is this team sheet for?</legend>
       ${rounds.map(r => {
         const home = r.fx.home === club.code, opp = home ? r.fx.away : r.fx.home, k = kickoff(r.fx), sub = submitted.get(r.week);
@@ -412,15 +415,18 @@ async function teamSheet(box, { club, squad, userId, season }) {
       ${boostSwitch()}
       ${itemLine()}
       ${xi < slots ? `<p class="ts-sub-warn">Your XI has ${xi} of ${slots} players. Empty spots are filled automatically.</p>` : ''}
-      <div class="ts-sub-actions"><button type="button" class="ts-submit-btn" data-sub-go aria-label="Submit for ${esc(wk(pickWeek))}" ${subBusy ? 'disabled' : ''}>${subBusy ? 'Submitting…' : 'Submit'}</button><button type="button" class="link-btn" data-sub-cancel>Cancel</button></div>
+      ${barred.length ? `<p class="ts-sub-warn" role="status">${esc(banLine(pickWeek, barred))} Change your Starting XI, or pick another round.</p>` : ''}
+      <div class="ts-sub-actions"><button type="button" class="ts-submit-btn" data-sub-go aria-label="Submit for ${esc(wk(pickWeek))}" ${subBusy || barred.length ? 'disabled' : ''}>${subBusy ? 'Submitting…' : 'Submit'}</button><button type="button" class="link-btn" data-sub-cancel>Cancel</button></div>
       ${subMsg ? `<p class="ts-sub-msg" role="alert">${esc(subMsg)}</p>` : ''}`;
   }
 
   async function submitFor(week) {
+    if (bannedXI(week, sheet.lineup).length) { subMsg = ''; drawSubmit(); return; }   // the panel says who and why
     const it = itemOf(week);
     if (!itemReady(it)) { subMsg = it.item === 'golden_captain' ? 'The Golden Captain needs a captain in your XI.' : `Pick a player in your XI for the ${ITEMS[it.item].name}.`; drawSubmit(); return; }
     subBusy = true; subMsg = ''; drawSubmit();
     const body = bodyOf(), boosted = boostOn(week), items = itemBody(week);
+    const out = bansIn(week); body.bench = body.bench.filter(id => !out.has(String(id)));
     if (boosted) body.boost = true;
     if (items) body.items = items;
     const { data, error } = await ok(c.rpc('submit_team_sheet', { p_week: week, p_sheet: body }));
@@ -451,7 +457,7 @@ async function teamSheet(box, { club, squad, userId, season }) {
   }
   async function useLast() {
     const prev = lastRound(); if (!prev) return;
-    const { sheet: next, gaps: missing } = copySheet(prev.sheet, avail);
+    const { sheet: next, gaps: missing } = copySheet(prev.sheet, fitFor(boostWeek())), bans = bansIn(boostWeek());
     sheet = next; gaps.clear();
     let gone = new Map();
     const away = missing.filter(g => !byId.has(g.id)).map(g => g.id);
@@ -480,10 +486,10 @@ async function teamSheet(box, { club, squad, userId, season }) {
     // The captain and set-piece takers must be in the XI; the bench is everyone else.
     const inXI = new Set(Object.values(sheet.lineup));
     for (const [k] of PIECES) if (sheet[k] && !inXI.has(sheet[k])) sheet[k] = null;
-    sheet.bench = benchOf(sheet.lineup, avail);
+    sheet.bench = benchOf(sheet.lineup, squad);
     if (state === 'saving') { again = true; return; }
     state = saved && JSON.stringify(sheet) === saved ? 'saved' : 'dirty';
-    drawSave(); if (!picking) drawSubmit(); drawForm(); drawCopy();
+    drawSave(); drawSubmit(); drawForm(); drawCopy();   // the round list too: whether the sheet can go to a round depends on who is in the XI
     clearTimeout(timer);
     if (state === 'dirty') timer = setTimeout(save, 1200);
   }
