@@ -138,7 +138,7 @@ class ManagerChoices(unittest.TestCase):
         self.assertEqual(len(team.players), 11)
         self.assertEqual((slots['LB'], slots['LCB'], slots['LM']), ('0004', '0001', '0002'))
         self.assertNotEqual(slots['LST'], '0015')
-        self.assertEqual(team.tactic('tempo'), 0.8)
+        self.assertAlmostEqual(team.tactic('tempo'), 0.5 + 0.3 * TUNING['tactic_span'])   # the manager's 0.8, within the sliders' reach
         self.assertEqual(team.takers['penalty'], '0010')
         self.assertEqual(team.captain, '0001')
         self.assertNotIn('lineup', team.tactics)
@@ -978,7 +978,7 @@ class GameState(unittest.TestCase):
 class ShotSelection055(unittest.TestCase):
     """Engine 0.5.5 shots (realism): shot selection follows the run of play (decisions._shot_selection)."""
 
-    TESTED = {'sel_damp': 1.0, 'dry_boost': 1.5, 'free_fwd': 0.5, 'top_from': 3}   # off by default (config.py); the values that were measured
+    TESTED = {'sel_damp': 1.0, 'dry_boost': 1.5, 'free_fwd': 0.5, 'top_from': 3, 'tactic_span': 1.0}   # off by default (config.py); the values that were measured
 
     def setUp(self):
         self._old = {k: TUNING[k] for k in self.TESTED}
