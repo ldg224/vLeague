@@ -448,9 +448,9 @@ class Knockout(unittest.TestCase):
         self.assertTrue(all(91 <= m <= 120 for m in mins), (min(mins), max(mins)))
 
     def test_knockout_match_file_is_valid(self):
-        # Seed 57 goes to extra time and penalties, in normal play (engine 0.5.5.2; 52 in 0.5.5, 46 in 0.5.4, 17 in the off-ball branch, seed 8 in 0.5.3, 3 in 0.5.1, 33 in 0.5.0 and 21 before
+        # Seed 62 goes to extra time and penalties, in normal play (engine 0.5.5.3; 57 in 0.5.5.2, 52 in 0.5.5, 46 in 0.5.4, 17 in the off-ball branch, seed 8 in 0.5.3, 3 in 0.5.1, 33 in 0.5.0 and 21 before
         # S-40). Exact-score test matches have their own, older keeper-speed glitch, so self.ko is not used here.
-        d = simulate(synthetic_league(), 'AAA', 'BBB', seed=57, info={'stage': 'SF'})
+        d = simulate(synthetic_league(), 'AAA', 'BBB', seed=62, info={'stage': 'SF'})
         self.assertTrue(d['result']['extra_time'])
         self.assertIn('pens', d['result'])
         self.assertTrue(validate(d)['ok'], validate(d)['problems'][:3])
@@ -1106,6 +1106,42 @@ class OwnGoals(unittest.TestCase):
         g, _, blocker = self._goal_after(True, control_between=True)
         self.assertTrue(g['own_goal'])
         self.assertEqual(g['scorer'], blocker.id)
+
+
+    def test_ball_put_behind_goes_wide_of_the_posts(self):
+        """B-61: wherever he stands in his box, a defender putting it behind aims outside his goal (TUR's second v SKS, 9 Dec, was headed into his own net)."""
+        from hcl_sim import decisions
+        for ax in (0.5, 2.0, 5.0, 10.0, 16.0):
+            for ay in (20.0, 30.5, 33.9, 34.0, 35.6, 37.5, 50.0):
+                tx, ty = decisions.behind_target(ax, ay, 4.0)
+                at_line = ay + (ty - ay) * ax / (ax - tx)
+                self.assertGreater(abs(at_line - 34), 3.66 + (3.0 if ax >= 2 else -3.66), (ax, ay))
+                self.assertEqual(ty > ay, ay >= 34)
+
+
+class KickOffShape(unittest.TestCase):
+    """B-62: at kick-off both sides stand in their formation in their own half, not in a wall on the halfway line."""
+
+    def test_spread_over_the_half(self):
+        from hcl_sim import tactics
+        m = Match(teams.build_team(synthetic_league(), 'AAA'), teams.build_team(synthetic_league(), 'BBB'), seed=5)
+        m.home.direction, m.away.direction = 1, -1
+        taker = m._kickoff_taker(m.home)
+        spots = tactics.setpiece_targets('kickoff', m.home, m.away, (52.5, 34), taker, 52.5)
+        self.assertEqual(len(spots), 22)
+        for team in (m.home, m.away):
+            pts = {p: team.to_att(*spots[p]) for p in team.active()}
+            for p, (x, y) in pts.items():
+                self.assertLessEqual(x, 52.5)
+                if team is m.away:
+                    self.assertGreater(math.hypot(x - 52.5, y - 34), 9.15)   # outside the centre circle
+            line = lambda k: [pts[p][0] for p in pts if p.line == k and p is not taker]
+            mean = lambda v: sum(v) / len(v)
+            self.assertLess(mean(line('DEF')), 34)
+            self.assertGreater(mean(line('MID')) - mean(line('DEF')), 6)
+            self.assertGreater(mean(line('FWD')) - mean(line('MID')), 1)
+            xs = list(pts.values())
+            self.assertGreater(min(math.dist(a, b) for i, a in enumerate(xs) for b in xs[i + 1:]), 2.0)   # nobody on top of anybody
 
 
 if __name__ == '__main__':

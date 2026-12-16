@@ -5,6 +5,8 @@
 //   WebCodecs, and makes a matching thumbnail plus YouTube title and description.
 
 import { safeColour, onColour, logoPath } from './ui.js';
+import { restartSpots, OFF_SPOT } from './restarts.js';
+import { barPair } from '../club-colour.js';
 import { resolveLook, artOf, artInk, spillOf, stageName } from '../looks.js';
 import { cupLabel } from '../summer-cup.js';
 import { drawLookArt, drawLookFx, drawLookSpill, drawMoustache } from './look-canvas.js';
@@ -58,6 +60,7 @@ class Frames {
   constructor(d) {
     this.d = d; this.f = d.frames.data; this.sc = d.frames.scale; this.n = d.players.length;
     this.half2 = d.periods[1]?.start_t ?? Infinity;
+    this.spots = restartSpots(d);
     this.buildDead();
   }
   idx(t) {
@@ -72,10 +75,17 @@ class Frames {
     for (let i = 0; i < n; i++) {
       if (f[i][5] || (i > 0 && !f[i - 1][5])) continue;
       let j = i; while (j < n && !f[j][5]) j++;
-      const p0 = [f[i][1] / sc, f[i][2] / sc], p1 = j < n ? [f[j][1] / sc, f[j][2] / sc] : p0, z1 = j < n ? f[j][3] / sc : 0, z0 = f[i][3] / sc;   // z1: a throw-in is taken with the ball overhead
+      const p0 = [f[i][1] / sc, f[i][2] / sc], sp = j < n ? this.spotAt(f[j][0] / 10) : null, p1 = sp ? [sp.x, sp.y] : j < n ? [f[j][1] / sc, f[j][2] / sc] : p0, z1 = j < n ? f[j][3] / sc : 0, z0 = f[i][3] / sc;   // z1: a throw-in is taken with the ball overhead
       this.dead.push({ s: f[i][0] / 10, e: (j < n ? f[j][0] : f[n - 1][0] + 10) / 10, p0, p1, z0, z1 });
       i = j;
     }
+  }
+  // The restart being taken at t, if the ball is still waiting on its spot.
+  spotAt(t) {
+    const L = this.spots; let lo = 0, hi = L.length - 1;
+    if (!L.length) return null;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (L[m].t - 0.11 <= t) lo = m; else hi = m - 1; }
+    return t >= L[lo].t - 0.11 && t < L[lo].end + OFF_SPOT ? L[lo] : null;
   }
   deadAt(t) {
     const D = this.dead; let lo = 0, hi = D.length - 1;
@@ -99,6 +109,8 @@ class Frames {
       if (t < g1) { const u = easeInOut((t - g0) / Math.max(0.01, g1 - g0)); return { x: lerp(dd.p0[0], dd.p1[0], u), y: lerp(dd.p0[1], dd.p1[1], u), z: 0, alpha: 0, dead: true }; }
       return { x: dd.p1[0], y: dd.p1[1], z: dd.z1, alpha: seg01(t, g1, dd.e), dead: true };
     }
+    const spot = this.spotAt(t);
+    if (spot && t <= spot.end) return { x: spot.x, y: spot.y, z: 0, alpha: 1, dead: false };   // waiting on its spot
     const f = this.f, n = f.length, i = this.idx(t), a = f[i], b = f[Math.min(i + 1, n - 1)], sc = this.sc;
     const cross = a[0] / 10 < this.half2 && b[0] / 10 >= this.half2;
     const k = b[0] > a[0] && !cross ? clamp((t * 10 - a[0]) / (b[0] - a[0]), 0, 1) : 0;
@@ -109,6 +121,7 @@ class Frames {
         x = cr(a0[1], a[1], b[1], b2[1], k) / sc; y = cr(a0[2], a[2], b[2], b2[2], k) / sc; z = Math.max(0, cr(a0[3], a[3], b[3], b2[3], k) / sc);
       }
     }
+    if (spot) { const u = (t - spot.end) / OFF_SPOT; x = lerp(spot.x, x, u); y = lerp(spot.y, y, u); z *= u; }
     return { x, y, z, alpha: 1, dead: false };
   }
   at(t) {
@@ -263,6 +276,7 @@ const MOW = Array.from({ length: 12 }, (_, i) => [[i * 8.75, 0], [(i + 1) * 8.75
 const TOUCHLINES = [[0, 0], [105, 0], [105, 68], [0, 68]], HALFWAY = [[52.5, 0], [52.5, 68]], CENTRE_CIRCLE = arcPts(52.5, 34, 9.15, 0, Math.PI * 2, 60);
 const spotRing = (x, y) => ({ x, y, ring: arcPts(x, y, 0.3, 0, Math.PI * 2, 18) });
 const CENTRE_SPOT = spotRing(52.5, 34), ARC_A = Math.acos(5.5 / 9.15);
+const CORNER_ARCS = [[0, 0, 0], [105, 0, 1], [105, 68, 2], [0, 68, 3]].map(([x, y, q]) => arcPts(x, y, 1, q * Math.PI / 2, (q + 1) * Math.PI / 2, 10));   // S-49
 const BOXES = [[0, 1], [105, -1]].map(([x0, s]) => ({
   big: [[x0, 13.84], [x0 + s * 16.5, 13.84], [x0 + s * 16.5, 54.16], [x0, 54.16]],
   small: [[x0, 24.84], [x0 + s * 5.5, 24.84], [x0 + s * 5.5, 43.16], [x0, 43.16]],
@@ -397,6 +411,8 @@ export class HighlightsRenderer {
     this.d = data; this.fr = new Frames(data); this.efx = buildEffects(data, this.fr); this.season = season; this.fx = fixture; this.A = assets;
     this.home = data.teams.home; this.away = data.teams.away;
     this.hc = safeColour(kitArt?.home?.field?.main || this.home.colour); this.ac = safeColour(kitArt?.away?.field?.main || this.away.colour);   // the shirt each side wears in this match; a club with no kit uses its colour
+    const shirt = (side, main) => ({ shirt: kitArt?.[side]?.field?.design?.colours || [main], club: safeColour(this[side].colour) });
+    [this.hbar, this.abar] = barPair(shirt('home', this.hc), shirt('away', this.ac));   // B-65: the same two sides on the stat bars, where a black shirt would not show
     this.nHome = this.home.lineup.length;
     this.names = Object.fromEntries(data.players.map(p => [p.id, p.name]));
     this.clips = planHighlights(data);
@@ -669,8 +685,8 @@ export class HighlightsRenderer {
       this.text(String(key === 'possession' ? aw : st.away[key]), W / 2 + 330, y + 38, { size: 32, weight: 900, alpha: b });
       const bw = 560 * b;
       this.pill(W / 2 - 290, y + 16, 580, 16, 'rgba(255,255,255,0.08)');
-      c.fillStyle = this.hc; c.beginPath(); c.roundRect(W / 2 - bw / 2, y + 16, bw * h / tot, 16, 8); c.fill();
-      c.fillStyle = this.ac; c.beginPath(); c.roundRect(W / 2 - bw / 2 + bw * h / tot, y + 16, bw * aw / tot, 16, 8); c.fill();
+      c.fillStyle = this.hbar; c.beginPath(); c.roundRect(W / 2 - bw / 2, y + 16, bw * h / tot, 16, 8); c.fill();
+      c.fillStyle = this.abar; c.beginPath(); c.roundRect(W / 2 - bw / 2 + bw * h / tot, y + 16, bw * aw / tot, 16, 8); c.fill();
     });
   }
 
@@ -1193,6 +1209,7 @@ export class HighlightsRenderer {
     this.line(cam, TOUCHLINES, lw, undefined, true);
     this.line(cam, HALFWAY, lw);
     this.line(cam, CENTRE_CIRCLE, lw);
+    for (const a of CORNER_ARCS) this.line(cam, a, lw);
     for (let i = 0; i < 2; i++) {
       const b = BOXES[i];
       this.line(cam, b.big, lw);

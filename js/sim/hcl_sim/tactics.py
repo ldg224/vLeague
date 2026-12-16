@@ -330,13 +330,19 @@ def setpiece_targets(kind, attacking, defending, spot, taker, off_line_att, offs
         targets[p] = team.from_att(clamp(ax, 0.5, PITCH_LENGTH - 0.5), clamp(ay, 0.5, PITCH_WIDTH - 0.5))
 
     if kind == 'kickoff':
+        # B-62: both sides line up in their formation, spread over their own half. (The open-play shape with the ball on the centre spot sits
+        # at 40 to 64 m, so everyone was cut back to the halfway line and stood there in a wall, the striker in among his centre-backs.)
         for team, poss in ((attacking, True), (defending, False)):
-            for p in team.active():
-                ax, ay = shape_target(p, team, 52.5, 34, False, 52.5)
-                ax = min(ax, 51.0)
-                if not poss:
-                    ax, ay = _keep_distance(ax, ay, 52.5, 34)
-                    ax = min(ax, 51.0)
+            pts = {p: (gk_target(52.5, 34, False) if p.is_gk else shape_target(p, team, 52.5, 34, False, 52.5)) for p in team.active()}
+            depths = [x for p, (x, _) in pts.items() if not p.is_gk] or [0.0]
+            lo, span = min(depths), max(max(depths) - min(depths), 1.0)
+            back = 28.0 + 8.0 * (team.tactic('line_height') - 0.5)
+            for p, (ax, ay) in pts.items():
+                if not p.is_gk:
+                    front, dy = 50.5, abs(ay - 34)
+                    if not poss and dy < CENTRE_CIRCLE + 0.5:
+                        front = min(front, 52.5 - math.sqrt((CENTRE_CIRCLE + 0.5) ** 2 - dy * dy))   # outside the centre circle until it's taken
+                    ax = back + (ax - lo) / span * (front - back)
                 put(team, p, ax, ay)
         support = min((p for p in attacking.active() if p is not taker and p.line in ('FWD', 'AM', 'MID')),
                       key=lambda p: dist(*attacking.to_att(p.x, p.y), 50, 34), default=None)

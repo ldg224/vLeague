@@ -420,6 +420,17 @@ def _fk_delivery_options(c):
     return out
 
 
+def behind_target(ax, ay, margin):
+    """B-61: where to aim a ball put behind for a corner, from (ax, ay) in attacking coords: past his own goal line, crossing it `margin` metres
+    outside the near post. (Aiming a few metres to the side of where he stood sent it into his own net from in front of goal.)"""
+    side = 1 if ay >= PITCH_WIDTH / 2 else -1
+    cross = (GOAL_Y2 + margin) if side > 0 else (GOAL_Y1 - margin)
+    if (ay - cross) * side > 0:
+        cross = ay + side   # already wider than that: straight behind
+    x = max(ax, 2.0)
+    return -4.0, max(0.0, min(PITCH_WIDTH, ay + (cross - ay) * (x + 4.0) / x))
+
+
 def _clear_option(c):
     if c.ax > TUNING['clear_max_x']:
         return None
@@ -436,7 +447,7 @@ def _clear_option(c):
         ty = -4.0 if c.ay < 34 else PITCH_WIDTH + 4.0
     elif c.pressure > 0.7 and c.ax < 18 and r < 0.75:
         # Pinned near his own goal line: shin it behind for a corner.
-        tx, ty = -4.0, c.ay + (-8 if c.ay < 34 else 8)
+        tx, ty = behind_target(c.ax, c.ay, 6.0)
     d = math.hypot(tx - c.ax, ty - c.ay)
     speed = physics.loft_speed_for(d, 38)
     if speed is None:

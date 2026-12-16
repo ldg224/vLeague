@@ -1199,8 +1199,7 @@ class Match:
             return
         if ax < BOX_DEPTH + 2 and BOX_Y1 - 4 < ay < BOX_Y2 + 4 and self.rng.random() < 0.3 + 0.2 * (1 - q.a('heading')):
             # Under a dropping ball in his own box: glanced or headed behind for safety.
-            side = -1 if ay < 34 else 1
-            tx, ty = -4.0, ay + side * self.rng.uniform(4, 12)
+            tx, ty = decisions.behind_target(ax, ay, self.rng.uniform(4, 10))
             opt = {'kind': 'clear', 'subtype': 'header', 'target': T.from_att(tx, ty), 'loft': 25, 'z0': z,
                    'speed': physics.loft_speed_for(max(5.0, dist(ax, ay, tx, ty)), 25, z0=z) or 10.0}
         elif ax < 40 and ax > TUNING['header_pass_x'] and self._header_mate(q, T) is not None                 and min((dist(o.x, o.y, q.x, q.y) for o in self.other(T).active()), default=99) >= TUNING['header_pass_free_r']:

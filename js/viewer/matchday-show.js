@@ -244,8 +244,8 @@ function statBars(r, rows, top, gap, t) {
     r.text(String(h), W / 2 - 430, y + 34, { size: 36, weight: 900, align: 'right', alpha: b });
     r.text(String(a), W / 2 + 430, y + 34, { size: 36, weight: 900, alpha: b });
     r.pill(W / 2 - 390, y + 14, 780, 18, 'rgba(255,255,255,0.08)', 9);
-    if (bw * h / tot > 1) { c.fillStyle = r.hc; c.beginPath(); c.roundRect(W / 2 - bw / 2, y + 14, bw * h / tot, 18, 9); c.fill(); }
-    if (bw * a / tot > 1) { c.fillStyle = r.ac; c.beginPath(); c.roundRect(W / 2 - bw / 2 + bw * h / tot, y + 14, bw * a / tot, 18, 9); c.fill(); }
+    if (bw * h / tot > 1) { c.fillStyle = r.hbar; c.beginPath(); c.roundRect(W / 2 - bw / 2, y + 14, bw * h / tot, 18, 9); c.fill(); }
+    if (bw * a / tot > 1) { c.fillStyle = r.abar; c.beginPath(); c.roundRect(W / 2 - bw / 2 + bw * h / tot, y + 14, bw * a / tot, 18, 9); c.fill(); }
   });
 }
 const mmss = s => { s = Math.max(0, Math.ceil(s)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };

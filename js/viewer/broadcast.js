@@ -505,8 +505,8 @@ export class BroadcastRenderer extends HighlightsRenderer {
     this.text('POSSESSION', x + w / 2, y + 24, { size: 15, weight: 800, align: 'center', colour: 'rgba(255,255,255,.75)', spacing: 3 });
     this.text(`${a}%`, x + w - 18, y + 26, { size: 24, weight: 900, align: 'right' });
     c.save(); c.beginPath(); c.roundRect(x + 14, y + 35, w - 28, 8, 4); c.clip();
-    c.fillStyle = this.hc; c.fillRect(x + 14, y + 35, (w - 28) * h / 100, 8);
-    c.fillStyle = this.ac; c.fillRect(x + 14 + (w - 28) * h / 100, y + 35, (w - 28) * a / 100, 8);
+    c.fillStyle = this.hbar; c.fillRect(x + 14, y + 35, (w - 28) * h / 100, 8);
+    c.fillStyle = this.abar; c.fillRect(x + 14 + (w - 28) * h / 100, y + 35, (w - 28) * a / 100, 8);
     c.restore();
   }
 

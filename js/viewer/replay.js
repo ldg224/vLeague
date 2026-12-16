@@ -2,6 +2,7 @@
 // In live mode playback is locked to real time, so viewers can't skip ahead of the "broadcast".
 
 import { safeColour } from './ui.js';
+import { restartSpots } from './restarts.js';
 
 const PAD = 30, SC = 10;   // canvas pixels: margin, per metre
 // True scale on the 105 x 68 m pitch: a player is 0.5 m across the shoulders (R 0.25 m). The ball is really 0.22 m; it is drawn 0.5 m (R 2.5 px) because a
@@ -13,7 +14,7 @@ export class Replay {
     this.kitArt = kitArt;
     this.cv = canvas;
     this.ctx = canvas.getContext('2d');
-    this.d = data;
+    this.d = data; this.spots = restartSpots(data);
     this.onFrame = onFrame;
     const fr = data.frames.data;
     this.t0 = fr[0][0] / 10;
@@ -65,6 +66,7 @@ export class Replay {
     c.strokeRect(0, 0, 1050, 680);
     c.beginPath(); c.moveTo(525, 0); c.lineTo(525, 680); c.stroke();
     c.beginPath(); c.arc(525, 340, 91.5, 0, Math.PI * 2); c.stroke();
+    [[0, 0], [1050, 0], [1050, 680], [0, 680]].forEach(([x, y], q) => { c.beginPath(); c.arc(x, y, 10, q * Math.PI / 2, (q + 1) * Math.PI / 2); c.stroke(); });   // S-49: the corner arcs
     c.fillStyle = 'rgba(255,255,255,.55)';
     c.beginPath(); c.arc(525, 340, 5, 0, Math.PI * 2); c.fill();
     for (const right of [false, true]) {
@@ -107,7 +109,8 @@ export class Replay {
       }
     });
     const inPlay = a[5] && b[5];
-    const bx = (inPlay ? lerp(1) : a[1] / sc) * SC, by = (inPlay ? lerp(2) : a[2] / sc) * SC, bz = inPlay ? lerp(3) : 0;
+    const spot = this.spots.find(s => this.t >= s.t && this.t <= s.end);   // B-64: on its spot until it is kicked
+    const bx = (spot ? spot.x : inPlay ? lerp(1) : a[1] / sc) * SC, by = (spot ? spot.y : inPlay ? lerp(2) : a[2] / sc) * SC, bz = inPlay && !spot ? lerp(3) : 0;
     c.globalAlpha = a[5] ? 1 : 0.3;
     c.fillStyle = 'rgba(0,0,0,.4)'; c.beginPath(); c.ellipse(bx + bz * 3, by + bz * 3, BALL_R, BALL_R * 0.65, 0, 0, Math.PI * 2); c.fill();
     c.fillStyle = '#fff'; c.beginPath(); c.arc(bx, by - bz * 2, BALL_R + bz * 0.5, 0, Math.PI * 2); c.fill();

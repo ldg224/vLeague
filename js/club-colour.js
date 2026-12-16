@@ -74,3 +74,16 @@ export function topoFor(c) {
   const l = isHex(c) ? luminance(c) : GLOW_MIN, t = Math.min(1, l / GLOW_MIN);
   return +(0.13 - 0.07 * t).toFixed(3);
 }
+
+// B-65: the two colours of a stat bar on the match video's dark panels. Each side { shirt: [its kit's colours], club } gets the first of its shirt, its club
+// colour and its kit's other colours that shows on the panel (a black shirt doesn't) and isn't too like the other side's; failing that, a lightened club colour.
+const PANEL = '#0b1730', BAR_MIN = 2.2;
+const apart = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i])) >= 90;
+export function barPair(home, away) {
+  const options = ({ shirt = [], club }) => {
+    const all = [shirt[0], club, ...shirt.slice(1)].filter(isHex);
+    return [...all.filter(x => contrast(x, PANEL) >= BAR_MIN), accentFor(isHex(club) ? club : all[0], 'dark'), '#ffffff', '#64b5f6'];
+  };
+  const h = options(home)[0];
+  return [h, options(away).find(x => apart(x, h))];
+}
