@@ -16,6 +16,7 @@
 // win-chance bar, and a wide screen also gets the ground. A row is a link to the match page. Test matches never show. A hidden score shows a dash and nothing is given away
 // (no red cards, no result letters, no winner); opening the match reveals it.
 import { tag } from './preseason.js';
+import { showOrder, groupFriendlies, FRIENDLIES } from './roster.js';
 import { status, kickoff, shownScore, liveMinute, liveState, byKickoff, matchUrl, activeWeek, sideText, varPending, VAR_CHIP } from './dashboard-data.js';
 import { addDays, mondayOf } from './roster.js';
 import { accentFor, isHex } from './club-colour.js';
@@ -167,28 +168,29 @@ export function byDate(season, ctx, arg) {
   return `${arrows(esc(rangeLabel(from, to)), prev, next, 'week')}${rest}<ul class="fx-list">${body}</ul>`;
 }
 
-// Week numbers in order, except that a friendly (numbered after the season's last round) goes where its date puts it.
 function weekOrder(season) {
-  const list = season.fixtures.filter(f => !f.test && f.week != null), sorted = fs => [...new Set(fs.map(f => f.week))].sort((a, b) => a - b);
+  const list = season.fixtures.filter(f => !f.test && f.week != null), friendly = new Set(list.filter(f => f.friendly).map(f => f.week));
   const first = w => Math.min(...list.filter(f => f.week === w && kickoff(f)).map(f => +kickoff(f)));   // Infinity without a date
-  const weeks = sorted(list.filter(f => !f.friendly));
-  for (const w of sorted(list.filter(f => f.friendly)).sort((a, b) => first(a) - first(b))) {
-    const at = weeks.findIndex(x => first(x) > first(w));
-    weeks.splice(at < 0 ? weeks.length : at, 0, w);
-  }
-  return weeks;
+  return { friendly, weeks: showOrder([...new Set(list.map(f => f.week))].sort((x, y) => x - y), w => friendly.has(w), first) };
 }
 
+// Every round, in order: { week, weeks (all it covers: several for the friendlies, which are one round here), code, label, pre, friendly }
 export function rounds(season) {
-  const weeks = weekOrder(season);
+  const { weeks, friendly } = weekOrder(season);
   // `code` goes in the address (#fixtures/round/P1, /round/1, /round/SF): the round code, or w<week> for a round without one
   // two rounds can share a code (the Summer Cup's semi-finals and the league's are both SF): the league's keeps it, any other goes by w<week>, so every round can be reached
   const raw = w => season.rounds?.[w]?.code, isCup = w => season.fixtures.filter(f => f.week === w && !f.test).every(f => f.cup && f.stage);
   const owner = new Map();
   for (const w of [...weeks.filter(w => !isCup(w)), ...weeks.filter(isCup)]) if (raw(w) && !owner.has(String(raw(w)).toLowerCase())) owner.set(String(raw(w)).toLowerCase(), w);
   const codeOf = w => { const c = raw(w); return c && owner.get(String(c).toLowerCase()) === w ? String(c) : `w${w}`; };
-  return weeks.map(w => ({ week: w, code: codeOf(w), label: season.fixtures.find(f => f.week === w && f.round)?.round || `Round ${w}`, pre: season.fixtures.some(f => f.week === w && f.preseason) }));
+  let groups = 0;
+  return groupFriendlies(weeks, w => friendly.has(w)).map(ws => {
+    const w = ws[0];
+    if (friendly.has(w)) return { week: w, weeks: ws, code: groups++ ? `w${w}` : 'friendlies', label: FRIENDLIES, pre: false, friendly: true };
+    return { week: w, weeks: ws, code: codeOf(w), label: season.fixtures.find(f => f.week === w && f.round)?.round || `Round ${w}`, pre: season.fixtures.some(f => f.week === w && f.preseason) };
+  });
 }
+const covers = week => r => r.weeks.includes(week);
 
 export function byRound(season, ctx, arg) {
   const list = rounds(season);
@@ -196,8 +198,8 @@ export function byRound(season, ctx, arg) {
   // the address names a round by its code (P1, 7, SF); w<week> for a round without one
   const a = String(arg ?? '').toLowerCase(), byCode = list.find(r => r.code.toLowerCase() === a);
   const want = byCode ? byCode.week : /^w\d+$/.test(a) ? Number(a.slice(1)) : NaN, current = activeWeek(season, ctx.now);
-  const i = Math.max(0, list.findIndex(r => r.week === (list.some(r => r.week === want) ? want : current)));
-  const r = list[i], fixtures = season.fixtures.filter(f => f.week === r.week && !f.test).sort(byKickoff);
+  const i = Math.max(0, list.findIndex(covers(list.some(covers(want)) ? want : current)));
+  const r = list[i], fixtures = season.fixtures.filter(f => r.weeks.includes(f.week) && !f.test).sort(byKickoff);
   return `${arrows(esc(r.label) + (r.pre ? tag : ''), i > 0 ? fixturesAddress('round', list[i - 1].code) : '', i < list.length - 1 ? fixturesAddress('round', list[i + 1].code) : '', 'round')}<ul class="fx-list">${dayGroups(fixtures, season, ctx, {})}</ul>`;
 }
 
@@ -206,9 +208,9 @@ export function byTeam(season, ctx, arg) {
   if (!code) return none('No clubs yet', 'Clubs appear here once they have joined.');
   const strip = `<nav class="fx-clubs" aria-label="Club">${teams.map(t => `<a href="${fixturesAddress('team', t.code)}" data-fxgo${t.code === code ? ' aria-current="true"' : ''} title="${esc(t.name)}" aria-label="${esc(t.name)}">${ctx.crest(t.code, 36)}</a>`).join('')}</nav>`;
   const fixtures = shown(season).filter(f => f.home === code || f.away === code);
-  const groups = [];
-  for (const label of [...new Set(fixtures.map(f => f.round || `Round ${f.week}`))]) {
-    const rows = fixtures.filter(f => (f.round || `Round ${f.week}`) === label);
+  const groups = [], labelOf = f => (f.friendly ? FRIENDLIES : f.round || `Round ${f.week}`);
+  for (const label of [...new Set(fixtures.map(labelOf))]) {
+    const rows = fixtures.filter(f => labelOf(f) === label);
     groups.push(`<li class="fx-day"><h3>${esc(label)}${rows.some(f => f.preseason) ? tag : ''}</h3><span>${count(rows.length)}</span></li>${rows.map(f => rowHtml(f, season, ctx, { forTeam: code })).join('')}`);
   }
   const club = ctx.club(code);
@@ -237,9 +239,9 @@ export function byCup(season, ctx) {
 export function roundWidget(season, ctx, week = null) {
   const list = season ? rounds(season) : [];
   if (!list.length) return `<section class="lg-card fx-card fx-widget" aria-label="This round"><div class="lg-card-head"><h2>This round</h2></div>${none('No fixtures yet', 'Rounds appear here once the office has set the fixtures.')}</section>`;
-  const i = Math.max(0, list.findIndex(r => r.week === (list.some(r => r.week === week) ? week : activeWeek(season, ctx.now)))), r = list[i];
+  const i = Math.max(0, list.findIndex(covers(list.some(covers(week)) ? week : activeWeek(season, ctx.now)))), r = list[i];
   const step = (to, icon, what) => (to ? `<button type="button" class="fx-arrow" data-wround="${to.week}" aria-label="${what} round">${icon}</button>` : `<span class="fx-arrow" aria-disabled="true" aria-label="${what} round">${icon}</span>`);
-  const fixtures = season.fixtures.filter(f => f.week === r.week && !f.test).sort(byKickoff);
+  const fixtures = season.fixtures.filter(f => r.weeks.includes(f.week) && !f.test).sort(byKickoff);
   return `<section class="lg-card fx-card fx-widget" aria-label="This round"><div class="fx-head">${step(list[i - 1], PREV, 'Previous')}<b class="fx-title">${esc(r.label)}${r.pre ? tag : ''}</b>${step(list[i + 1], NEXT, 'Next')}</div>`
     + `<ul class="fx-list">${dayGroups(fixtures, season, ctx, {})}</ul></section>`;
 }

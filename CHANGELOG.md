@@ -3,6 +3,13 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.66.1 (16 Dec 2026)
+### Changed
+- Fixtures: the season break friendlies are one round, between Round 11 and Round 12, instead of ten. Each game still locks its line-ups an hour before its own kick-off.
+- Editor, Fixtures: the friendlies are one group in the same place, instead of after the Grand Final.
+
+Database change: no.
+
 ## 1.66.0 (16 Dec 2026)
 
 Headlines: Season break friendlies, Transfer window open during friendlies

@@ -28,7 +28,7 @@ export async function mountGotw({ db, esc, explain, clubs, season, deadlines }) 
   // The Test matches (week 99, made in Editor > Test) count as a round here, so the whole thing can be tried before a real round has been played.
   // A match is simulated before it kicks off, so its goals stay out of sight (and out of the list) until kick-off.
   const played = f => f.week === 99 || (!f.test && kickoff(f) && kickoff(f) <= new Date());
-  const list = [...rounds(season), { week: 99, label: 'Test matches' }].filter(r => season.fixtures.some(f => f.week === r.week && played(f) && f.result?.file));
+  const list = [...rounds(season).filter(r => !r.friendly), { week: 99, label: 'Test matches' }].filter(r => season.fixtures.some(f => f.week === r.week && played(f) && f.result?.file));
   if (!list.length) { root.innerHTML = '<p class="quiet">No round has been played yet.</p>'; return; }
   let week = Number(sessionStorage.getItem('gw-week')) || list[list.length - 1].week;
   if (!list.some(r => r.week === week)) week = list[list.length - 1].week;

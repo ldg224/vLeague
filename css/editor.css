@@ -361,6 +361,12 @@
 .fx-round > summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 12px 14px; cursor: pointer; }
 .fx-round > summary b { font-size: var(--fs-l); }
 .fx-round > summary span { color: var(--muted); font-size: var(--fs-m); }
+/* The friendlies, shown as one round: its rounds are split by hairlines, not boxes inside a box. */
+.fx-friendlies { margin: 0 0 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface); }
+.fx-friendlies > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 12px 14px; cursor: pointer; }
+.fx-friendlies > summary b { font-size: var(--fs-l); }
+.fx-friendlies > summary span { color: var(--muted); font-size: var(--fs-m); }
+.fx-friendlies > .fx-round { margin: 0; border-width: 1px 0 0; border-radius: 0; }
 .fx-round.is-locked { border-left: 3px solid var(--res-w, var(--res-w)); }
 /* The handle for dragging a round into another round's place (0.62.1). */
 .fx-round > summary { align-items: center; }

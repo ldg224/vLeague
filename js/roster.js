@@ -85,6 +85,20 @@ export function weekNumbers(fixtures, rounds = []) {
   return [...new Set([...fixtures.map(f => f.week), ...rounds.map(r => r.week)])].sort((a, b) => a - b);
 }
 
+// Week numbers in the order to show them: a friendly's number comes after the season's last round, so it goes where its date puts it instead.
+// first(week) is its first kick-off in ms, or Infinity without one.
+export function showOrder(weeks, isFriendly, first) {
+  const out = weeks.filter(w => !isFriendly(w));
+  for (const w of weeks.filter(isFriendly).sort((a, b) => (first(a) === first(b) ? a - b : first(a) - first(b)))) {
+    const at = out.findIndex(x => first(x) > first(w));
+    out.splice(at < 0 ? out.length : at, 0, w);
+  }
+  return out;
+}
+// Friendlies next to each other are shown as one round (each keeps its own week underneath, so its own line-up lock): [15, 40, 41, 16] -> [[15], [40, 41], [16]].
+export const groupFriendlies = (weeks, isFriendly) => weeks.reduce((out, w) => { const last = out.at(-1); if (last && isFriendly(w) && isFriendly(last[0])) last.push(w); else out.push([w]); return out; }, []);
+export const FRIENDLIES = 'Season Break Friendlies';
+
 // How each week is called, by its round code (user, 2 Nov 2026): preseason rounds are P1, P2, P3 ("Round P1") with their own count, the season's rounds
 // 1 to 22 ("Round 1"), then EF, SF and GF for the finals (shown by their name, or "Semi-finals" / "Grand Final"). A regular round counts among numbered weeks (or takes
 // the number you picked); a week that is none of these shows only its name. `code` / `short` is the code, for a small tab or a heading.

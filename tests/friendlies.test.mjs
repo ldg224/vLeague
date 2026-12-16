@@ -21,7 +21,7 @@ test('the Edge Function allows the same days', () => {
 const { suspensions } = await import('../js/simulate.js');
 const { roundLabels } = await import('../js/roster.js');
 globalThis.location ??= { hostname: '', search: '', href: 'http://localhost/' };   // dashboard-data.js reads location when it loads
-const { rounds } = await import('../js/league-fixtures.js');
+const { rounds, byRound, roundWidget } = await import('../js/league-fixtures.js');
 import { tableOf, inStats } from '../js/scope.js';
 import { windowText, windowReason, waitsFor, waitsBecause } from '../js/office-model.js';
 
@@ -48,9 +48,14 @@ test('friendlies have a name, no number, and do not move the season’s numbers'
   const m = roundLabels([15, 16, 40], [{ week: 15 }, { week: 16 }, { week: 40, kind: 'friendly', name: 'Christmas Day friendly' }]);
   assert.equal(m.get(16).short, '2'); assert.equal(m.get(40).label, 'Christmas Day friendly'); assert.equal(m.get(40).numbered, false);
 });
-test('the round list puts friendlies where their dates fall', () => {
-  const season = { fixtures: [g('a', 15, '2026-12-19', 'A', 'B'), g('b', 16, '2027-01-01', 'A', 'B'), g('c', 41, '2026-12-23', 'A', 'B', F), g('d', 40, '2026-12-25', 'A', 'B', F)] };
-  assert.deepEqual(rounds(season).map(r => r.week), [15, 41, 40, 16]);
+test('the friendlies are one round, where their dates fall', () => {
+  const season = { fixtures: [g('a', 15, '2026-12-19', 'A', 'B', { result: { home: 1, away: 0, cards: [] } }), g('b', 16, '2027-01-01', 'A', 'B'), g('c', 41, '2026-12-23', 'A', 'B', F), g('d', 40, '2026-12-25', 'A', 'B', F)] };
+  assert.deepEqual(rounds(season).map(r => r.weeks), [[15], [41, 40], [16]]);
+  assert.equal(rounds(season)[1].code, 'friendlies'); assert.equal(rounds(season)[1].label, 'Season Break Friendlies');
+  const ctx = { club: c => ({ name: c, short_name: c, colour: '#336699' }), crest: () => '', hidden: new Set(), now: new Date('2026-12-24T12:00:00'), time: () => '12:00 pm' };
+  const games = html => (html.match(/<li class="fx-row/g) || []).length, s = { ...season, teams: [], live_minutes: 60 };
+  for (const arg of ['friendlies', 'w40', null]) { const h = byRound(s, ctx, arg); assert.equal(games(h), 2, String(arg)); assert.match(h, /round\/w15/); assert.match(h, /round\/w16/); }
+  assert.equal(games(roundWidget(s, ctx)), 2); assert.equal(games(roundWidget(s, ctx, 16)), 1);   // the Overview's widget too
 });
 test('the window says it is only this club’s friendly', () => {
   const w = { status: 'round', friendly: true };

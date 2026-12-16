@@ -48,7 +48,7 @@ export async function mountFixtures(ctx) {
   let hasLabels = false;   // a match's name and words instead of a club (0115_fixture_labels.sql)
   let busy = false, msg = '', msgKind = '', hasRoster = true, hasLadder = true, hasByes = true, hasFxLook = false, hasCup = false, cups = [];
   const open = new Set();   // rounds the office has opened (the next round to play opens on its own)
-  const setOpen = new Set(); let moreOpen = false, plan = null;   // which round-settings panels and the More menu are open, so a redraw leaves them as they were
+  const setOpen = new Set(); let moreOpen = false, friendliesOpen = null, plan = null;   // which round-settings panels and the More menu are open, so a redraw leaves them as they were
 
   const active = () => ctx.clubs.filter(c => c.status === 'active');
   const codes = () => active().map(c => c.code);
@@ -96,6 +96,7 @@ export async function mountFixtures(ctx) {
   }
 
   const real = () => fixtures.filter(f => f.week !== TEST_WEEK);
+  const isFriendly = w => round(w).kind === 'friendly';
   const isPre = w => ['preseason', 'friendly'].includes(round(w).kind);   // a friendly is outside the season too
   const counted = () => real().filter(f => !isPre(f.week) && teamsIn(f));   // the real season: preseason games don't count towards who has played whom, home and away, or byes   // the season, without any test match
   const model = () => {
@@ -269,6 +270,13 @@ export async function mountFixtures(ctx) {
         <button class="btn ghost small" type="button" data-act="del">Remove</button></span></div>`;
   }
 
+  // The friendlies as one round: each is a card inside it, because each has its own line-up lock and is simulated on its own.
+  function friendliesHtml(ws, m, nextUp) {
+    const list = ws.flatMap(w => m.by.get(w)), days = list.map(f => f.starts_at).filter(Boolean).sort();
+    return `<details class="fx-friendlies" ${friendliesOpen ?? ws.includes(nextUp) ? 'open' : ''}><summary><b>${R.FRIENDLIES}</b> <span>${days.length ? `${esc(dayFmt.format(new Date(days[0])))} to ${esc(dayFmt.format(new Date(days.at(-1))))} · ` : ''}${played(list).length} of ${list.length} played</span></summary>
+      ${ws.map(w => roundHtml(w, m, nextUp)).join('')}</details>`;
+  }
+
   function roundHtml(w, m, nextUp) {
     const list = m.by.get(w), L = m.labels.get(w), r = round(w), locked = isLocked(w), done = played(list).length;
     const times = list.map(f => f.starts_at).filter(Boolean).sort(), first = times[0];
@@ -276,7 +284,7 @@ export async function mountFixtures(ctx) {
     const playing = new Set(list.flatMap(f => [f.home, f.away])), resting = active().filter(c => !playing.has(c.code));
     const warn = warnings(list), isOpen = open.has(w) || (nextUp === w && !open.has(-w));
     return `<details class="fx-round${locked ? ' is-locked' : ''}${r.kind === 'preseason' ? ' is-pre' : ''}" data-week="${w}" ${isOpen ? 'open' : ''}>
-      <summary>${w === TEST_WEEK ? '' : `<span class="fx-grip" role="button" tabindex="${locked ? -1 : 0}" draggable="${!locked}" data-grip="${w}" aria-disabled="${locked}" aria-label="Move ${esc(L.label)}: drag onto another round, or press the up and down arrow keys" title="${locked ? 'Locked: this round can’t be moved' : 'Drag to reorder the rounds'}">${icon('grip-vertical')}</span>`}<b>${esc(L.label)}</b> <span>${esc(span)} · ${list.length ? `${done} of ${list.length} played` : 'no matches'}</span>${locked ? '<span class="ed-pill approved">Locked</span>' : ''}${r.kind === 'preseason' ? '<span class="ed-pill fx-pre">Preseason</span>' : r.kind === 'friendly' ? '<span class="ed-pill">Friendly</span>' : r.counts_for_ladder === false && w !== TEST_WEEK ? '<span class="ed-pill warn">Not on the table</span>' : ''}${lookPicker({ scope: 'round', id: w, looks, value: r.look || 'classic' })}</summary>
+      <summary>${w === TEST_WEEK || isFriendly(w) ? '' : `<span class="fx-grip" role="button" tabindex="${locked ? -1 : 0}" draggable="${!locked}" data-grip="${w}" aria-disabled="${locked}" aria-label="Move ${esc(L.label)}: drag onto another round, or press the up and down arrow keys" title="${locked ? 'Locked: this round can’t be moved' : 'Drag to reorder the rounds'}">${icon('grip-vertical')}</span>`}<b>${esc(isFriendly(w) && list.length ? list.map(f => `${name(f.home)} v ${name(f.away)}`).join(', ') : L.label)}</b> <span>${esc(span)} · ${list.length ? `${done} of ${list.length} played` : 'no matches'}</span>${locked ? '<span class="ed-pill approved">Locked</span>' : ''}${r.kind === 'preseason' ? '<span class="ed-pill fx-pre">Preseason</span>' : r.kind === 'friendly' ? '<span class="ed-pill">Friendly</span>' : r.counts_for_ladder === false && w !== TEST_WEEK ? '<span class="ed-pill warn">Not on the table</span>' : ''}${lookPicker({ scope: 'round', id: w, looks, value: r.look || 'classic' })}</summary>
       <div class="fx-body">
         <p class="fx-lock">${esc(lockText(w, list))}${locked ? ' <button class="btn ghost small" type="button" data-act="unlock">Unlock line-ups</button>' : deadlines.has(w) ? ' <button class="btn" type="button" data-act="lock-now">Lock line-ups now</button>' : ''}</p>
         <div class="fx-cards">${list.map(f => matchRow(f, r)).join('') || '<p class="quiet">No matches yet. Add one below.</p>'}</div>
@@ -320,15 +328,17 @@ export async function mountFixtures(ctx) {
 
   function draw() {
     mountLookPicker(root, { looks, onPick: pickLook });
-    const y = window.scrollY, m = model(), season = real(), weeks = m.weeks.filter(w => w !== TEST_WEEK);
+    const y = window.scrollY, m = model(), season = real();
+    const first = w => Math.min(...(m.by.get(w) || []).filter(f => f.starts_at).map(f => +new Date(f.starts_at)));
+    const weeks = R.showOrder(m.weeks.filter(w => w !== TEST_WEEK), isFriendly, first), groups = R.groupFriendlies(weeks, isFriendly);
     const nextUp = weeks.find(w => todo(w).length) ?? null;
     const tests = fixtures.filter(f => f.week === TEST_WEEK).length;
-    root.innerHTML = `<p class="fx-top"><b>${plural(season.length, 'match', 'matches')}</b> in ${plural(weeks.length, 'round')}, ${played(season).length} played.
+    root.innerHTML = `<p class="fx-top"><b>${plural(season.length, 'match', 'matches')}</b> in ${plural(groups.length, 'round')}, ${played(season).length} played.
         <button class="btn small" type="button" data-act="sim-all" ${todo().length ? '' : 'disabled'}>Simulate all unplayed (${todo().length})</button></p>
       ${hasRoster ? '' : '<p class="fx-warnbar">Round numbering needs the database update <b>0021_roster_tools.sql</b>. Everything else works now.</p>'}
       <p class="ed-msg fx-status" id="fx-msg" role="status" data-kind="${esc(msgKind)}">${esc(msg)}</p>
       ${weeks.length ? '' : seasonForm()}
-      ${weeks.map(w => roundHtml(w, m, nextUp)).join('')}
+      ${groups.map(ws => (isFriendly(ws[0]) ? friendliesHtml(ws, m, nextUp) : roundHtml(ws[0], m, nextUp))).join('')}
       ${weeks.length ? `<p class="fx-add"><button class="btn" type="button" data-act="next-round">Add the next round</button> <button class="btn ghost" type="button" data-act="empty-round">Add an empty round</button></p>` : ''}
       ${tests ? roundHtml(TEST_WEEK, m, null) : ''}
       ${codes().length >= 2 ? plannerHtml(weeks.length) : ''}
@@ -444,7 +454,7 @@ export async function mountFixtures(ctx) {
     const m = model(), cs = codes();
     let week; try { week = newWeekNumber(); } catch (err) { return notify(err.message, 'bad'); }
     if (cs.length < 2) return notify('You need at least two active clubs.', 'bad');
-    const lastW = m.weeks.filter(w => w !== TEST_WEEK).at(-1), prev = round(lastW || 1);
+    const lastW = m.weeks.filter(w => w !== TEST_WEEK && !isFriendly(w)).at(-1), prev = round(lastW || 1);
     const datedLast = lastW ? m.by.get(lastW).map(f => f.starts_at).filter(Boolean) : [];
     const blocks = R.inferBlocks(datedLast) || PATTERNS.saturday[1];
     const base = datedLast.length ? addDays(mondayOf(dateOf(datedLast.sort()[0])), 7) : nextMon();
@@ -505,7 +515,7 @@ export async function mountFixtures(ctx) {
   // Saves the previewed plan: each round dated like the last real round, a week apart, blank where the dates have passed.
   async function createPlan() {
     if (!plan) return;
-    const m = model(), lastW = m.weeks.filter(w => w !== TEST_WEEK).at(-1), prev = round(lastW || 1);
+    const m = model(), lastW = m.weeks.filter(w => w !== TEST_WEEK && !isFriendly(w)).at(-1), prev = round(lastW || 1);
     const datedLast = lastW ? m.by.get(lastW).map(f => f.starts_at).filter(Boolean) : [];
     const blocks = R.inferBlocks(datedLast) || PATTERNS.saturday[1];
     const base = datedLast.length ? addDays(mondayOf(dateOf(datedLast.sort()[0])), 7) : nextMon(), first = lastWeek() + 1, weeks = plan.weeks.map(w => ({ ...w, week: first + (w.week - plan.first) }));
@@ -670,7 +680,7 @@ export async function mountFixtures(ctx) {
   // ---------------------------------------------------------------- reordering rounds (0.62.1): drag a round by its handle onto
   // another round to take its place (the rounds between shift along one), or focus the handle and press the up or down arrow.
   // office_move_weeks() renumbers the matches, round settings and deadlines together; it refuses rounds with locked line-ups.
-  const order = () => model().weeks.filter(w => w !== TEST_WEEK);
+  const order = () => model().weeks.filter(w => w !== TEST_WEEK && !isFriendly(w));   // a friendly sits by its date, so it isn't moved by hand
   async function moveRound(from, to) {
     const map = R.mapReorder(order(), from, to);
     if (!Object.keys(map).length) return;
@@ -699,7 +709,7 @@ export async function mountFixtures(ctx) {
     const card = e.target.closest('.fx-round'); if (dragging === null || !card) return;
     e.preventDefault();
     const from = dragging, to = Number(card.dataset.week); dragging = null; clearDrag();
-    if (to !== TEST_WEEK && to !== from) moveRound(from, to);
+    if (to !== TEST_WEEK && to !== from && !isFriendly(to)) moveRound(from, to);
   });
   root.addEventListener('keydown', e => {
     const g = e.target.closest?.('[data-grip]'); if (!g || g.getAttribute('aria-disabled') === 'true' || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
@@ -712,6 +722,7 @@ export async function mountFixtures(ctx) {
 
   root.addEventListener('toggle', e => {
     const d = e.target;
+    if (d.classList?.contains('fx-friendlies')) { friendliesOpen = d.open; return; }
     if (d.classList?.contains('fx-more')) { moreOpen = d.open; return; }
     if (d.classList?.contains('fx-set')) { const w = Number(d.closest('.fx-round').dataset.week); if (d.open) setOpen.add(w); else setOpen.delete(w); return; }
     if (!d.classList?.contains('fx-round')) return;
