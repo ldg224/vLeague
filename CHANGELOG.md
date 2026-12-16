@@ -3,6 +3,12 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.67.1 (16 Dec 2026)
+### Removed
+- Overview: the season break friendlies banner and its request form. The friendlies are confirmed, and requests are closed.
+
+Database change: no. The `request-friendly` function now refuses new requests.
+
 ## 1.67.0 (16 Dec 2026)
 Headlines: Set pieces and kick-offs that look right
 ### Added

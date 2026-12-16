@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { daysLeft, FIRST, LAST } from '../js/friendlies.js';
+import { daysLeft, FIRST, LAST, OPEN } from '../js/friendlies.js';
 
 test('every day from 22 to 30 December can be asked for before the break', () => {
   const d = daysLeft(new Date('2026-12-15T03:00:00Z'));
@@ -15,6 +15,7 @@ test('today and earlier are gone, by Melbourne time', () => {
 test('the Edge Function allows the same days', () => {
   const src = readFileSync(new URL('../supabase/functions/request-friendly/index.ts', import.meta.url), 'utf8');
   assert.ok(src.includes(`FIRST = '${FIRST}', LAST = '${LAST}'`));
+  assert.ok(src.includes(`OPEN: boolean = ${OPEN};`));   // and is open or closed together with the page
 });
 
 // ---- the friendlies themselves (0129): a round Type 'friendly', outside the season

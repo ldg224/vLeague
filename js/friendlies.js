@@ -7,6 +7,7 @@ import { db } from './auth.js';
 import { esc } from './member.js';
 import { icon } from './icons.js';
 
+export const OPEN = false;   // closed 16 Dec 2026 (the user: the friendlies are confirmed): no banner, no form. KEEP IN STEP with supabase/functions/request-friendly
 export const FIRST = '2026-12-22', LAST = '2026-12-30';   // KEEP IN STEP with supabase/functions/request-friendly
 const DAYS = Array.from({ length: 9 }, (_, i) => `2026-12-${22 + i}`);
 const NAMED = { '2026-12-24': 'Christmas Eve', '2026-12-25': 'Christmas Day', '2026-12-26': 'Boxing Day' };
@@ -27,7 +28,7 @@ export function friendlies({ club, teams = [], crest = () => '', demo = false, n
   const askedText = () => asked.map(r => `${dayText(r.play_date)} v ${r.opponent ? name(r.opponent) : 'anyone'}`).join(' · ');
   const paint = () => {
     if (!slot?.isConnected) return;
-    const html = daysLeft(now()).length ? `<div class="fr-neon"><section class="fr-banner" aria-label="Season break friendlies">${LIGHTS}
+    const html = OPEN && daysLeft(now()).length ? `<div class="fr-neon"><section class="fr-banner" aria-label="Season break friendlies">${LIGHTS}
       <div class="fr-words"><h2>Season break friendlies</h2><p>${asked.length ? `<b>You’ve asked for:</b> ${esc(askedText())}` : 'Fancy a game over the holidays? Pick a day from 22 to 30 December.'}</p></div>
       <button type="button" class="fr-open">${asked.length ? 'Request another' : 'Request a friendly'}</button></section></div>` : '';
     slot.innerHTML = html;
@@ -84,7 +85,7 @@ export function friendlies({ club, teams = [], crest = () => '', demo = false, n
   }
 
   // What this person has already asked for, so the banner says so and those days are off.
-  if (!demo && daysLeft(now()).length) {
+  if (OPEN && !demo && daysLeft(now()).length) {
     (async () => {
       const c = await db(), { data: who } = await c.auth.getSession();
       const { data } = await c.from('friendly_requests').select('play_date, opponent').eq('user_id', who.session.user.id).order('play_date');

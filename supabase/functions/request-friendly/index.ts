@@ -7,6 +7,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 const ORIGINS = ['https://ldg224.github.io', 'http://localhost:8767'];
+const OPEN: boolean = false;   // closed 16 Dec 2026: the friendlies are confirmed. KEEP IN STEP with js/friendlies.js
 const FIRST = '2026-12-22', LAST = '2026-12-30';   // KEEP IN STEP with js/friendlies.js
 const INBOX = '6ac891395ce2898b916118a6', FORM_RESPONSE = '6ac897adcad7c64e3c5f00f1';
 
@@ -32,6 +33,8 @@ Deno.serve(async req => {
   if (!caller?.user) return reply({ error: 'Sign in again.' }, 401);
   const { data: me } = await admin.from('profiles').select('role, club, display_name').eq('id', caller.user.id).maybeSingle();
   if (!me || !['manager', 'office'].includes(me.role)) return reply({ error: 'Only managers can ask for a friendly.' }, 403);
+
+  if (!OPEN) return reply({ error: 'Friendly requests are closed. The games are in Fixtures.' }, 403);
 
   let body: { date?: string; opponent?: string; club?: string; note?: string };
   try { body = await req.json(); } catch { return reply({ error: 'Bad request.' }, 400); }
