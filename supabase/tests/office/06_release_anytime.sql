@@ -38,10 +38,15 @@ begin
   perform public.office_save_settings('{"signings_anytime": true}');
   perform pg_temp.act('su');
   perform pg_temp.ok('switched on: the waiting signing goes through, the trade still waits', pg_temp.club_of(fa) = 'LAU' and (select status from public.office_queue where offer_id = o) = 'queued'
-    or (select note like '%16 at most%' from public.office_queue where player = fa and kind = 'sign'), (select string_agg(kind || ' ' || status || ' ' || coalesce(note, ''), '; ') from public.office_queue where club in ('TUR', 'LAU')));
+    or (select note like '%16 at most%' from public.office_queue where player = fa and kind = 'sign' and club = 'LAU' and offer_id is null order by id desc limit 1), (select string_agg(kind || ' ' || status || ' ' || coalesce(note, ''), '; ') from public.office_queue where club in ('TUR', 'LAU')));
   update public.players set club = null where id = pg_temp.pl('SKS', 'MID', 1);   -- room for one
   perform pg_temp.act('sks');
   perform pg_temp.err('a newly released player cannot be signed yet', format('select public.office_sign(%L)', t1), 'next round has been played');
+  perform pg_temp.act('su');
+  update public.office_settings set window_open = true;
+  perform pg_temp.ok('0130: with the window open he does not have to wait, but his old club still cannot sign him', public.office_sign_block('SKS', t1) is null and public.office_sign_block('TUR', t1) like '%until next season%');
+  update public.office_settings set window_open = false;
+  perform pg_temp.act('sks');
   perform pg_temp.ok('a free agent nobody released can be signed at once', public.office_sign(fb) is not null and pg_temp.club_of(fb) = 'SKS');
   perform pg_temp.act('su');
   update public.players set club = null where id = fb;

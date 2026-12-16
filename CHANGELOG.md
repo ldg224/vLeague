@@ -7,13 +7,15 @@ Every published version of the vLeague app. Newest first. How versions work and 
 Headlines: Set pieces and kick-offs that look right
 ### Added
 - Match video and tactical view: the quarter circle at each corner flag, and the ball sits on it for a corner (S-49).
+### Changed
+- While the transfer window is open, other clubs can sign a released player straight away instead of waiting for the next round to be played. Outside the window he still waits, and a club still can't sign back a player it released this season.
 ### Fixed
 - Penalties, free kicks and kick-offs: the ball stays on its spot until it is kicked, instead of at the taker's feet (B-64). Matches already played are corrected too.
 - Half-time and full-time stat bars, and the possession bar: a side in a black or very dark shirt now gets its club colour, so the bars can be seen, and the two sides never look the same (B-65).
 - Match engine 0.5.5.3: at kick-off both teams line up in their formation across their own half, instead of in a wall by the halfway line (B-62).
 - Match engine 0.5.5.3: a defender putting the ball behind for a corner aims wide of his own goal. Some of these went into his own net, like Turtle's second goal against SKS (B-61).
 
-Engine changes apply to matches simulated from now on. Database change: no.
+Engine changes apply to matches simulated from now on. Database change: yes, `0130_sign_released_in_window.sql` (applied).
 
 ## 1.66.1 (16 Dec 2026)
 ### Changed

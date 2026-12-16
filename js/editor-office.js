@@ -145,7 +145,7 @@ export async function mountOffice({ db, esc, explain }) {
         <button type="submit" class="primary">Save Office settings</button>
       </form>
       ${S.season_started_at ? `<section class="dr-vis ${S.signings_anytime ? 'on' : 'off'}"><div><h2>SIGNINGS ${S.signings_anytime ? 'ANY TIME' : 'IN THE WINDOW ONLY'}</h2><p>${S.signings_anytime
-        ? 'Managers can sign free agents at any time outside a round. A player who was just released can be signed once the next round has been played.'
+        ? 'Managers can sign free agents at any time outside a round. A player who was just released can be signed straight away while the transfer window is open, or once the next round has been played while it isn’t.'
         : 'Managers can sign free agents only while the transfer window is open. Switch on to allow it at any time outside a round.'}</p></div>
         <div class="dr-switch" role="group" aria-label="Signings any time"><button type="button" data-of-any="0" aria-pressed="${!S.signings_anytime}">NO</button><button type="button" data-of-any="1" aria-pressed="${Boolean(S.signings_anytime)}">YES</button></div></section>
       <section class="ed-invite"><h2>New season</h2><p class="ed-hint">Free releases count from ${esc(day(S.releases_from || S.season_started_at))}. Press this once the finals are over: every club gets its ${esc(S.releases_per_window)} free releases back, release fees are cleared, clubs can sign back players they released, and the finals squad lock comes off.</p>
