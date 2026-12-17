@@ -58,7 +58,7 @@ if (preview) {
   if (params.get('theme')) document.documentElement.dataset.theme = params.get('theme');
   if (params.get('font') === 'old') document.body.classList.add('font-old');
   const colour = params.get('club');
-  if (colour) paintClub({ colour });
+  if (colour || params.has('fan')) paintClub(colour ? { colour } : null);
   ctx = { me: { profile: { role: params.has('office') ? 'office' : 'manager' } }, club: colour ? { colour, code: params.get('mine') || undefined } : null, main: document.getElementById('main') };
 } else {
   ctx = await enterPlace('league');
@@ -68,7 +68,7 @@ document.getElementById('version').textContent = `v${VERSION}`;
 
 if (ctx) {
   const office = ctx.me?.profile?.role === 'office';
-  document.body.classList.toggle('has-club', Boolean(ctx.club));
+  document.body.classList.add('has-club');   // no club (a fan): the panel in vLeague blue (paintClub)
   const main = ctx.main;
   main.removeAttribute('aria-busy');
 

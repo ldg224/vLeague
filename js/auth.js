@@ -45,6 +45,7 @@ function explain(error) {
   if (/already registered|already been registered|user already exists/i.test(m)) return 'That email already has an account. Sign in, or use “Forgot password?”.';
   if (/signups? not allowed|signup is disabled/i.test(m)) return 'New accounts can’t be made right now. Try again later.';
   if (/invalid.*email|email.*invalid/i.test(m)) return 'That email address doesn’t look right.';
+  if (/error sending|sending (confirmation|recovery|magic link)|smtp/i.test(m)) return 'We couldn’t send the email just now. Try again in a few minutes.';
   if (/rate limit|too many/i.test(m)) return 'Too many attempts. Wait a minute and try again.';
   if (/should be different/i.test(m)) return 'Choose a password you haven’t used for this account before.';
   if (/at least \d+ characters|weak|too short/i.test(m)) return 'That password is too weak. Use at least 8 characters.';

@@ -25,8 +25,10 @@ export function badge() {}
 
 // The club's primary colour runs the page (css/member.css, body.themed): --club is the colour itself, --on-club the text that
 // reads on top of it. A club with no valid colour yet stays vLeague blue.
+// An account without a club (a fan, 0132) wears vLeague blue: the same header panel and faint page tinge a club gets (user, 17 Dec 2026).
+const LEAGUE_BLUE = '#1565c0';
 export function paintClub(club) {
-  if (!club) return;
+  if (!club?.colour) club = { colour: LEAGUE_BLUE };
   const colour = safeColour(club.colour), s = document.body.style;
   s.setProperty('--club', colour);
   s.setProperty('--on-club', onColour(colour));
@@ -44,7 +46,7 @@ const PAGE_TITLES = { club: "My club" };   // (Settings has its own big title, s
 function drawSubFrame(place, me, club) {
   const el = document.getElementById('frame');
   if (!el || place === 'league') return;
-  document.body.classList.toggle('has-club', Boolean(club));
+  document.body.classList.toggle('has-club', Boolean(club) || place !== 'editor');   // a fan's pages wear vLeague blue (paintClub); the Editor stays neutral
   mountSubFrame(el, { office: me?.profile?.role === 'office', crest: club?.crest_path ? crestUrl(club.crest_path) : '', here: ['settings', 'editor'].includes(place) ? place : 'club', title: document.body.dataset.title || PAGE_TITLES[place] || '', club: Boolean(me?.profile?.club) });
   if (place !== 'club' && club?.code && me?.user?.id !== 'preview') watchLineupDue(club.code);   // WR-44
   startSilk();

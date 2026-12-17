@@ -665,7 +665,7 @@ try {
   const mineRow = S.clubs.find(c => c.code === prof?.club) || null;
   paintClub(mineRow);
   startSilk();
-  document.body.classList.toggle('has-club', Boolean(mineRow));
+  document.body.classList.add('has-club');   // no club (a fan): the panel in vLeague blue (paintClub)
   mountSubFrame(document.getElementById('frame'), { office: prof?.role === 'office', crest: mineRow?.crest_path ? crestUrl(mineRow.crest_path) : '', here: 'office', title: 'Office', club: Boolean(prof?.club) });
   await load();
   onHash();
