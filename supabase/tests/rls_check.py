@@ -161,7 +161,10 @@ SETUP_CHECKS = [
 # inserting into team_sheet_versions directly (pre runs with full rights).
 VER = "insert into public.team_sheet_versions (club, sheet, saved_at) values "
 # Boosted captain (S-33): a round still to come for TUR, and five boosts already spent on other rounds.
+# TUR's real boosts this season and any +1 Boosted Captain item (Advent, 0103) are set aside first, so the allowance is the plain 5.
 BOOST_NEXT = """delete from public.submitted_sheets where club = 'TUR';   -- real sheets are hidden only inside this rolled-back transaction
+  update public.week_sheets set boost = false where club = 'TUR' and boost;
+  delete from public.club_items where club = 'TUR' and item = 'boost_plus';
   insert into public.rounds (week) values (90) on conflict (week) do nothing;
   insert into public.fixtures (id, week, home, away, starts_at) values ('bc-next', 90, 'TUR', 'LAU', now() + interval '2 days');
   insert into public.deadlines (week, locks_at) values (90, now() + interval '1 day') on conflict (week) do update set locks_at = excluded.locks_at;"""
