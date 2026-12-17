@@ -54,7 +54,7 @@ try {
   paintClub(mine);
   startSilk();   // the contour lines and the silk in the cards, as on the league page
   document.body.classList.toggle('has-club', Boolean(mine));
-  mountSubFrame(document.getElementById('frame'), { office: prof?.role === 'office', crest: mine?.crest_path ? crestUrl(mine.crest_path) : '', here: '', title: '' });
+  mountSubFrame(document.getElementById('frame'), { office: prof?.role === 'office', crest: mine?.crest_path ? crestUrl(mine.crest_path) : '', here: '', title: '', club: Boolean(prof?.club) });
   const club = rows.find(c => c.code === code), team = season?.teams.some(t => t.code === code) ? teamOf(season, code) : null;   // teamOf makes up a team for any code
   if (!club && !team) {
     main.innerHTML = `<div class="tm"><section class="lg-card"><h1 class="tm-name" tabindex="-1">Club not found</h1><p class="empty">There’s no club with the code “${esc(code)}”. <a href="league.html">See the league</a></p></section></div>`;

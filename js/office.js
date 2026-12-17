@@ -666,7 +666,7 @@ try {
   paintClub(mineRow);
   startSilk();
   document.body.classList.toggle('has-club', Boolean(mineRow));
-  mountSubFrame(document.getElementById('frame'), { office: prof?.role === 'office', crest: mineRow?.crest_path ? crestUrl(mineRow.crest_path) : '', here: 'office', title: 'Office' });
+  mountSubFrame(document.getElementById('frame'), { office: prof?.role === 'office', crest: mineRow?.crest_path ? crestUrl(mineRow.crest_path) : '', here: 'office', title: 'Office', club: Boolean(prof?.club) });
   await load();
   onHash();
   if (preview) {   // localhost only, for screenshots: &ask=release:p3 opens a confirm step, &give=p9&get=p40,p41 fills the trade builder

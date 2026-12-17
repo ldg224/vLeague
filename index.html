@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Sign in | vLeague</title>
-  <meta name="description" content="vLeague, virtual football. Sign in to manage your club and follow the league.">
+  <meta name="description" content="vLeague, virtual football. Sign in or make an account to follow the league and watch every match.">
   <meta name="theme-color" content="#0a0f19">
   <script>try{var d=JSON.parse(localStorage.getItem('vleague-device')||'{}');var th=d.theme||'dark';document.documentElement.dataset.theme=th==='light'||(th==='system'&&matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';if(d.text&&d.text!=='100')document.documentElement.style.fontSize=d.text+'%';var l=d.lite||'auto';if(l==='on'||(l==='auto'&&(matchMedia('(pointer: coarse)').matches||(navigator.hardwareConcurrency||8)<=4||(navigator.connection||{}).saveData)))document.documentElement.classList.add('lite')}catch(e){}</script>
   <link rel="icon" type="image/png" href="assets/brand/favicon.png">
@@ -25,6 +25,8 @@
   <main class="login-main">
     <h1 class="mark"><img src="assets/brand/crest.svg" alt=""><span>v<b>LEAGUE</b></span><span class="sr-only">: sign in</span></h1>
 
+    <p class="login-news" id="reg-open" hidden><span id="reg-text"></span> <button type="button" class="quiet" data-to-signup>Create an account</button></p>
+
     <form id="signin" novalidate>
       <p class="msg error" id="error" role="alert" hidden></p>
       <div class="float">
@@ -42,7 +44,34 @@
       </div>
       <button class="btn" id="go" type="submit"><span class="spin" aria-hidden="true"></span><span class="label">Sign in</span></button>
       <p class="msg info" id="setup" hidden></p>
+      <p class="login-alt">New to vLeague? <button type="button" class="quiet" data-to-signup>Create an account</button></p>
     </form>
+
+    <form id="signup" novalidate hidden>
+      <p class="login-lead">Make an account to follow the league and watch every match.</p>
+      <p class="msg error" id="signup-error" role="alert" hidden></p>
+      <div class="float">
+        <input id="su-name" name="name" type="text" autocomplete="name" maxlength="40" placeholder=" " required>
+        <label for="su-name">Your name</label>
+      </div>
+      <div class="float">
+        <input id="su-email" name="email" type="email" autocomplete="username" inputmode="email" placeholder=" " required>
+        <label for="su-email">Email</label>
+      </div>
+      <div class="float pw">
+        <input id="su-password" name="password" type="password" autocomplete="new-password" minlength="8" placeholder=" " required>
+        <label for="su-password">Password (at least 8 characters)</label>
+        <button type="button" id="su-show" aria-controls="su-password" aria-pressed="false">Show</button>
+      </div>
+      <button class="btn" id="su-go" type="submit"><span class="spin" aria-hidden="true"></span><span class="label">Create account</span></button>
+      <button type="button" class="quiet back" data-to-signin>Back to sign in</button>
+    </form>
+
+    <div id="signup-sent" class="login-sent" hidden tabindex="-1">
+      <h2>Check your email</h2>
+      <p>We’ve sent a link to <b id="sent-to"></b>. Open it to finish making your account. It can take a minute, and it may land in junk.</p>
+      <button type="button" class="quiet back" data-to-signin>Back to sign in</button>
+    </div>
 
     <form id="reset" novalidate hidden>
       <p class="login-lead">We’ll email you a link to choose a new password.</p>

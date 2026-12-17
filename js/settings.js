@@ -80,15 +80,15 @@ if (ctx) {
     ],
     emails: [
       { title: 'Emails', note: email, rows: [
-        strip('Matches'),
-        { kind: 'menu', id: 'email.deadline', label: 'Line-up reminder', value: labelOf('email.deadline', p.email.deadline) },
-        { kind: 'switch', id: 'email.lineups_out', label: 'Line-ups are out', on: p.email.lineups_out },
+        ...(club ? [strip('Matches'),   // fans (no club) get no line-up emails, so no switches for them
+          { kind: 'menu', id: 'email.deadline', label: 'Line-up reminder', value: labelOf('email.deadline', p.email.deadline) },
+          { kind: 'switch', id: 'email.lineups_out', label: 'Line-ups are out', on: p.email.lineups_out }] : []),
         ...(club ? [strip('Draft'), { kind: 'menu', id: 'email.draft', label: 'Draft picks', value: labelOf('email.draft', p.email.draft) }] : []),
         strip('League'),
         { kind: 'switch', id: 'email.weekly', label: 'Weekly round-up', on: p.email.weekly },
         club && { kind: 'switch', id: 'email.news', label: 'League news', on: p.email.news },
         club && { kind: 'switch', id: 'email.sent_back', label: 'Club changes sent back', on: p.email.sent_back },
-        { kind: 'act', id: 'test', label: 'Send a test email', value: 'Send' },
+        (club || me?.profile?.role === 'office') && { kind: 'act', id: 'test', label: 'Send a test email', value: 'Send' },
       ] },
     ],
     display: [
@@ -113,7 +113,7 @@ if (ctx) {
   const idCard = () => `<section class="lg-card set-id" aria-label="Your account">
       ${club ? `<span class="set-ghost" aria-hidden="true">${esc(club.short_name || club.name)}</span>` : ''}
       <span class="set-av" aria-hidden="true"><b>${esc(initials(name))}</b>${myCrest ? `<img src="${esc(myCrest)}" alt="" onerror="this.remove()">` : ''}</span>
-      <div class="set-who"><p class="set-name" id="me-name">${esc(name || 'Your account')}</p><p class="set-sub">${club ? `Manager, ${esc(club.name)}` : 'No club yet'}</p></div>
+      <div class="set-who"><p class="set-name" id="me-name">${esc(name || 'Your account')}</p><p class="set-sub">${club ? `Manager, ${esc(club.name)}` : me?.profile?.role === 'fan' ? 'Fan account' : 'No club yet'}</p></div>
     </section>`;
 
   function drawPanel() {

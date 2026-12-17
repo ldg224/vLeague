@@ -21,7 +21,7 @@ export async function enter(page) {
   const office = profile?.role === 'office';
   const allowed = page === 'editor.html' ? office
     : page === 'setup.html' ? Boolean(profile?.club)
-    : page === 'settings.html' ? Boolean(profile?.club) && !profile.needs_setup
+    : page === 'settings.html' ? !profile?.needs_setup   // every set-up account, fans (no club) too: theme, Lite mode and their name
     : page === 'league.html' ? !profile?.needs_setup   // the league page (the whole site) is for every set-up account, office included
     : page === 'office.html' ? !profile?.needs_setup   // the Office (S-35): every set-up account; the office and accounts with no club look without moving anyone
     : page === 'survey.html' ? !profile?.needs_setup   // the match engine survey (link only): every set-up account; the office sees the answers

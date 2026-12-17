@@ -40,7 +40,7 @@ const NEED = '<i class="lg-need" role="img" aria-label="You haven’t voted yet"
 const DOOR = '<i class="lg-need" role="img" aria-label="Today’s door is waiting" title="Today’s door is waiting"></i>';
 const status = s => s.live ? '<span class="lg-season-live">In progress</span>' : '';
 
-export function mountFrame(el, { office = false, draft = false, draftLive = false, stakes = false, vote = false, voteDue = false, advent = false, crest = '', onTab } = {}) {
+export function mountFrame(el, { office = false, draft = false, draftLive = false, stakes = false, vote = false, voteDue = false, advent = false, crest = '', club = true, onTab } = {}) {   // club: false for an account without a club (a fan): no Club button
   let on = { draft, vote, stakes, advent }, tabs = TABS.filter(t => !t.when || t.when(on)), live = draftLive, due = voteDue, door = false;   // due: this manager has a ballot to fill in; door: today's Advent door is shut
   // S-53: the Advent tab is a festive pill (red and gold, a snowflake and a dusting of snow), so it stands out through December.
   const topLink = t => `<a href="#${t.id}" data-tab="${t.id}"${t.id === 'advent' ? ' class="lg-tab-xmas"' : ''}>${t.id === 'advent' ? `<span class="lg-xmas">${icon('snowflake')}<span>${esc(t.label)}</span></span>` : esc(t.label)}${t.id === 'draft' && live ? ' <i class="lg-live">Live</i>' : ''}${t.id === 'vote' && due ? NEED : ''}${t.id === 'advent' && door ? DOOR : ''}</a>`;
@@ -62,7 +62,7 @@ export function mountFrame(el, { office = false, draft = false, draftLive = fals
         </div>
       </div>
       <nav class="lg-tools" aria-label="Your club and account">
-        <a class="lg-tool is-club" href="club.html" aria-label="Club">${crest ? `<img class="lg-tool-crest" src="${esc(crest)}" alt="" onerror="this.replaceWith(document.createRange().createContextualFragment(this.dataset.alt))" data-alt="${esc(icon('shield'))}">` : icon('shield')}<span>Club</span></a>
+        ${club ? `<a class="lg-tool is-club" href="club.html" aria-label="Club">${crest ? `<img class="lg-tool-crest" src="${esc(crest)}" alt="" onerror="this.replaceWith(document.createRange().createContextualFragment(this.dataset.alt))" data-alt="${esc(icon('shield'))}">` : icon('shield')}<span>Club</span></a>` : ''}
         <a class="lg-tool" href="office.html" aria-label="Office">${icon('briefcase')}<span>Office</span></a>
         <a class="lg-tool" href="settings.html" aria-label="Settings">${icon('settings-2')}<span>Settings</span></a>
         ${office ? `<a class="lg-tool" href="editor.html" aria-label="Editor">${icon('pencil')}<span>Editor</span></a>` : ''}
@@ -226,7 +226,7 @@ export function mountFrame(el, { office = false, draft = false, draftLive = fals
 
 // The pages behind the header buttons (WR-26): the same header card as the league page, with the page's name where the season pill sits and a back link to
 // the league in place of the tab row (which would make no sense here). The button of the page you are on is marked as current.
-export function mountSubFrame(el, { office = false, crest = '', here = 'club', title = '', back = null } = {}) {   // back: { href, label } where the way back isn't the league (the match page: Matches)
+export function mountSubFrame(el, { office = false, crest = '', here = 'club', title = '', back = null, club = true } = {}) {   // back: { href, label } where the way back isn't the league (the match page: Matches)
   // The Editor has its own header (13 Oct 2026, the user): no Club and Settings buttons and no back row, just a back button and the page's name.
   if (here === 'editor') {
     el.innerHTML = `<div class="lg-head ed-hero">
@@ -249,7 +249,7 @@ export function mountSubFrame(el, { office = false, crest = '', here = 'club', t
         </div>
       </div>
       <nav class="lg-tools" aria-label="Your club and account">
-        ${tool('club', 'club.html', `${crest ? `<img class="lg-tool-crest" src="${esc(crest)}" alt="" onerror="this.replaceWith(document.createRange().createContextualFragment(this.dataset.alt))" data-alt="${esc(icon('shield'))}">` : icon('shield')}<span>Club</span>`, ' is-club')}
+        ${club ? tool('club', 'club.html', `${crest ? `<img class="lg-tool-crest" src="${esc(crest)}" alt="" onerror="this.replaceWith(document.createRange().createContextualFragment(this.dataset.alt))" data-alt="${esc(icon('shield'))}">` : icon('shield')}<span>Club</span>`, ' is-club') : ''}
         ${tool('office', 'office.html', `${icon('briefcase')}<span>Office</span>`)}
         ${tool('settings', 'settings.html', `${icon('settings-2')}<span>Settings</span>`)}
         ${office ? tool('editor', 'editor.html', `${icon('pencil')}<span>Editor</span>`) : ''}

@@ -70,7 +70,7 @@ try {
   paintClub(mine);
   startSilk();   // the contour lines and the silk in the cards, as on the league page
   document.body.classList.toggle('has-club', Boolean(mine));
-  mountSubFrame(document.getElementById('frame'), { office: prof?.role === 'office', crest: mine?.crest_path ? crestUrl(mine.crest_path) : '', here: '', title: '', back: { href: 'league.html#fixtures', label: 'Matches' } });
+  mountSubFrame(document.getElementById('frame'), { office: prof?.role === 'office', crest: mine?.crest_path ? crestUrl(mine.crest_path) : '', here: '', title: '', club: Boolean(prof?.club), back: { href: 'league.html#fixtures', label: 'Matches' } });
   // ?demo=6 (localhost or the office): made-up players, results and locked line-ups for the league's real clubs, as on the league page.
   demo = q.has('demo') && (preview || prof?.role === 'office') ? Number(q.get('demo') || 6) : null;
   if (demo != null) season = demoMatchSeason(rows, demo);

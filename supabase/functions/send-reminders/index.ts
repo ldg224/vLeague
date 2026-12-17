@@ -238,6 +238,8 @@ Deno.serve(async req => {
     const jwt = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
     const { data: who } = await admin.auth.getUser(jwt);
     if (!who?.user?.email) return reply({ error: 'Sign in first.' }, 401);
+    const { data: role } = await admin.from('profiles').select('role').eq('id', who.user.id).maybeSingle();   // fans get no reminders, so no test either
+    if (!['manager', 'office'].includes(role?.role)) return reply({ error: 'Reminder emails are for club managers.' }, 403);
     const minute = new Date().toISOString().slice(0, 16);
     const { error: dupe } = await admin.from('email_log').insert({ user_id: who.user.id, kind: 'test', key: minute });
     if (dupe) return reply({ error: 'One test email a minute. Try again shortly.' }, 429);

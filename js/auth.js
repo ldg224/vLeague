@@ -1,5 +1,7 @@
-// Sign-in for vLeague, backed by Supabase Auth (email + password; accounts are made by the league office).
+// Sign-in for vLeague, backed by Supabase Auth (email + password). Managers are invited by the league office; anyone else can make an account
+// on the sign-in page (a fan account, 17 Dec 2026, migration 0132).
 //   signIn(email, password, remember)  -> { user } or throws with a readable message
+//   signUp(name, email, password)      -> makes a fan account and emails a link to confirm the address (which signs them in on index.html)
 //   currentUser()                      -> the signed-in user, or null
 //   signOut()
 //   myProfile()                        -> { role, club, display_name, needs_setup } for the signed-in user, or null
@@ -39,7 +41,10 @@ async function sb() {
 function explain(error) {
   const m = String(error?.message || error || '');
   if (/invalid login credentials/i.test(m)) return 'That email and password don’t match an account.';
-  if (/email not confirmed/i.test(m)) return 'This account hasn’t been confirmed yet. Ask the league office.';
+  if (/email not confirmed/i.test(m)) return 'Confirm your email first: open the link we sent you. Check your junk folder too.';
+  if (/already registered|already been registered|user already exists/i.test(m)) return 'That email already has an account. Sign in, or use “Forgot password?”.';
+  if (/signups? not allowed|signup is disabled/i.test(m)) return 'New accounts can’t be made right now. Try again later.';
+  if (/invalid.*email|email.*invalid/i.test(m)) return 'That email address doesn’t look right.';
   if (/rate limit|too many/i.test(m)) return 'Too many attempts. Wait a minute and try again.';
   if (/should be different/i.test(m)) return 'Choose a password you haven’t used for this account before.';
   if (/at least \d+ characters|weak|too short/i.test(m)) return 'That password is too weak. Use at least 8 characters.';
@@ -53,6 +58,16 @@ export async function signIn(email, password, remember = true) {
   client = null;   // rebuild with the chosen storage
   const c = await sb();
   const { data, error } = await c.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) throw new Error(explain(error));
+  return data;
+}
+
+// A new fan account. The name goes to the profile (handle_new_user). Supabase sends the confirmation email; its link comes back to the sign-in page,
+// which then finds the session and goes on to the league. For an email that already has an account, Supabase answers the same way (and sends
+// nothing), so the page never tells anyone which emails are signed up.
+export async function signUp(name, email, password) {
+  const emailRedirectTo = new URL('index.html', location.href).href;
+  const { data, error } = await (await sb()).auth.signUp({ email: email.trim(), password, options: { data: { name: name.trim() }, emailRedirectTo } });
   if (error) throw new Error(explain(error));
   return data;
 }

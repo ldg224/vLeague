@@ -45,7 +45,7 @@ function drawSubFrame(place, me, club) {
   const el = document.getElementById('frame');
   if (!el || place === 'league') return;
   document.body.classList.toggle('has-club', Boolean(club));
-  mountSubFrame(el, { office: me?.profile?.role === 'office', crest: club?.crest_path ? crestUrl(club.crest_path) : '', here: ['settings', 'editor'].includes(place) ? place : 'club', title: document.body.dataset.title || PAGE_TITLES[place] || '' });
+  mountSubFrame(el, { office: me?.profile?.role === 'office', crest: club?.crest_path ? crestUrl(club.crest_path) : '', here: ['settings', 'editor'].includes(place) ? place : 'club', title: document.body.dataset.title || PAGE_TITLES[place] || '', club: Boolean(me?.profile?.club) });
   if (place !== 'club' && club?.code && me?.user?.id !== 'preview') watchLineupDue(club.code);   // WR-44
   startSilk();
 }

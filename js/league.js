@@ -41,6 +41,7 @@ import { loadChanceSheets, chanceOf } from './win-chance.js';
 import { VERSION } from './version.js';
 import { mountOfficeAlert } from './office-alert.js';
 import { friendlies } from './friendlies.js';
+import { registerCard } from './register.js';
 import { portrait } from './portrait.js';
 import { sheen, pinClock } from './silk.js';
 
@@ -268,7 +269,9 @@ if (ctx) {
   // The season break friendlies banner sits above both columns (js/friendlies.js); it fills its own slot and the page's redraws leave it alone.
   // ?preview&mine=TUR&demo (localhost) shows it without sending anything.
   const breakGames = season && (preview || office || ctx.club?.code) ? friendlies({ club: ctx.club?.code ? ctx.club : null, teams: season.teams.filter(t => !t.withdrawn), crest: sctx.crest, demo: preview }) : null;
-  const SKELETON = `<div class="lg-slot" data-friendlies></div><div class="lg-cols" data-view="overview"><div class="lg-main"><div class="lg-slot" data-slot="table"></div><div class="lg-slot" data-slot="trio"></div></div>`
+  // Season registrations (js/register.js): for an account without a club, while registrations are open or once they've sent one.
+  const joinCard = preview ? (params.has('fan') ? registerCard({ demo: true }) : null) : !office && !ctx.club?.code ? registerCard({ name: ctx.me?.profile?.display_name || '' }) : null;
+  const SKELETON = `<div class="lg-slot" data-register></div><div class="lg-slot" data-friendlies></div><div class="lg-cols" data-view="overview"><div class="lg-main"><div class="lg-slot" data-slot="table"></div><div class="lg-slot" data-slot="trio"></div></div>`
     + '<aside class="lg-side"><div class="lg-slot" data-slot="round"></div><div class="lg-slot" data-slot="tw"></div></aside></div>';
   const overviewParts = () => ({ table: tableHtml(), trio: `${hiddenLine(visible().hiddenCount)}<div class="lg-trio">${leaders()}</div>`, round: roundWidget(inView(season, tableNow()), fixturesCtx(), widgetWeek), tw: teamHtml() });
   const fillSlot = (el, html, timed) => {
@@ -286,7 +289,7 @@ if (ctx) {
     if (did) { sheen(main); scrollTo(0, y); }
     return did;
   };
-  const showOverview = () => { paint(main, SKELETON); breakGames?.show(main.querySelector('[data-friendlies]')); patchOverview(false); };
+  const showOverview = () => { paint(main, SKELETON); breakGames?.show(main.querySelector('[data-friendlies]')); joinCard?.show(main.querySelector('[data-register]')); patchOverview(false); };
   const rerender = (timed = false) => (!current || ['draft', 'stakes', 'advent'].includes(current[0]) ? false : current[0] === 'overview' ? patchOverview(timed) : draw(VIEWS[current[0]](current[2], current[1]), timed));
   // The Seasons tab (WR-24): this season's card from the league page, the others from History (read once, a moment after the page).
   let honours = null, clubRows = null;   // (not `history`: that is the browser's)
@@ -491,6 +494,7 @@ if (ctx) {
   const draftNow = await openDraft().catch(() => null);
   frameApi = mountFrame(document.getElementById('frame'), {
     office, stakes: false,   // switched on below once the office's setting is read
+    club: preview ? !params.has('fan') : Boolean(ctx.club?.code),   // a fan (no club) has no Club button
     advent: adventPreview != null || (!preview && ctx.club?.code || office) && adventShows(new Date(), office),
     draft: Boolean(draftNow), draftLive: Boolean(draftNow) && draftPhase(draftNow) === 'live',
     crest: preview ? params.get('crest') || '' : ctx.club?.crest_path ? crestUrl(ctx.club.crest_path) : '',

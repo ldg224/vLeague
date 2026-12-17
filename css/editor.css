@@ -749,3 +749,25 @@ span.hi-pic svg { width: 45%; height: 45%; }
 .ae-list time { margin-left: auto; color: var(--faint); font-size: var(--fs-s); font-variant-numeric: tabular-nums; }
 .ae-crest { width: 22px; height: 22px; object-fit: contain; flex: none; }
 span.ae-crest { display: inline-grid; place-items: center; font-size: 9px; }
+
+/* Sign-ups (js/editor-signups.js, 17 Dec 2026) */
+.su-card { display: grid; gap: 12px; margin-bottom: 16px; }
+.su-card h2 { margin: 0; font-size: var(--fs-l); }
+.su-card > .quiet { margin: 0; }
+.su-set { display: grid; gap: 12px; max-width: 520px; }
+.su-set label { display: grid; gap: 6px; font-size: var(--fs-s); font-weight: 600; color: var(--muted); }
+.su-set small { font-weight: 400; }
+.su-set input:not([type=checkbox]), .su-note { min-height: 40px; padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-sunk); color: var(--text); font: 400 var(--fs-m) var(--font); }
+.su-set .su-switch { display: flex; align-items: center; gap: 10px; font-size: var(--fs-m); color: var(--text); }
+.su-switch input { width: 20px; height: 20px; accent-color: var(--brand); }
+.su-list { list-style: none; margin: 0; padding: 0; }
+.su-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.su-row:first-child { border-top: 0; }
+.su-main p { margin: 0; }
+.su-club { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--fs-m); }
+.su-sub, .su-about { margin-top: 2px !important; font-size: var(--fs-s); color: var(--muted); overflow-wrap: anywhere; }
+.su-about { color: var(--text-soft); }
+.su-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(127, 127, 127, .4); }
+.su-act { display: grid; gap: 8px; justify-items: end; }
+.su-note { width: 240px; }
+@media (max-width: 639px) { .su-row { grid-template-columns: 1fr; } .su-act { justify-items: stretch; } .su-note { width: 100%; box-sizing: border-box; } }
