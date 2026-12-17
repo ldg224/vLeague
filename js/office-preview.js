@@ -78,7 +78,7 @@ export function previewOffice({ mine = 'TUR', office = false, window = 'open', s
   const ok = (code, out, inn) => { const why = check({ squad: sq(code), cap: cfg.cap, limit: cfg.over_limit, rules, out, inn, name: code }); if (why) throw new Error(why); };
   const byId = id => players.find(p => p.id === id);
   const later = v => new Promise(res => setTimeout(() => res(v), 150));
-  const roster = code => { const ro = rosterOf(sq(code), rules); return { positions: Object.fromEntries(Object.entries(ro.positions).map(([k, g]) => [k, { ...g, max: null }])), short: ro.short, total: ro.total, squad_min: ro.squadMin, squad_max: ro.squadMax }; };
+  const roster = code => { const ro = rosterOf(sq(code), rules); return { positions: Object.fromEntries(Object.entries(ro.positions).map(([k, g]) => [k, { ...g, max: null }])), short: ro.short, total: ro.total, squad_min: ro.squadMin, squad_max: Number.isFinite(ro.squadMax) ? ro.squadMax : null }; };
   // 0093: while the window is not open, moves wait here (the preview has no clock: they stay waiting until the page is reloaded with the window open).
   const queue = [];
   let queueId = 900;

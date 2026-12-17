@@ -22,7 +22,9 @@ test('bill and roster', () => {
   assert.equal(r.short, 0); assert.equal(r.over, 0); assert.equal(r.positions.DEF.count, 5);
   assert.deepEqual(rulesFrom({ positions: { GK: { min: 1, max: 3, count: 2 } } }).GK, { min: 1, max: 3 });
   assert.deepEqual(rulesFrom(null).FWD, { min: 3, max: Infinity });   // 0093: a minimum, no maximum
-  assert.deepEqual(rulesFrom(null).squad, { min: 11, max: 16 });   // 0125
+  assert.deepEqual(rulesFrom(null).squad, { min: 11, max: Infinity });   // 0131: no most unless the office sets one
+  assert.equal(rulesFrom({ squad_min: 11, squad_max: null }).squad.max, Infinity);
+  assert.equal(rulesFrom({ squad_min: 11, squad_max: 16 }).squad.max, 16);
   assert.equal(rulesFrom({ positions: { GK: { min: 1, max: null } } }).GK.max, Infinity);
 });
 
@@ -35,7 +37,8 @@ test('release: one short is fine, two short is not', () => {
 
 test('signing: a full position is refused, the cap is enforced', () => {
   const s = squad(), fa = P('fa', 'DEF', 9000);
-  assert.match(check({ squad: s, cap: 125000, inn: [fa] }), /17 players \(16 at most\)/);   // 0093: the squad's size, not the position
+  assert.match(check({ squad: s, cap: 125000, rules: rulesFrom({ squad_min: 11, squad_max: 16 }), inn: [fa] }), /17 players \(16 at most\)/);   // 0093: the squad's size, not the position
+  assert.equal(check({ squad: s, cap: 125000, inn: [fa] }), null);   // 0131: no limit set, so a 17th player is fine
   const shortSquad = s.filter(p => p.id !== 'p2');   // a defender gone
   assert.equal(check({ squad: shortSquad, cap: 125000, inn: [fa] }), null);
   assert.match(check({ squad: shortSquad, cap: 110000, inn: [fa] }), /over the \$110,000 cap/);
@@ -134,13 +137,14 @@ test('editor settings form', () => {
   const g = new Map([['squad_min', '15'], ['squad_max', '16'], ['min_GK', '1'], ['min_DEF', '4'], ['min_MID', ''], ['min_FWD', '3']]);
   const o2 = readOffice({ get: k => (g.has(k) ? g.get(k) : null) });
   assert.equal(o2.squad_min, 15); assert.equal(o2.squad_max, 16);
+  assert.equal(readOffice({ get: k => (k === 'squad_max' ? '' : null) }).squad_max, null);   // 0131: empty is no limit
   assert.deepEqual(o2.pos_min, { GK: 1, DEF: 4, FWD: 3 });   // a blank one is left as it is
 });
 
 test('0093: no maximum per position; a squad already over 16 may swap but not grow', () => {
   const s = [...squad(), P('xd1', 'DEF', 7000), P('xd2', 'DEF', 7000)];   // 18 players (office edits)
   assert.equal(check({ squad: s, cap: 1e6, out: [s[2], s[3]], inn: [P('m1', 'MID', 7000), P('m2', 'MID', 7000)] }), null);   // any position mix
-  assert.match(check({ squad: s, cap: 1e6, inn: [P('m3', 'MID', 7000)] }), /19 players \(16 at most\)/);
+  assert.match(check({ squad: s, cap: 1e6, rules: rulesFrom({ squad_min: 11, squad_max: 16 }), inn: [P('m3', 'MID', 7000)] }), /19 players \(16 at most\)/);
   assert.equal(check({ squad: s, cap: 1e6, out: [s[2]] }), null);   // bringing defence down is fine
 });
 

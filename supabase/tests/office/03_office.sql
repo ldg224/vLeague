@@ -84,6 +84,11 @@ begin
   perform pg_temp.ok('settings: saved', st.cap = 130000 and st.releases_per_window = 3 and not st.window_open and st.opens_at = '2027-01-01T00:00:00Z' and st.closes_at = '2027-01-10T00:00:00Z');
   ws := st.window_started_at;
   st := public.office_save_settings('{"window_open": true, "opens_at": "", "closes_at": null}');
+  st := public.office_save_settings('{"squad_max": null}');
+  perform pg_temp.ok('settings: an empty most means no squad limit (0131)', st.squad_max is null);
+  perform pg_temp.ok('settings: no limit, so the squad check lists no club as over (0131)', not exists (select 1 from jsonb_array_elements(public.office_squad_report()) r where (r #>> '{roster,total}')::int > 16 and (r #>> '{roster,short}')::int = 0 and (r #>> '{roster,total}')::int >= 15));
+  perform pg_temp.err('settings: a most under the fewest is still refused', 'select public.office_save_settings(''{"squad_max": 12}'')', 'out of range');
+  st := public.office_save_settings('{"squad_max": 16}');
   perform pg_temp.ok('settings: switching the window on starts a new one and dates clear', st.window_open and st.window_started_at = now() and st.window_started_at is distinct from ws and st.opens_at is null and st.closes_at is null);
 
   -- re-opening a window only by new dates (the switch stays on) is a new window too, and offers left from the shut one expire

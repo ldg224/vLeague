@@ -162,7 +162,7 @@ function rosterChips(ro) {
   return `<span class="of-roster">${POSITIONS.map(ps => {
     const g = ro.positions[ps], short = g.count < g.min;   // 0093: a minimum per position, no maximum
     return `<span class="of-rchip pos-${ps}${short ? ' short' : ''}" title="${esc(`${POS_NAME[ps]}: ${g.count}, at least ${g.min}${short ? `, ${g.min - g.count} short` : ''}`)}"><b>${ps}</b>${g.count}</span>`;
-  }).join('')}<span class="of-rchip${ro.total >= ro.squadMax ? ' full' : ro.total < ro.squadMin ? ' short' : ''}" title="${esc(`Squad: ${ro.total} of ${ro.squadMin} to ${ro.squadMax}`)}"><b>Squad</b>${ro.total}/${ro.squadMax}</span></span>`;
+  }).join('')}<span class="of-rchip${ro.total >= ro.squadMax ? ' full' : ro.total < ro.squadMin ? ' short' : ''}" title="${esc(Number.isFinite(ro.squadMax) ? `Squad: ${ro.total} of ${ro.squadMin} to ${ro.squadMax}` : `Squad: ${ro.total} (at least ${ro.squadMin})`)}"><b>Squad</b>${ro.total}${Number.isFinite(ro.squadMax) ? `/${ro.squadMax}` : ''}</span></span>`;
 }
 
 function headCard() {

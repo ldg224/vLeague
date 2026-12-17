@@ -18,7 +18,7 @@ update public.profiles set role = 'office', club = null where id = '00000000-000
 -- A known starting point: window open (started a minute ago), cap 125,000, 2 releases. No round being played (checked below).
 -- over_limit 0: 01 to 03 test the cap as a hard limit (0091's rule); 04 tests the over-cap zone (0092) with its own limit.
 update public.office_settings set cap = 125000, over_limit = 0, releases_per_window = 2, window_open = true, opens_at = null, closes_at = null, window_started_at = now() - interval '1 minute',
-  season_started_at = now() - interval '1 minute', releases_from = now() - interval '1 minute', signings_anytime = false, squad_min = 15;   -- 0125: live releases before this do not count here
+  season_started_at = now() - interval '1 minute', releases_from = now() - interval '1 minute', signings_anytime = false, squad_min = 15, squad_max = 16;   -- 0131: the tests set a most of 16 (live has none); 0125: live releases before this do not count here
 -- Moves waiting on the live project would go through in the middle of a test.
 update public.office_queue set status = 'cancelled', processed_at = now() where status = 'queued';
 

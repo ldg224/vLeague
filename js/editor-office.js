@@ -20,7 +20,8 @@ export const fromLocal = v => (v ? new Date(v).toISOString() : '');
 // What the form says, as the object office_save_settings takes. Blank numbers are left out (the database keeps its value); blank dates clear them.
 export function readOffice(f) {
   const out = {}, n = k => { const v = f.get(k); return v === null || v === '' ? undefined : Number(v); };
-  for (const k of ['cap', 'over_limit', 'releases_per_window', 'squad_min', 'squad_max']) { const v = n(k); if (Number.isFinite(v)) out[k] = Math.round(v); }
+  for (const k of ['cap', 'over_limit', 'releases_per_window', 'squad_min']) { const v = n(k); if (Number.isFinite(v)) out[k] = Math.round(v); }
+  if (f.get('squad_max') !== null) { const v = n('squad_max'); out.squad_max = Number.isFinite(v) ? Math.round(v) : null; }   // 0131: empty is no limit
   // 0093: the least of each position (no most)
   const mins = {};
   for (const p of ['GK', 'DEF', 'MID', 'FWD']) { const v = n(`min_${p}`); if (Number.isFinite(v)) mins[p] = Math.round(v); }
@@ -137,7 +138,7 @@ export async function mountOffice({ db, esc, explain }) {
           <label>Over-cap limit <i>the most a club may go over the cap, in $ (penalty points up to it)</i><input name="over_limit" type="number" min="0" max="1000000" step="500" value="${esc(S.over_limit ?? 30000)}"></label>
           <label>Free releases per season <i>per club; each one past it costs 10% of the wage</i><input name="releases_per_window" type="number" min="0" max="50" value="${esc(S.releases_per_window)}"></label>
       <label>Fewest players <i>a squad may have (after a release)</i><input name="squad_min" type="number" min="11" max="40" value="${esc(S.squad_min ?? 11)}"></label>
-      <label>Most players <i>a squad may have</i><input name="squad_max" type="number" min="11" max="40" value="${esc(S.squad_max ?? 16)}"></label>
+      <label>Most players <i>a squad may have; leave empty for no limit</i><input name="squad_max" type="number" min="11" max="40" placeholder="No limit" value="${esc(S.squad_max ?? '')}"></label>
       ${['GK', 'DEF', 'MID', 'FWD'].map(p => `<label>At least ${p} <i>no most</i><input name="min_${p}" type="number" min="0" max="11" value="${esc(S.pos_min?.[p] ?? { GK: 1, DEF: 4, MID: 3, FWD: 3 }[p])}"></label>`).join('')}</div></section>
         <section class="ed-invite"><h2>Window dates</h2><p class="ed-hint">Optional. With the switch on, moves are allowed only between these times. Leave both empty to keep the window open until you switch it off. Switching it on after the closing time has passed clears these dates.</p>
           <div class="ed-fields"><label>Opens <input name="opens_at" type="datetime-local" value="${localInput(S.opens_at)}"></label>

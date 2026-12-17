@@ -3,6 +3,14 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.68.0 (17 Dec 2026)
+Headlines: no more 16-player squad limit
+### Changed
+- Squads have no most players now. Clubs can sign past 16; the fewest players and each position's least still apply. The squad chip in the Office shows just the count.
+- Editor > Office: "Most players" is empty for no limit. Type a number (11 to 40) to set one again.
+
+Database change: yes, `0131_no_squad_max.sql` (`office_settings.squad_max` may be empty, meaning no limit).
+
 ## 1.67.3 (17 Dec 2026)
 Headlines: Penalties go in more often
 ### Fixed

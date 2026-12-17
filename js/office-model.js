@@ -30,7 +30,7 @@ export const pts = n => `${n} point${n === 1 ? '' : 's'}`;
 export const POSITIONS = ['GK', 'DEF', 'MID', 'FWD'];
 export const POS_NAME = { GK: 'Goalkeepers', DEF: 'Defenders', MID: 'Midfielders', FWD: 'Forwards' };
 // 0093: a minimum for each position, no maximum, and 11 to 16 players in all (0125).
-export const DEFAULT_RULES = { GK: { min: 1, max: Infinity }, DEF: { min: 4, max: Infinity }, MID: { min: 3, max: Infinity }, FWD: { min: 3, max: Infinity }, squad: { min: 11, max: 16 } };
+export const DEFAULT_RULES = { GK: { min: 1, max: Infinity }, DEF: { min: 4, max: Infinity }, MID: { min: 3, max: Infinity }, FWD: { min: 3, max: Infinity }, squad: { min: 11, max: Infinity } };   // 0131: no most players unless the office sets one
 
 export const money = n => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(Number(n) || 0)).toLocaleString('en-AU')}`;
 export const short = n => {
@@ -49,7 +49,7 @@ export const bill = squad => (squad || []).reduce((t, p) => t + wageOf(p), 0) + 
 export const rulesFrom = roster => {
   const out = {};
   for (const pos of POSITIONS) { const r = roster?.positions?.[pos]; out[pos] = r ? { min: Number(r.min), max: r.max == null ? Infinity : Number(r.max) } : { ...DEFAULT_RULES[pos] }; }
-  out.squad = { min: Number(roster?.squad_min ?? DEFAULT_RULES.squad.min), max: Number(roster?.squad_max ?? DEFAULT_RULES.squad.max) };
+  out.squad = { min: Number(roster?.squad_min ?? DEFAULT_RULES.squad.min), max: roster?.squad_max == null ? Infinity : Number(roster.squad_max) };
   return out;
 };
 export function rosterOf(squad, rules = DEFAULT_RULES) {
