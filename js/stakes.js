@@ -170,11 +170,13 @@ function predictSection(rows, st, o) {
     <ul class="st-prs">${list.map(l => predictRow(l, st, o)).join('')}</ul></section>`).join('');
 }
 
-// The leaderboard along the top: every club, by club name, richest first.
+// The leaderboard along the top: every club, and every fan who has made a pick (0135, shown as "Luke G." with their initials), richest first.
+const initials = n => String(n || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'F';
 function boardStrip(b, o) {
-  const list = b;
-  return `<section class="lg-card st-boardstrip" data-tour="board"><div class="lg-card-head"><h2>Leaderboard</h2><span class="st-lucount">${b.length} club${b.length === 1 ? '' : 's'}</span></div>
-    ${list.length ? `<ol class="st-bs">${list.map(r => `<li class="${r.mine ? 'me' : ''}"><i class="st-rank">${r.rank}</i>${r.club ? o.crest(r.club, 28) : ''}<span class="st-bn"><b>${esc(r.name)}</b>${r.settled ? `<em>${r.won} of ${r.settled} right</em>` : ''}</span><b class="st-bc">${coins(r.coins)}</b></li>`).join('')}</ol>`
+  const list = b, fans = b.filter(r => r.fan).length, clubs = b.length - fans;
+  const count = `${clubs} club${clubs === 1 ? '' : 's'}${fans ? `, ${fans} fan${fans === 1 ? '' : 's'}` : ''}`;
+  return `<section class="lg-card st-boardstrip" data-tour="board"><div class="lg-card-head"><h2>Leaderboard</h2><span class="st-lucount">${count}</span></div>
+    ${list.length ? `<ol class="st-bs">${list.map(r => `<li class="${r.mine ? 'me' : ''}${r.fan ? ' fan' : ''}"><i class="st-rank">${r.rank}</i>${r.fan ? `<span class="st-fanav" aria-hidden="true">${esc(initials(r.name))}</span>` : r.club ? o.crest(r.club, 28) : ''}<span class="st-bn"><b>${esc(r.name)}</b>${r.fan || r.settled ? `<em>${[r.fan && 'Fan', r.settled && `${r.won} of ${r.settled} right`].filter(Boolean).join(' · ')}</em>` : ''}</span><b class="st-bc">${coins(r.coins)}</b></li>`).join('')}</ol>`
       : '<p class="st-empty">Nobody is on the board yet.</p>'}</section>`;
 }
 
@@ -235,7 +237,7 @@ export const stepsFor = (cfg, hasScore = false) => [
   { target: '.st-stake .st-sides', title: 'Over or under', text: 'Think he’ll do more than the line? Tap blue OVER. Fewer? Tap red UNDER. Lines end in .5, so there is always a winner.', pick: true },
   ...(hasScore ? [{ target: '.st-predict', title: 'Game predictors', text: `Below the cards, every game has a predictor: who wins? Tap Team A win, Draw or Team B win, tap the Stake pill to change your stake, then Lock in. Each result shows its chance and what it pays: a strong favourite pays little, a long shot pays a lot.` }] : []),
   { target: '.st-sheet', title: 'Stake some Coins', text: `Choose how many Coins to put on it. Get it right and you get ${Number(cfg.multiplier)} times your stake back; get it wrong and the stake is gone. You can take a pick back until the round’s first game starts${cfg.lock_minutes > 0 ? ` (${cfg.lock_minutes} minutes before kick-off)` : ''}. Stakes appear a week before the round, and if a player does not play, your Coins come back.` },
-  { target: '[data-tour="board"]', title: 'The leaderboard', text: 'Picks settle by themselves once the match is played. The richest clubs sit at the top.' },
+  { target: '[data-tour="board"]', title: 'The leaderboard', text: 'Picks settle by themselves once the match is played. The richest clubs and fans sit at the top.' },
 ];
 export const STEPS = stepsFor(DEFAULTS);
 

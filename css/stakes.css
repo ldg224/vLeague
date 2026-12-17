@@ -252,3 +252,7 @@ html.st-intro-open { overflow: hidden; }
 .st-predict .lg-card-head .st-boost { margin: 0 8px 0 auto; }
 .st-boostnote { font-style: normal; font-weight: 700; color: var(--brand); }
 .st-boostline { color: var(--text-soft); }
+
+/* Fans on the leaderboard (0135): their initials in a grey circle where a crest would be (the second line says "Fan") */
+.st-fanav { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: color-mix(in oklab, var(--text) 14%, transparent); color: var(--text-soft); font: 700 var(--fs-xs) var(--font); letter-spacing: .02em; }
+.st-bs .st-bn em { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
