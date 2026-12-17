@@ -33,7 +33,9 @@ if (ctx) {
   let dev = device();
   let email = me.user.email || '';
   let name = me.profile?.display_name || '';
-  let tab = TABS.some(([k]) => k === location.hash.slice(1)) ? location.hash.slice(1) : 'account';
+  // Fans (no club, migration 0133) get no emails, so no Emails tab
+  const tabs = me?.profile?.role === 'fan' ? TABS.filter(([k]) => k !== 'emails') : TABS;
+  let tab = tabs.some(([k]) => k === location.hash.slice(1)) ? location.hash.slice(1) : 'account';
   main.classList.add('settings-main');
 
   const initials = n => (n.trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2) || '?').toUpperCase();
@@ -43,7 +45,7 @@ if (ctx) {
 
   main.innerHTML = `<div class="set">
     <header class="sc-head set-head"><h1 class="sc-title">Settings</h1>
-      <nav class="sc-toggle set-tabs" aria-label="Settings">${TABS.map(([k, l]) => `<button type="button" data-tab="${k}" aria-pressed="${k === tab}">${l}</button>`).join('')}</nav></header>
+      <nav class="sc-toggle set-tabs" aria-label="Settings">${tabs.map(([k, l]) => `<button type="button" data-tab="${k}" aria-pressed="${k === tab}">${l}</button>`).join('')}</nav></header>
     <div class="set-cols">
       <div class="set-main" id="panel"></div>
       <section class="lg-card set-view" aria-labelledby="view-t">
@@ -275,7 +277,7 @@ if (ctx) {
     const n = all[(i + (e.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length];
     n.focus(); n.click(); e.preventDefault();
   });
-  addEventListener('hashchange', () => { const h = location.hash.slice(1); if (TABS.some(([k]) => k === h) && h !== tab) { tab = h; drawTabs(); } });
+  addEventListener('hashchange', () => { const h = location.hash.slice(1); if (tabs.some(([k]) => k === h) && h !== tab) { tab = h; drawTabs(); } });
 
   drawTabs(); drawView();
   styleCards();

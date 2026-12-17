@@ -1,4 +1,4 @@
-"""Checks for open sign-ups and season registrations (migration 0132). Everything runs in one transaction that is rolled back: safe on the live project.
+"""Checks for open sign-ups and season registrations (migrations 0132 and 0133). Everything runs in one transaction that is rolled back: safe on the live project.
 
     python supabase/tests/signups/run.py            # against what is live
     python supabase/tests/signups/run.py --apply    # runs the migration first, inside the same rolled-back transaction
@@ -30,11 +30,16 @@ values ('F1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenti
 select pg_temp.chk('a long name is cut to 40 and trimmed', (select display_name from public.profiles where id = 'F2') = 'A very long name that goes on and on and');
 select pg_temp.chk('a new account is a fan', (select role from public.profiles where id = 'F1') = 'fan');
 select pg_temp.chk('its name comes from the sign-up form', (select display_name from public.profiles where id = 'F1') = 'Fan One');
+update auth.users set email_confirmed_at = now(), last_sign_in_at = now() where id = 'F1';
+select pg_temp.chk('a fan gets no emails (0133)', not exists (select 1 from public.mail_accounts where user_id = 'F1'));
+select pg_temp.chk('managers still get emails', exists (select 1 from public.mail_accounts where role = 'manager'));
 update public.registration_settings set open = false where id = 1;
 insert into public.news (kind, title, body, public, audience) select 'post', 'Managers only test', 'x', false, null where exists (select 1 from information_schema.columns where table_name = 'news' and column_name = 'audience');
 
 select pg_temp.as_user('F1');
 set local role authenticated;
+select pg_temp.chk('a fan can play Stakes (wallet)', pg_temp.fails($q$select * from public.stakes_wallet()$q$) is null);
+select pg_temp.chk('a fan sees the Stakes slate', pg_temp.fails($q$select * from public.stakes_slate()$q$) is null);
 select pg_temp.chk('a fan sees the clubs', (select count(*) from public.clubs) > 0);
 select pg_temp.chk('a fan sees the players', (select count(*) from public.players) > 0);
 select pg_temp.chk('a fan sees only their own profile', (select count(*) from public.profiles) = 1);
@@ -103,7 +108,7 @@ def sql(query):
 
 
 if __name__ == '__main__':
-    first = (ROOT / 'migrations' / '0132_open_signups.sql').read_text(encoding='utf-8') if '--apply' in sys.argv else ''
+    first = ''.join((ROOT / 'migrations' / f).read_text(encoding='utf-8') + '\n' for f in ('0132_open_signups.sql', '0133_fan_emails.sql')) if '--apply' in sys.argv else ''
     # The results leave through an exception, which also rolls everything back.
     end = "do $$ declare r text; begin select json_agg(json_build_object('name', name, 'ok', ok, 'got', got) order by n)::text into r from t_out; raise exception 'RESULTS%', r; end $$;"
     req = urllib.request.Request(
