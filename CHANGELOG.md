@@ -3,6 +3,19 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.69.0 (17 Dec 2026)
+Headlines: anyone can make an account; Season 2 registrations
+### Added
+- Sign-in page: "Create an account". Anyone can make a fan account with their name, email and a password, then confirm it from the email that's sent. Fans can follow the whole league and watch every match.
+- Season 2 registrations: while the office has them open, accounts without a club see a card on the Overview to register a club (name, club name, two colours, a note). They can change or withdraw it while it's waiting, and the office's answer shows on the card. The sign-in page says when registrations are open.
+- Editor > Sign-ups: open or close registrations, accept or decline each one with a note, and see every fan account.
+### Changed
+- Fan accounts have no Club button, Inbox or Editor, and get no vLeague emails (Settings has no Emails tab for them). They can play Stakes.
+- News meant for managers stays hidden from fans.
+- The test email in Settings is for managers and the office only.
+
+Database change: yes, `0132_open_signups.sql` (fan accounts, registrations, registration settings) and `0133_fan_emails.sql` (fans get no emails).
+
 ## 1.68.0 (17 Dec 2026)
 Headlines: no more 16-player squad limit
 ### Changed
