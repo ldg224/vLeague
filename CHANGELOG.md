@@ -3,6 +3,13 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.67.3 (17 Dec 2026)
+Headlines: Penalties go in more often
+### Fixed
+- Match engine 0.5.5.4: about 73% of penalties are scored, close to real football. Before, it was about a third. Keepers no longer dive the instant the ball is kicked, and takers aim more accurately. Penalty shootouts don't change.
+
+Engine changes apply to matches simulated from now on. Database change: no.
+
 ## 1.67.2 (16 Dec 2026)
 ### Fixed
 - Team sheet: a suspended player can be picked for friendlies and for rounds after his suspension. Before, he was blocked from every round until the suspension was served, so line-ups couldn't be submitted early with him in.
