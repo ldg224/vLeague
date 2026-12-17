@@ -3,6 +3,15 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.69.1 (17 Dec 2026)
+### Changed
+- Fan accounts wear vLeague blue: the header's colour panel and the faint page tinge a club gets, in the league's own blue.
+### Fixed
+- Sign-in page: when an email can't be sent, the message says so plainly ("We couldn't send the email just now") instead of a technical error.
+- The office can change a club's code again when the club has Advent items, a fourth special kit or engine survey answers. Before, the approval failed.
+
+Database change: yes, `0134_recode_with_items.sql` (already applied).
+
 ## 1.69.0 (17 Dec 2026)
 Headlines: anyone can make an account; Season 2 registrations
 ### Added
