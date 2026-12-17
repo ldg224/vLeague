@@ -151,6 +151,12 @@ TUNING = {
     'booked_foul_factor': 0.6,     # and he goes in less hard, so he fouls less
 
     # Goalkeeping
+    # Penalties: 440 kicks with the real squads scored 36% (real about 76%): the keeper left as the ball was struck and reached every ball on
+    # the side he guessed, and a quarter of kicks missed. Now 73% over 1,320 kicks. Tune with Plans/vLeague/tools/engine/penalties.py.
+    'pen_error': 0.30,            # a penalty's aiming error, as a share of an open-play shot's
+    'pen_inset': 0.4,             # metres further inside the post than an open-play shot is aimed
+    'pen_read': 0.08,             # chance he reads the kick instead of guessing a side (or staying)
+    'pen_gk_delay': 0.25,         # seconds after the kick before he moves
     'gk_reaction': 0.31,          # seconds for a 100-rated keeper; up to +0.15 for poor ones
     # S-40 (25 Nov 2026; was save 3.7, dive 4.8, read 0.30): real clubs scored ~4.4 a match, keepers conceded 46% of shots on target.
     'gk_save_base': 6.0,

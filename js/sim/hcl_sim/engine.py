@@ -785,6 +785,8 @@ class Match:
             side = GOAL_Y1 if gk.y > 34 else GOAL_Y2
         else:
             side = rng.choice((GOAL_Y1, GOAL_Y2))
+        if penalty:
+            inset += TUNING['pen_inset']   # nobody aims a penalty at the post itself
         aim_y = side + inset if side == GOAL_Y1 else side - inset
         if penalty and rng.random() < 0.12:
             aim_y = 34 + rng.uniform(-0.8, 0.8)
@@ -849,7 +851,7 @@ class Match:
                 pace = max(0.0, s_in - 8.0) / 10.0
                 sigma += (TUNING['ft_turn_err'] * min(turn, 2.0) + TUNING['ft_pace_err'] * pace) * (1.3 - finishing)
         if penalty:
-            sigma *= 0.55
+            sigma *= TUNING['pen_error']
         elif aim_z > 1.5 and not header:
             sigma *= TUNING['shot_high_error']   # going for the top corner: more shots miss, so it pays off only for the good finisher
         sigma *= 1.0 - TUNING['shot_clear_calm'] * calm   # B-45: an unhurried finish close in is placed, not snatched
@@ -892,10 +894,10 @@ class Match:
         if gk and cross:
             reaction = self._gk_reaction(gk, cross[2])
             if penalty:
-                guess = rng.choice((GOAL_Y1 + 1.2, 34.0, GOAL_Y2 - 1.2)) if rng.random() < 0.85 else cross[1]
+                guess = rng.choice((GOAL_Y1 + 1.2, 34.0, GOAL_Y2 - 1.2)) if rng.random() >= TUNING['pen_read'] else cross[1]
                 if keeper_guess is not None:
                     guess = keeper_guess
-                self.gk_dive[gk.idx] = {'at': self.t, 'y': guess, 'until': self.t + 1.5}
+                self.gk_dive[gk.idx] = {'at': self.t + (TUNING['pen_gk_delay'] if keeper_guess is None else 0.0), 'y': guess, 'until': self.t + 1.5}
             else:
                 # Keeper reads the shot with an error that shrinks with positioning skill.
                 # Nobody reads the exact spot at the strike: the error is smaller for a positioning-minded keeper and larger for a harder-hit shot.
