@@ -3,6 +3,12 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.70.0 (18 Dec 2026)
+### Added
+- Stakes leaderboard: fans who have made at least one pick are ranked with the clubs by coins, shown as their first name and the initial of their last name (for example "Luke G.").
+
+Database change: yes, `0135_stakes_board_fans.sql` (already applied).
+
 ## 1.69.1 (17 Dec 2026)
 ### Changed
 - Fan accounts wear vLeague blue: the header's colour panel and the faint page tinge a club gets, in the league's own blue.
