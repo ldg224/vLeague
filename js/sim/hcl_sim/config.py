@@ -335,7 +335,8 @@ TUNING = {
     # Joint tune (B-56, B-58, S-54). tactic_span: a slider at 0 or 1 acts as 0.5 -/+ 0.5 x this, for all five sliders (1 = the full range).
     # All-out against passive settings decided shots far more than the players did (TUR 28 shots a match, CFC 6 to 9).
     'tactic_span': 0.65,
+    'tactic_span_line': 1.0,     # line height keeps its full range (the user, 18 Dec 2026); None = same as tactic_span
     # restart_wait: x the wait before throw-ins, goal kicks, corners and free kicks (1 = 0.2.0's quick restarts). The ball was in play about
     # 80 of 97 minutes (real about 57), so every count per match (possessions, ball wins, passes cut out, shots) came out high.
-    'restart_wait': 2.0,
+    'restart_wait': 1.0,
 }
