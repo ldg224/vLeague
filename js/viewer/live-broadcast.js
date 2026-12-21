@@ -8,7 +8,7 @@
 // Like the match page's director it only cuts away after something has happened, or once a set piece is being taken, never because a chance is coming.
 // Close-ups and captions are timed for a 45-minute match (2 match seconds a second). A shorter one runs faster, so they last more match time (pace).
 import { BroadcastRenderer } from './broadcast.js';
-import { Frames, RIG, clamp, lerp, easeInOut, seg01, loadAssets, rebake, RED_AT, SECOND_EXTRA, W, H } from './highlights.js';
+import { Frames, RIG, clamp, lerp, easeInOut, seg01, loadAssets, rebake, RED_AT, SECOND_EXTRA, W, H, FONT } from './highlights.js';
 import { buildEffects } from './effects.js';
 import { restartSpots, placedAt } from './restarts.js';
 import { buildKitArt, adventLooks } from './player.js';
@@ -18,9 +18,11 @@ import { logoUrl } from '../dashboard-data.js';
 import { safeColour } from './ui.js';
 
 const CAM_DT = 0.1, REF_DT = 0.1, BANNER = 5.4, WIPE = 0.3;
-const WALK_OFF = 25;        // match seconds a player who has come off or been sent off is still drawn
+const WALK_OFF = 25;        // match seconds a player who has been sent off is still drawn
 const SHORTEST = 2;         // a replay shorter than this many real seconds isn't worth the cut
 const SET_PIECE_PACE = 5;   // the set-piece cameras are left out of matches faster than this (they would be up for under a second)
+const FOURTH = [54.4, -2.4];   // where the fourth official stands: beside the halfway line on the far side, clear of the assistant. Substitutes wait at WAIT_X in live.py
+const CHANGE_CAM = [57, -1.5, 13, 1.35];   // the touchline camera for a substitution: the board, the player coming on and the one going off
 const OVER = { half_time: 'HALF-TIME', full_time: 'FULL-TIME' };
 const SIZES = [1, 0.8, 0.64, 0.5, 0.36];   // picture sizes, of 1920 x 1080
 const ANGLES = ['goalHigh', 'low18', 'reverse'];
@@ -85,7 +87,7 @@ class LiveBroadcast extends BroadcastRenderer {
     this.people = opts.players;
     this.fxClock = () => performance.now() / 1000;
     Object.assign(this.look(), { big: 'Live match', small: '' });
-    this.started = false; this.speed = 2; this.vars = []; this.goals = []; this.cards = []; this.falls = []; this.shots = []; this.kickoffs = []; this.dives = []; this.waiting = []; this.chances = [];
+    this.started = false; this.speed = 2; this.vars = []; this.goals = []; this.cards = []; this.falls = []; this.shots = []; this.kickoffs = []; this.dives = []; this.waiting = []; this.chances = []; this.boards = [];
     this.on = new Map(); this.off = new Map(); this.counted = new Set(); this.replays = 0;
     this.efx = { diveAt: (i, t) => { for (const x of this.dives) { const v = x.diveAt(i, t); if (v) return v; } return null; } };
     this.set(state);
@@ -165,10 +167,10 @@ class LiveBroadcast extends BroadcastRenderer {
     switch (e.type) {
       case 'goal': if (!this.counted.has(e.id)) { this.counted.add(e.id); this.goals.push(e); } this.goal(e); this.dive(e); break;
       case 'save': case 'woodwork': this.dive(e); break;
-      case 'substitution': this.on.set(idx(e.player), e.t); this.off.set(idx(e.off), e.t); break;
+      case 'substitution': this.on.set(idx(e.player), e.t); this.substitution(e, idx(e.off)); break;
       case 'offside': ar.offside.push(e); break;
       case 'period_start': this.kickoffs.push(e); break;
-      case 'added_time': { const p = this.d.periods.find(x => x.period === e.period); if (p) p.added_minutes = e.minutes; break; }
+      case 'added_time': { const p = this.d.periods.find(x => x.period === e.period); if (p) p.added_minutes = e.minutes; this.boards.push({ t: e.t, to: e.t + 6 * this.pace, minutes: e.minutes }); break; }
       case 'foul': {
         if (e.penalty) ar.fouls.push(e);
         const i = idx(e.on); if (i == null) break;
@@ -180,7 +182,7 @@ class LiveBroadcast extends BroadcastRenderer {
         const foul = this.d.events.findLast(f => f.type === 'foul' && f.player === e.player && e.t - f.t < 3);
         if (foul && !ar.fouls.includes(foul)) ar.fouls.push(foul);
         this.waiting.push({ e, foul, stop: this.stop });
-        if (e.card !== 'yellow') this.off.set(idx(e.player), e.t + 5);
+        if (e.card !== 'yellow') this.off.set(idx(e.player), e.t + 5 + WALK_OFF);
         break;
       }
       case 'throw_in': case 'goal_kick': { const r = ar.restarts.at(-1); if (r) r.to = e.t + 0.6; break; }
@@ -194,6 +196,14 @@ class LiveBroadcast extends BroadcastRenderer {
 
   // ------------------------------------------------ the director's shots: { kind, prio, from, to }
   setPiece(e, angle, goalX) { if (this.speed <= SET_PIECE_PACE) this.shots.push({ kind: 'setpiece', prio: 1, angle, e, goalX, from: e.t - 0.25, to: e.t + 4.5 }); }
+  // The fourth official's board goes up, the player comes off and his replacement goes on (e.until: play can't restart before this).
+  substitution(e, out) {
+    const half = e.reason === 'half_time', until = e.until ?? e.t + 28, last = this.boards.at(-1), t = half && last?.e?.t === e.t ? last.to : e.t;   // several at half-time: one after another
+    this.off.set(out, half ? e.t - 0.01 : until);
+    const end = half ? until - 0.5 : lerp(e.t, until, 0.8);   // the cut back: he is on, and runs to his place
+    this.boards.push({ t, end, to: half ? until - 1 : lerp(e.t, until, 0.68), until, off: this.shirtNo(e.off), on: this.shirtNo(e.player), e });
+    this.shots.push({ kind: 'change', prio: 1.5, from: t + 0.4, to: end });   // under a card's close-up
+  }
   // The scorer close up, then the goal again. Both fit before the earliest moment the match can kick off again.
   goal(g) {
     const at = this.stop?.t >= g.t - 0.2 ? this.stop.at : g.t + 35, end = g.t + Math.min(6.6 * this.pace, (at - g.t) * 0.4), i = this.idxOf.get(String(g.scorer));
@@ -226,7 +236,7 @@ class LiveBroadcast extends BroadcastRenderer {
     for (const i of keepers) players[i].slot = 'GK';
     this.dives.push(buildEffects({ events: [{ ...s, outcome: end.type === 'save' ? 'saved' : end.type }, end], players, teams: this.d.teams }, this.fr));
   }
-  benched(i, t) { const on = this.on.get(i); return on == null || t < on || t > (this.off.get(i) ?? Infinity) + WALK_OFF; }
+  benched(i, t) { const on = this.on.get(i); return on == null || t < on || t > (this.off.get(i) ?? Infinity); }
 
   // ------------------------------------------------ the referee: 10 to 15 m from play, to the spot of a foul, wide of the box at a penalty
   moveReferee(until) {
@@ -257,6 +267,50 @@ class LiveBroadcast extends BroadcastRenderer {
   refPos(t) {
     const P = this.refPath, u = clamp((t - this.refFrom) / REF_DT, 0, P.length - 1), a = P[Math.floor(u)], b = P[Math.min(Math.floor(u) + 1, P.length - 1)], k = u % 1;
     return [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
+  }
+
+  // ------------------------------------------------ the fourth official
+  fourthOfficial(t) {
+    const i = this.boards.findLastIndex(b => b.t <= t), b = this.boards[i], n = this.speed / 2;
+    const up = b ? (this.boards[i - 1]?.to >= b.t ? 1 : seg01(t, b.t + 0.2 * n, b.t + 0.7 * n)) * (1 - seg01(t, b.to, b.to + 0.5 * n)) : 0;   // it stays up from one change to the next
+    return [{ x: FOURTH[0], y: FOURTH[1], pose: { kind: 'board', k: easeInOut(up), b } }];
+  }
+  drawRefPose(cam, it, bx, top, bh, bw, K) {
+    if (it.pose.kind !== 'board') return super.drawRefPose(cam, it, bx, top, bh, bw, K);
+    const c = this.c, { k, b } = it.pose, arm = Math.max(3, bw * 0.24), w = bw * 2.2, h = bw * 1.08, y = lerp(top + bh * 0.5, top - bh * 0.1 - h, k);   // y: the board's top
+    if (k > 0.02) {
+      c.fillStyle = '#07090d'; c.strokeStyle = '#8b929e'; c.lineWidth = Math.max(1, bw * 0.045);
+      c.beginPath(); c.roundRect(bx - w / 2, y, w, h, bw * 0.12); c.fill(); c.stroke();
+      const put = (str, x, colour) => this.number(str, x, y + h * 0.53, bw * 0.82, colour);
+      if (b.minutes) put(`+${b.minutes}`, bx, '#ff5a4f');
+      else {
+        put(b.off, bx - w * 0.25, '#ff5a4f'); put(b.on, bx + w * 0.25, '#4ade80');
+        c.fillStyle = '#3a404b'; c.fillRect(bx - Math.max(1, bw * 0.02), y + h * 0.16, Math.max(1, bw * 0.04), h * 0.68);
+      }
+    }
+    for (const s of [-1, 1]) {   // both hands on the bottom of the board, or by his sides
+      const hand = k > 0.02 ? [bx + s * bw * 0.72, y + h] : [bx + s * bw * 0.5, top + bh * 0.66], elbow = [bx + s * bw * 0.85, lerp(top + bh * 0.52, top + bh * 0.22, k)];
+      c.strokeStyle = K.shirt; c.lineWidth = arm; c.lineCap = c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(bx + s * bw * 0.36, top + bh * 0.36); if (k > 0.02) c.lineTo(...elbow); c.lineTo(...hand); c.stroke();
+      c.fillStyle = '#e8b894'; c.beginPath(); c.arc(...hand, arm * 0.55, 0, Math.PI * 2); c.fill();
+    }
+  }
+  // Who goes off and who comes on, under the picture of it.
+  changeCaption({ e, off, on }, a) {
+    const c = this.c, rows = [[on, e.player, '#4ade80', 1], [off, e.off, '#ff5a4f', -1]], x0 = 760, w = 470, y = H - 190, h = 128;
+    c.font = `900 34px ${FONT}`;
+    const wide = Math.max(w, ...rows.map(r => c.measureText(this.names[r[1]] || '').width + 176)), x = Math.min(x0, W / 2 - wide / 2);
+    c.save(); c.globalAlpha = a;
+    this.pill(x, y, wide, h, 'rgba(6,26,56,0.92)', 14);
+    const art = this.kitArt?.[e.team === this.home.code ? 'home' : 'away'];
+    c.fillStyle = art?.field?.main || (e.team === this.home.code ? this.hc : this.ac); c.fillRect(x, y + 14, 8, h - 28);
+    rows.forEach(([no, id, colour, dir], i) => {
+      const cy = y + 36 + i * 56;
+      c.fillStyle = colour; c.beginPath(); c.moveTo(x + 30, cy + 9 * dir); c.lineTo(x + 54, cy + 9 * dir); c.lineTo(x + 42, cy - 11 * dir); c.closePath(); c.fill();
+      this.text(no, x + 98, cy + 12, { size: 34, weight: 900, align: 'center', colour });
+      this.text(this.names[id] || '', x + 138, cy + 12, { size: 34, weight: 900 });
+    });
+    c.restore();
   }
 
   // ------------------------------------------------ the main camera
@@ -303,6 +357,8 @@ class LiveBroadcast extends BroadcastRenderer {
       cam = RIG.pitchside(clamp(sh.xy[0], 4, 101), clamp(sh.xy[1], 6, 62), 18);
     } else if (sh?.kind === 'refcam') {
       cam = RIG.pitchside(...this.refPos(t), lerp(11, 8.5, easeInOut(seg01(t, sh.from, sh.to))), 1.5);
+    } else if (sh?.kind === 'change') {
+      cam = RIG.pitchside(...CHANGE_CAM);
     } else if (sh?.kind === 'setpiece') {
       const b = this.fr.ballState(t), q = (cam = this.setPieceCam(sh, t)).p(b.x, b.y, b.z);
       if (t > sh.e.t + 0.4 && (!q || q[0] < 60 || q[0] > W - 60 || q[1] < 60 || q[1] > H - 60)) { sh.to = t; cam = main; }   // the ball has left this camera's picture
@@ -320,7 +376,9 @@ class LiveBroadcast extends BroadcastRenderer {
     else {
       for (const g of this.goals) { const s = (t - g.t) / (g.hold || n); if (g.hold && s >= 0 && s < BANNER + 0.6) this.goalBanner(g, s, BANNER); }
       for (const k of this.cards) { const s = (t - k.t - (k.second ? RED_AT : 0)) / n; if (!k.old && s >= 0 && s < 3.4) this.lowerThird({ kind: k.colour, e: k.e }, s); }
-      for (const p of this.kickoffs) { const s = (t - p.t) / n; if (s >= 0 && s < 4.5) this.kickoffTag(p, s); }
+      const b = sh && sh.kind !== 'change' ? null : this.boards.findLast(x => x.t <= t);
+      if (b?.e && t < b.end) this.changeCaption(b, seg01(t, b.t + 0.5 * n, b.t + 0.8 * n) * (1 - seg01(t, b.end - 0.3 * n, b.end)));
+      else for (const p of this.kickoffs) { const s = (t - p.t) / n; if (s >= 0 && s < 4.5) this.kickoffTag(p, s); }
     }
     this.bug(t);
     for (const s of this.shots) if (s.kind === 'replay') for (const b of [s.from, s.to]) if (Math.abs(t - b) < w) this.wipe((t - b + w) / (2 * w));

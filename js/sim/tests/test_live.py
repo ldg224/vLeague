@@ -109,6 +109,40 @@ class Live(unittest.TestCase):
         rep = validate(data)
         self.assertTrue(rep['ok'], rep['problems'][:5])
 
+    def test_a_substitution_is_walked(self):
+        """The player going off reaches the halfway line, his replacement waits there until then, and play waits for both."""
+        m = build_live(league(bench=True), 'AAA', 'BBB', 12, fps=5)
+        m.auto = [False, False]
+        m.kick_off()
+        m.advance(300)
+        outs = [p for p in m.home.active() if not p.is_gk][:2]
+        subs = [p for p in m.home.bench if p.position != 'GK'][:3]
+        for a, b in zip(outs, subs):
+            m.command(0, {'kind': 'sub', 'off': a.id, 'on': b.id})
+        while m.subs_used[0] < 2:
+            m.advance(m.t + 0.1)
+        told = [e for e in m.events if e['type'] == 'substitution']
+        self.assertGreaterEqual(told[1]['t'] - told[0]['t'], 11.9)   # one board after the other
+        met = [False, False]
+        while m.t < told[1]['until'] - 0.2:
+            m.advance(m.t + 0.1)
+            self.assertEqual(m.phase, 'dead')
+            for i, (a, b) in enumerate(zip(outs, subs)):
+                met[i] = met[i] or (abs(a.y) < 1.2 and 55 < a.x < 63)
+                if not met[i]:
+                    self.assertEqual((b.x, b.y), b.seat)
+        self.assertEqual(met, [True, True])
+        self.assertTrue(all(b.y > 0 for b in subs[:2]))
+        while m.status == 'play':
+            m.advance(m.t + 20)
+        late = next(p for p in m.home.active() if not p.is_gk)
+        m.command(0, {'kind': 'sub', 'off': late.id, 'on': subs[2].id})
+        m.kick_off()
+        m.advance(m.t + 1)
+        e = next(e for e in m.events if e.get('reason') == 'half_time')
+        self.assertEqual((e['player'], e['period'], m.phase), (subs[2].id, 2, 'dead'))
+        self.assertEqual((subs[2].x, subs[2].y), subs[2].seat)
+
     def test_told_to_get_forward_or_stay_back(self):
         # How far ahead of his own team-mates he plays, on the ball: his place on the pitch alone depends too much on how the match goes.
         def ahead(told):

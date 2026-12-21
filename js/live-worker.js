@@ -29,6 +29,7 @@ def state(): return dump(M.state())
 def status(): return M.status
 def now(): return M.t
 def start(): M.kick_off()
+def pace(speed): M.speed = float(speed)
 def command(side, cmd): return M.command(int(side), json.loads(cmd))
 def auto(side, on): M.auto[int(side)] = bool(on)
 def match_file(): return dump(output.build(M))
@@ -73,12 +74,13 @@ onmessage = async e => {
     if (m.type === 'open') {
       speed = 90 / m.minutes;
       fn('open_match')(m.league, m.home, m.away, m.seed, 5);   // 5 frames a second: even steps on the engine's 0.1 s clock, so runs look smooth
+      fn('pace')(speed);
       postMessage({ type: 'ready' });
     } else if (m.type === 'start') {
       fn('start')(); paused = false; last = performance.now();
       timer ||= setInterval(beat, BEAT);
     } else if (m.type === 'pause') { paused = m.on; last = performance.now();
-    } else if (m.type === 'pace') { speed = 90 / m.minutes;
+    } else if (m.type === 'pace') { speed = 90 / m.minutes; fn('pace')(speed);
     } else if (m.type === 'auto') { fn('auto')(m.side, m.on);
     } else if (m.type === 'command') { postMessage({ type: 'answer', ref: m.ref, message: fn('command')(m.side, JSON.stringify(m.cmd)) });
     } else if (m.type === 'file') { file ||= fn('match_file')(); postMessage({ type: 'file', payload: file }); return; }

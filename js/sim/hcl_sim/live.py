@@ -8,6 +8,7 @@ js/live-worker.js drives it: `advance(t)` plays up to match time t, `command(...
 """
 
 from . import output, tactics
+from .config import TICK
 from .engine import BOOST_MATCH_SECONDS, Match
 from . import rating as match_rating
 from .geometry import clamp
@@ -23,6 +24,16 @@ AI_SUB_MINUTES = (60, 70, 80)
 # Players tire this many times faster than in a simulated match, where nobody can be taken off and they end at about 0.88 to 0.98. Only in a live
 # match, so that fresh legs are worth something.
 FATIGUE = 4.0
+# A substitution as it is seen, in match seconds: the fourth official's board goes up, the player jogs to the halfway line, his replacement waits there until
+# he is off, and play waits for both. In a fast match everything but the running is stretched (LiveMatch.stretch), so there is still time to see it.
+CHANGE = 28.0         # from the board going up to the earliest restart
+NEXT_CHANGE = 12.0    # and to the next board, when several change at once
+HALF_TIME_CHANGE = 12.0   # one made at half-time: only the player coming on, before the second half kicks off
+HALF_TIME_NEXT = 8.0      # and each one after it
+SEES_BOARD = 3.5      # before the player going off sets off
+OFF_WITHIN = 10.0     # how long he takes to get there, if he can (never faster than OFF_SPEED)
+OFF_SPEED = 5.5
+WAIT_X, WAIT_Y = 56.6, -1.4   # where the substitute waits: the far touchline, beside the fourth official (FOURTH in js/viewer/live-broadcast.js)
 
 
 class LiveMatch(Match):
@@ -41,6 +52,11 @@ class LiveMatch(Match):
         self._sent_events = 0
         self._open_shots = []
         self._stops = []
+        self.speed = 2.0                    # match seconds a real second
+        self._changes = []                  # substitutions being walked: { out, sub, t, gate, pace, through }
+        self._change_n = 0
+        self._next_change = 0.0
+        self._hold = 0.0                    # play can't restart before this
 
     # ---------- the clock ----------
 
@@ -69,7 +85,6 @@ class LiveMatch(Match):
             self._script = self._play()
             self.status = 'play'
         elif self.status == 'half_time':
-            self._make_subs()
             self.status = 'play'
             self._sent_frames = max(0, len(self.frames) - 1)   # the kick-off frame takes the place of the half's last one: tell it again
 
@@ -83,10 +98,24 @@ class LiveMatch(Match):
         if self.tick % 50 == 0:
             self._auto_subs()
         if self.phase == 'dead' and (self.pending[0] or self.pending[1]) and self.restart and self.restart['kind'] != 'penalty':
-            self._make_subs()
+            # Once the stoppage has run its course (a goal celebrated, a replay shown), one after another
+            if self.t >= self._next_change and (self.restart.get('changing') or self.t >= self.restart['ready_at'] - 1):
+                self._next_sub()
+
+    def _start_period(self, period, kicker):
+        self._changes = []
+        made = self._half_time_subs() if period == 2 else []
+        super()._start_period(period, kicker)
+        for i, (out, sub) in enumerate(made):
+            until = self._change(None, sub, HALF_TIME_CHANGE + HALF_TIME_NEXT * i, i, HALF_TIME_NEXT * i)
+            self.ev('substitution', sub, off=out.id, reason='half_time', until=round(until, 2))
+        if made:
+            self._wait_for_changes()
+            self._record_frame(force=True)   # the ones coming on start from the touchline, not from their places
 
     def _start_restart(self, kind, team, spot, delay, taker=None, **extra):
         super()._start_restart(kind, team, spot, delay, taker=taker, **extra)
+        self._wait_for_changes()
         self._stops.append({'t': round(self.t, 2), 'at': round(self.restart['ready_at'], 2), 'kind': kind, 'team': team.code,
                             'x': round(spot[0], 1), 'y': round(spot[1], 1)})
 
@@ -98,7 +127,9 @@ class LiveMatch(Match):
 
     def _move_players(self):
         before = [p.energy for p in self.players]
+        spots = [(c['out'].x, c['out'].y) for c in self._changes]
         super()._move_players()
+        self._walk_changes(spots)
         if self.fatigue != 1:
             for p, was in zip(self.players, before):
                 if p.energy < was:
@@ -127,14 +158,92 @@ class LiveMatch(Match):
     def _find(self, team, pid, bench=False):
         return next((p for p in (team.bench if bench else team.active()) if str(p.id) == str(pid)), None)
 
-    def _make_subs(self):
+    @property
+    def stretch(self):
+        return clamp(self.speed / 4.5, 1.0, 1.5)
+
+    def _take_pending(self):
+        """The next substitution that can still be made: (team, off, on), or None."""
         for side in (0, 1):
-            todo, self.pending[side] = self.pending[side], []
-            for off, on in todo:
-                team = self._team(side)
+            team = self._team(side)
+            while self.pending[side]:
+                off, on = self.pending[side].pop(0)
                 out, sub = self._find(team, off), self._find(team, on, bench=True)
                 if out and sub and self.subs_used[side] < MAX_SUBS:   # he may have been sent off while the sub waited
-                    self._sub(team, out, sub)
+                    return team, out, sub
+        return None
+
+    def _next_sub(self):
+        found = self._take_pending()
+        if found:
+            self._sub(*found)
+            until = self._change(*found[1:], CHANGE, self._change_n % 2)      # two at once stand side by side
+            self._change_n += 1
+            self.stoppages += 30
+            self.ev('substitution', found[2], off=found[1].id, reason='manager', until=round(until, 2))
+            self.restart['changing'] = True
+            self._wait_for_changes()
+
+    def _half_time_subs(self):
+        made = []
+        while found := self._take_pending():
+            self._sub(*found)
+            made.append(found[1:])
+        return made
+
+    def _keeper_off(self, team):
+        super()._keeper_off(team)
+        e = self.events[-1]
+        if e['type'] == 'substitution' and e.get('reason') == 'keeper_sent_off':
+            by_id = {p.id: p for p in team.players}
+            e['until'] = round(self._change(by_id[e['off']], by_id[e['player']], CHANGE, 0), 2)
+
+    def _change(self, out, sub, seconds, place, wait=0.0):
+        """Puts the substitute on the touchline and starts the walk. Returns the earliest moment play can restart."""
+        x, at = WAIT_X + (3.2 if out else 1.4) * place, self.t + wait * self.stretch
+        sub.seat = (x, WAIT_Y)
+        sub.x, sub.y = sub.seat
+        sub.vx = sub.vy = 0.0
+        if out:
+            gate = (x + 1.6, -0.9)
+            far = ((out.x - gate[0]) ** 2 + (out.y - gate[1]) ** 2) ** 0.5
+            self._changes.append({'out': out, 'sub': sub, 't': at, 'gate': gate, 'through': False,
+                                  'pace': clamp(far / (OFF_WITHIN * self.stretch), 1.6, OFF_SPEED)})
+        else:
+            self._changes.append({'out': sub, 'sub': sub, 't': at, 'gate': None, 'through': False, 'pace': 0})
+        self._next_change = self.t + NEXT_CHANGE * self.stretch
+        until = self.t + seconds * self.stretch
+        self._hold = max(self._hold, until)
+        return until
+
+    def _wait_for_changes(self):
+        r = self.restart
+        if r and r['ready_at'] < self._hold:
+            r['ready_at'], r['max_at'] = self._hold, self._hold + 8
+
+    def _walk_changes(self, spots):
+        """The player going off jogs to the halfway line and away behind it; the one coming on stays put until he is there."""
+        for c, (x, y) in zip(list(self._changes), spots):
+            out, sub, since = c['out'], c['sub'], self.t - c['t'] - SEES_BOARD * self.stretch
+            if out is sub:      # made at half-time
+                c['through'] = since >= 0
+                if c['through']:
+                    self._changes.remove(c)
+            else:
+                to = (c['gate'][0] + 8.0, -4.0) if c['through'] else c['gate']
+                far = ((to[0] - x) ** 2 + (to[1] - y) ** 2) ** 0.5
+                step = min(far, (2.5 if c['through'] else min(c['pace'], 1 + 3 * since)) * TICK) if since > 0 else 0.0
+                out.vx = out.vy = 0.0
+                if far > 1e-6:
+                    out.vx, out.vy = (to[0] - x) / far * step / TICK, (to[1] - y) / far * step / TICK
+                out.x, out.y = x + out.vx * TICK, y + out.vy * TICK
+                if far - step < 0.05:
+                    if c['through']:
+                        self._changes.remove(c)
+                    c['through'] = True
+            if not c['through']:
+                sub.x, sub.y = sub.seat
+                sub.vx = sub.vy = 0.0
 
     def _sub(self, team, out, sub):
         team.bench.remove(sub)
@@ -145,8 +254,6 @@ class LiveMatch(Match):
             self.ball.holder = None
         sub.slot, sub.line, sub.side = out.slot, out.line, team.side
         sub.idx = len(self.players)
-        sub.seat = (52.5 + (-4 if team.side == 0 else 4), -1.5)
-        sub.x, sub.y = sub.seat
         sub.setup_physical()
         team.players.append(sub)
         self.players.append(sub)
@@ -154,7 +261,6 @@ class LiveMatch(Match):
             self.restart_targets[sub] = self.restart_targets.pop(out)
         self.instr.pop(out.id, None)
         self.subs_used[team.side] += 1
-        self.ev('substitution', sub, off=out.id, reason='manager')
 
     def _auto_subs(self):
         minute = self._game_minute()
@@ -300,7 +406,7 @@ class LiveMatch(Match):
     SHOWN = ('goal', 'card', 'substitution', 'period_start', 'period_end', 'corner', 'offside', 'penalty', 'added_time', 'woodwork')
 
     PLAY = ('id', 't', 'period', 'minute', 'type', 'team', 'player', 'x', 'y', 'on', 'off', 'penalty', 'card', 'subtype', 'on_target', 'xg', 'outcome',
-            'scorer', 'assist', 'own_goal', 'minutes', 'poss')
+            'scorer', 'assist', 'own_goal', 'minutes', 'poss', 'reason', 'until')
 
     def news(self):
         """What happened since the last call. frames: the positions. events: what the page tells in words; a shot is told once it is known how it ended.

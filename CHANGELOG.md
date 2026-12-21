@@ -3,6 +3,16 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.74.0 (21 Dec 2026)
+Headlines: see substitutions happen in a live match
+### Added
+- Live matches, Broadcast view: a fourth official stands by the halfway line. For a substitution he holds up the board with both shirt numbers, the player jogs off, and his replacement waits on the touchline and then runs on, with both names on screen. Changes made together go one after another.
+- He also holds up the added time at the end of each half.
+### Changed
+- In a live match play waits for a substitution to be finished, and time is added on for it. One made at half-time is shown before the second half kicks off.
+
+Only live matches change; league matches play and look exactly as before. Database change: none.
+
 ## 1.73.0 (21 Dec 2026)
 Headlines: live matches look like the match page, with a broadcast view
 ### Added

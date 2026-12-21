@@ -448,6 +448,7 @@ export class BroadcastRenderer extends HighlightsRenderer {
     const [rx, ry] = this.refPos(t);
     items.push({ ref: true, x: rx, y: ry, card: this.cards.find(k => t >= k.t && t < k.until), pose: this.refPose, d: cam.p(rx, ry)?.[2] ?? 0 });
     for (const a of this.assistants(st, t)) items.push({ ...a, ar: true, d: cam.p(a.x, a.y)?.[2] ?? 0 });
+    for (const o of this.fourthOfficial?.(t) || []) items.push({ ...o, ref: true, d: cam.p(o.x, o.y)?.[2] ?? 0 });   // live matches only (live-broadcast.js)
     items.sort((a, b) => a.d - b.d);
     // Ball trail: where the ball was over the last 0.3s (worked out from t, so it's the same on every call).
     this.trail = [];
