@@ -1,0 +1,88 @@
+// A live match room (trial, 21 Dec 2026). The host's browser plays the match (js/live-worker.js) and sends it to everyone over a Supabase Realtime
+// broadcast channel; managers send back what they want changed. Nothing is stored: no fixture, no result, no table, no database change.
+//
+//   connect(room, { local, onMessage }) -> { send(type, body), close() }     local: a BroadcastChannel between tabs of one browser, for tests
+//   class Host   opens the match, answers people who join, passes commands on, and says who runs each side
+//
+// Messages, host to all: sync { room, state, events } (someone joined or missed something) · state { state } · news { frames, events, count } · answer { ref, message }
+//           to the host: hello { id, name, club } (on joining, then every 10 s) · command { id, club, cmd, ref }
+// This is a friendly trial: a command is taken from whoever says he is that club's manager. A real version has to check that on the server.
+import { db } from './auth.js';
+import { toLeague } from './simulate.js';
+
+export const newRoom = () => [...crypto.getRandomValues(new Uint8Array(8))].map(n => 'abcdefghjkmnpqrstuvwxyz23456789'[n % 31]).join('');
+
+export async function connect(room, { local = false, onMessage, onStatus = () => {} }) {
+  if (local) {
+    const ch = new BroadcastChannel(`live-${room}`);
+    ch.onmessage = e => onMessage(e.data.type, e.data.body);
+    queueMicrotask(() => onStatus(true));
+    return { send: (type, body) => ch.postMessage({ type, body }), close: () => ch.close() };
+  }
+  const c = await db();
+  const ch = c.channel(`live-${room}`, { config: { broadcast: { self: false } } })
+    .on('broadcast', { event: 'm' }, ({ payload }) => onMessage(payload.type, payload.body))
+    .subscribe(s => onStatus(s === 'SUBSCRIBED'));
+  return { send: (type, body) => { ch.send({ type: 'broadcast', event: 'm', payload: { type, body } })?.catch?.(() => {}); }, close: () => c.removeChannel(ch) };
+}
+
+const GONE = 60000;   // a manager not heard from for this long hands his side to the computer until he is back
+
+export class Host {
+  // onMessage(type, body): the host's own page gets the same messages as everyone else. own: the side (0 or 1) the host runs himself, or null.
+  constructor({ season, home, away, minutes, room, local, onMessage, onFail }) {
+    Object.assign(this, { room, onMessage, onFail, own: null, events: [], seen: [null, null], auto: [true, true], state: null, refs: new Map(), refNo: 0 });
+    this.info = { home, away, minutes, room };
+    const league = JSON.stringify(toLeague(season, [home, away]));   // throws in plain words when a squad can't play
+    this.ready = (async () => {
+      this.net = await connect(room, { local, onMessage: (t, b) => this.heard(t, b), onStatus: ok => { if (ok) this.sync(); } });
+      await new Promise((resolve, reject) => {
+        this.worker = new Worker(new URL('./live-worker.js', import.meta.url));
+        this.worker.onmessage = e => {
+          if (e.data.type === 'ready') return;
+          if (e.data.type === 'failed') { reject(new Error(e.data.message)); this.onFail?.(e.data.message); }
+          else { this.told(e.data); if (this.state) resolve(); }   // ready once the first state is in
+        };
+        this.worker.onerror = () => reject(new Error('The match engine didn’t start.'));
+        this.worker.postMessage({ type: 'open', league, home, away, seed: Math.floor(Math.random() * 2 ** 31), minutes });
+      });
+      this.watch = setInterval(() => this.whoIsHere(), 5000);
+    })();
+  }
+
+  told(m) {
+    if (m.type === 'state') { this.state = { ...m.state, managers: this.seen.map(s => s?.name || null), own: this.own }; this.all('state', { state: this.state }); if (!this.synced) { this.synced = true; this.sync(); } }
+    else if (m.type === 'news') { this.events.push(...m.news.events); this.all('news', { ...m.news, count: this.events.length }); }
+    else if (m.type === 'answer') { const r = this.refs.get(m.ref); this.refs.delete(m.ref); if (r) this.all('answer', { ref: r, message: m.message }); }
+    else if (m.type === 'file') { this.file?.(m.payload); this.file = null; }
+  }
+
+  all(type, body) { this.net.send(type, body); this.onMessage(type, body); }
+  sync() { if (this.state) this.all('sync', { room: this.info, state: this.state, events: this.events }); }
+
+  heard(type, body) {
+    if (type === 'hello') {
+      const side = body.club ? [this.info.home, this.info.away].indexOf(body.club) : -1;
+      const known = this.seen[side]?.id === body.id;
+      if (side >= 0) { this.seen[side] = { id: body.id, name: body.name, at: Date.now() }; if (!known) this.whoIsHere(); }
+      if (body.fresh) this.sync();
+    } else if (type === 'command') {
+      const side = [this.info.home, this.info.away].indexOf(body.club);
+      if (side >= 0) this.command(side, body.cmd, body.ref);
+    }
+  }
+
+  whoIsHere() {
+    const before = JSON.stringify([this.auto, this.state?.managers, this.state?.own]);
+    for (const side of [0, 1]) if (this.seen[side] && Date.now() - this.seen[side].at > GONE) this.seen[side] = null;
+    this.auto = [0, 1].map(side => !this.seen[side] && this.own !== side);
+    if (JSON.stringify([this.auto, this.seen.map(s => s?.name || null), this.own]) === before) return;
+    for (const side of [0, 1]) this.worker?.postMessage({ type: 'auto', side, on: this.auto[side] });
+  }
+
+  command(side, cmd, ref) { const no = ++this.refNo; this.refs.set(no, ref); this.worker?.postMessage({ type: 'command', side, cmd, ref: no }); }
+  run(side) { this.own = side; this.whoIsHere(); }
+  start() { this.worker.postMessage({ type: 'start' }); }
+  pause(on) { this.worker.postMessage({ type: 'pause', on }); }
+  download() { return new Promise(res => { this.file = res; this.worker.postMessage({ type: 'file' }); }); }
+}

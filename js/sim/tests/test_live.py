@@ -1,0 +1,116 @@
+"""Live matches (hcl_sim/live.py). Run with:  python -m unittest tests.test_live -v   (from js/sim)"""
+
+import json
+import unittest
+
+from hcl_sim import output, teams
+from hcl_sim.engine import Match
+from hcl_sim.live import MAX_SUBS, build_live
+from hcl_sim.validate import validate
+from tests.test_engine import synthetic_league
+
+
+def league(bench=False):
+    out = synthetic_league()
+    if bench:
+        n = 200
+        for code in ('AAA', 'BBB'):
+            for pos in ('GK', 'DEF', 'DEF', 'MID', 'MID', 'FWD', 'FWD'):
+                pid = f'{n:04d}'
+                out['players'][pid] = {'id': pid, 'name': f'Bench {pid}', 'team': code, 'position': pos, 'offense': 4, 'defense': 4}
+                n += 1
+    return out
+
+
+def play_out(m, each=None, step=20):
+    until = 0
+    while m.status != 'full_time':
+        if m.status in ('lobby', 'half_time'):
+            m.kick_off()
+        until = m.t + step
+        m.advance(until)
+        if each:
+            each(m)
+    return m
+
+
+class Live(unittest.TestCase):
+    def test_untouched_it_is_the_same_match_as_a_simulation(self):
+        lg = league()
+        sim = Match(teams.build_team(lg, 'AAA'), teams.build_team(lg, 'BBB'), seed=5, fps=4).run()
+        live = play_out(build_live(lg, 'AAA', 'BBB', 5, fatigue=1))
+        self.assertEqual(sim.score, live.score)
+        self.assertTrue(sim.frames == live.frames)   # not assertEqual: the diff of two long matches takes minutes
+
+    def test_a_managed_match(self):
+        m = build_live(league(bench=True), 'AAA', 'BBB', 9)
+        m.auto = [False, True]
+        # The lobby: a new shape and a change to the line-up, neither counts as a substitution.
+        self.assertEqual(m.command(0, {'kind': 'formation', 'value': '3-5-2'}), '')
+        off, on = next(p for p in m.home.players if p.position == 'FWD'), next(p for p in m.home.bench if p.position == 'FWD')
+        self.assertEqual(m.command(0, {'kind': 'sub', 'off': off.id, 'on': on.id}), '')
+        self.assertIn(on, m.home.players)
+        self.assertEqual(m.subs_used, [0, 0])
+        self.assertEqual([p.idx for p in m.players], list(range(22)))
+
+        frames, events, asked, minute = [], [], [], set()
+
+        def each(m):
+            nonlocal frames, events
+            news = m.news()
+            frames += news['frames']
+            events += news['events']
+            json.dumps(m.state())
+            now = int(m._game_minute())
+            if now >= 20 and 'a' not in minute:
+                minute.add('a')
+                m.command(0, {'kind': 'tactics', 'values': {'tempo': 1, 'pressing': 9, 'bad': 1}})
+                self.assertEqual(m.home.tactic('pressing'), 1.0)
+                self.assertEqual(m.command(0, {'kind': 'formation', 'value': '4-4-2'}), '')
+                a, b = [p for p in m.home.active() if not p.is_gk][:2]
+                slots = a.slot, b.slot
+                self.assertEqual(m.command(0, {'kind': 'switch', 'player': a.id, 'with': b.id}), '')
+                self.assertEqual((b.slot, a.slot), slots)
+                m.command(0, {'kind': 'instruction', 'player': a.id, 'value': 'careful'})
+            if now >= 30 and m.status == 'play' and len(asked) < 8:
+                out = next(p for p in m.home.active() if not p.is_gk and str(p.id) not in asked and not any(p.id == x[0] for x in m.pending[0]))
+                sub = next((p for p in m.home.bench if p.position != 'GK' and not any(p.id == x[1] for x in m.pending[0])), None)
+                if sub:
+                    asked.append(m.command(0, {'kind': 'sub', 'off': out.id, 'on': sub.id}))
+
+        play_out(m, each)
+        self.assertEqual(m.subs_used[0], MAX_SUBS)
+        self.assertTrue(any('used' in a for a in asked))
+        self.assertGreater(m.subs_used[1], 0)      # the computer changes its own side
+        self.assertEqual(m.home.mood, 0.0)
+        self.assertLess(min(p.energy for p in m.home.active()), 0.8)   # they tire
+        self.assertTrue({r[0]: r for r in frames}.keys() == {r[0] for r in m.frames})   # every moment was sent (the last one of a half can be sent twice)
+        self.assertEqual(sum(e['type'] == 'goal' for e in events), sum(m.score))
+        self.assertTrue(m.command(0, {'kind': 'tactics', 'values': {}}))
+        data = output.build(m)
+        rep = validate(data)
+        self.assertTrue(rep['ok'], rep['problems'][:5])
+
+    def test_told_to_get_forward_or_stay_back(self):
+        # How far ahead of his own team-mates he plays, on the ball: his place on the pitch alone depends too much on how the match goes.
+        def ahead(told):
+            m = build_live(league(), 'AAA', 'BBB', 3)
+            m.auto = [False, False]
+            p = next(p for p in m.home.players if p.line == 'MID')
+            if told:
+                m.command(0, {'kind': 'instruction', 'player': p.id, 'value': told})
+            m.kick_off()
+            xs = []
+            while m.t < 900:
+                m.advance(m.t + 1)
+                if m.possession is m.home and m.phase == 'play':
+                    mates = [q for q in m.home.active() if not q.is_gk and q is not p]
+                    xs.append(m.home.to_att(p.x, p.y)[0] - sum(m.home.to_att(q.x, q.y)[0] for q in mates) / len(mates))
+            return sum(xs) / len(xs)
+        back, plain, forward = ahead('back'), ahead(None), ahead('forward')
+        self.assertLess(back, plain - 2)
+        self.assertGreater(forward, plain + 2)
+
+
+if __name__ == '__main__':
+    unittest.main()

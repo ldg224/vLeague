@@ -24,6 +24,7 @@ export async function enter(page) {
     : page === 'settings.html' ? !profile?.needs_setup   // every set-up account, fans (no club) too: theme, Lite mode and their name
     : page === 'league.html' ? !profile?.needs_setup   // the league page (the whole site) is for every set-up account, office included
     : page === 'office.html' ? !profile?.needs_setup   // the Office (S-35): every set-up account; the office and accounts with no club look without moving anyone
+    : page === 'live.html' ? !profile?.needs_setup   // live match trial (link only): the office hosts, managers run their side, anyone else watches
     : page === 'survey.html' ? !profile?.needs_setup   // the match engine survey (link only): every set-up account; the office sees the answers
     : !profile?.needs_setup && !(office && !profile?.club);   // club pages: a set-up account with a club
   if (!allowed) { location.replace(landingPage(profile)); return null; }

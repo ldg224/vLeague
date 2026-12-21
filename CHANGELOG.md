@@ -3,6 +3,13 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.71.0 (21 Dec 2026)
+### Added
+- Live match trial, by link only (`live.html`). The office opens a match between two clubs and shares the link. Each club's manager runs their side while the match is played: tactics, formation, player instructions (get forward, stay back, go in softer), position switches and up to 5 substitutions. Anyone else signed in who has the link can watch. A side with no manager is run by the computer.
+- In a live match players tire faster than in a simulated one, so substitutions matter.
+
+Nothing from a live match is saved, and league matches play exactly as before. Database change: none.
+
 ## 1.70.0 (18 Dec 2026)
 ### Added
 - Stakes leaderboard: fans who have made at least one pick are ranked with the clubs by coins, shown as their first name and the initial of their last name (for example "Luke G.").

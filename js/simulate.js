@@ -118,7 +118,7 @@ function sheetTactics(sheet, available) {
 }
 
 // The engine's league format, built from the two clubs and their players. Suspended players (`out`) are left out.
-function toLeague(season, codes, out = new Set(), sheets = {}) {
+export function toLeague(season, codes, out = new Set(), sheets = {}) {
   const teams = {}, players = {}, tactics = {};
   for (const code of codes) {
     const { team, squad } = checkSquad(season, code);
