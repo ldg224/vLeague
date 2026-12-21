@@ -3,6 +3,16 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.74.1 (21 Dec 2026)
+Headlines: change formation in a live match with a tap
+### Fixed
+- Live matches: the formation and match length menus shut the moment they opened for the manager who started the match. Both work again.
+- On narrow phones the subs, formation and energy boxes no longer run into each other.
+### Changed
+- Live matches: formations are picked from small drawings of each shape, not a dropdown. Tap the formation box on My team, or Change in Tactics.
+
+Only live matches change. Database change: none.
+
 ## 1.74.0 (21 Dec 2026)
 Headlines: see substitutions happen in a live match
 ### Added
