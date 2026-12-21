@@ -1,5 +1,6 @@
 // Draws a live match as it arrives: a 2D pitch from above that runs about a second behind the host, so uneven messages still play smoothly.
 //   const view = new LivePitch(canvas, { colours: [home, away], number: id => shirt number, name: id => surname, onTime(t) })
+//   view.tv = the broadcast view (js/viewer/live-broadcast.js) to draw that on its own canvas instead of the pitch, or null. Both run on this clock.
 //   view.add(rows) · view.set(state) · view.start() · view.stop() · view.t = the match second on show
 // clockText(periods, t) -> "23:41", "45+2"    (pure, tested)
 import { onColour } from './club-colour.js';
@@ -34,7 +35,7 @@ export class LivePitch {
     if (this.t === 0 && this.rows.length) this.t = this.rows[0][0] / 10;
   }
   get newest() { return this.rows.length ? this.rows[this.rows.length - 1][0] / 10 : 0; }
-  start() { const loop = ts => { this.raf = requestAnimationFrame(loop); this.step(Math.min(1, (ts - (this.last || ts)) / 1000)); this.last = ts; }; this.raf = requestAnimationFrame(loop); }
+  start() { const loop = ts => { this.raf = requestAnimationFrame(loop); if (this.tv && ts - this.last < 13) return; this.tv?.timed(ts - (this.last || ts), this.tv.cv.clientWidth * Math.min(devicePixelRatio || 1, 2)); this.step(Math.min(1, (ts - (this.last || ts)) / 1000)); this.last = ts; }; this.raf = requestAnimationFrame(loop); }
   stop() { cancelAnimationFrame(this.raf); this.ro.disconnect(); }
   step(dt) {
     if (!this.rows.length) return;
@@ -45,6 +46,7 @@ export class LivePitch {
     this.draw(); this.onTime?.(this.t);
   }
   draw() {
+    if (this.tv) { this.tv.frame(this.t); return; }
     const { g, k, dpr } = this;
     g.setTransform(k * dpr, 0, 0, k * dpr, 3 * k * dpr, 3 * k * dpr);
     g.fillStyle = '#14522d'; g.fillRect(-3, -3, 111, 74);

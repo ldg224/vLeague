@@ -40,6 +40,7 @@ class LiveMatch(Match):
         self._sent_frames = 0
         self._sent_events = 0
         self._open_shots = []
+        self._stops = []
 
     # ---------- the clock ----------
 
@@ -70,6 +71,7 @@ class LiveMatch(Match):
         elif self.status == 'half_time':
             self._make_subs()
             self.status = 'play'
+            self._sent_frames = max(0, len(self.frames) - 1)   # the kick-off frame takes the place of the half's last one: tell it again
 
     def advance(self, until):
         while self.status == 'play' and self.t < until:
@@ -82,6 +84,11 @@ class LiveMatch(Match):
             self._auto_subs()
         if self.phase == 'dead' and (self.pending[0] or self.pending[1]) and self.restart and self.restart['kind'] != 'penalty':
             self._make_subs()
+
+    def _start_restart(self, kind, team, spot, delay, taker=None, **extra):
+        super()._start_restart(kind, team, spot, delay, taker=taker, **extra)
+        self._stops.append({'t': round(self.t, 2), 'at': round(self.restart['ready_at'], 2), 'kind': kind, 'team': team.code,
+                            'x': round(spot[0], 1), 'y': round(spot[1], 1)})
 
     def _update_mood(self):
         super()._update_mood()
@@ -293,8 +300,13 @@ class LiveMatch(Match):
 
     SHOWN = ('goal', 'card', 'substitution', 'period_start', 'period_end', 'corner', 'offside', 'penalty', 'added_time')
 
+    PLAY = ('id', 't', 'period', 'minute', 'type', 'team', 'player', 'x', 'y', 'on', 'off', 'penalty', 'card', 'subtype', 'on_target', 'xg', 'outcome',
+            'scorer', 'assist', 'own_goal', 'minutes')
+
     def news(self):
-        """The position frames and events since the last call. A shot is told once it is known how it ended."""
+        """What happened since the last call. frames: the positions. events: what the page tells in words; a shot is told once it is known how it ended.
+        For the broadcast view (js/viewer/live-broadcast.js) - play: everything on the pitch as it happens; stops: each time the ball went dead, where play
+        restarts and the earliest it can (at), so a replay fits the stoppage; periods."""
         rows = self.frames[self._sent_frames:]
         self._sent_frames = len(self.frames)
         new = self.events[self._sent_events:]
@@ -305,7 +317,9 @@ class LiveMatch(Match):
         self._open_shots = [e for e in self._open_shots if not e.get('outcome')]
         tell += [e for e in done if e['outcome'] != 'goal']
         keep = ('id', 't', 'period', 'minute', 'type', 'team', 'player', 'scorer', 'assist', 'own_goal', 'card', 'off', 'outcome', 'minutes')
-        return {'frames': rows, 'events': [{k: e[k] for k in keep if e.get(k) is not None} for e in tell]}
+        stops, self._stops = self._stops, []
+        slim = lambda e, keys: {k: e[k] for k in keys if e.get(k) is not None}
+        return {'frames': rows, 'events': [slim(e, keep) for e in tell], 'play': [slim(e, self.PLAY) for e in new], 'stops': stops, 'periods': self.periods}
 
 
 def build_live(league, home_code, away_code, seed, fps=4, fatigue=FATIGUE):

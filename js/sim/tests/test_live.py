@@ -42,6 +42,24 @@ class Live(unittest.TestCase):
         self.assertEqual(sim.score, live.score)
         self.assertTrue(sim.frames == live.frames)   # not assertEqual: the diff of two long matches takes minutes
 
+    def test_the_broadcast_view_is_told_each_stoppage(self):
+        """Where play restarts, and a moment it never restarts before: a replay is fitted into that time."""
+        m, stops, play, frames = build_live(league(), 'AAA', 'BBB', 5, fps=5), [], [], []
+        m.kick_off()
+        while m.t < 1500:
+            m.advance(m.t + 2.25)
+            news = m.news()
+            stops += news['stops']
+            play += news['play']
+            frames += news['frames']
+            self.assertEqual(news['periods'][0]['start_t'], 0)
+        self.assertGreater(len(stops), 10)
+        self.assertEqual([e['id'] for e in play], list(range(len(play))))
+        for s, after in zip(stops, stops[1:]):
+            live = [f[0] / 10 for f in frames if s['t'] + 0.3 < f[0] / 10 < after['t'] and f[5]]
+            if live:
+                self.assertGreaterEqual(live[0] + 0.21, s['at'])
+
     def test_a_managed_match(self):
         m = build_live(league(bench=True), 'AAA', 'BBB', 9)
         m.auto = [False, True]

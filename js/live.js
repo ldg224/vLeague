@@ -2,7 +2,7 @@
 // opens a private room and plays whoever joins; the office can also open a match between any two clubs. Both sides change tactics, formation, player
 // instructions and substitutions while the match is being played. Anyone else signed in who has the link watches. Nothing counts for the league; how the
 // match went and the managers' feedback are kept (js/live-record.js), and the office sees them here.
-// js/live-room.js runs the room, js/live-play.js draws the pitch, js/sim/hcl_sim/live.py plays it.
+// js/live-room.js runs the room, js/live-play.js draws the pitch, js/viewer/live-broadcast.js the broadcast view, js/sim/hcl_sim/live.py plays it.
 //   live.html            play Claude FC, open or join a room (and, for the office, any two clubs and how the trials went)
 //   live.html?room=abc   the match
 // On localhost only: ?preview&mine=TUR&office (js/shell.js), which keeps the room inside this browser; add &net to use the real channel.
@@ -28,6 +28,9 @@ const RATED = ['Bad', 'Poor', 'OK', 'Good', 'Great'];
 const STAT_ROWS = [['possession', 'Possession', '%'], ['xg', 'Expected goals (xG)', ''], ['shots', 'Shots', ''], ['shots_on_target', 'Shots on target', ''],
   ['pass_accuracy', 'Pass accuracy', '%'], ['corners', 'Corners', ''], ['fouls', 'Fouls', ''], ['offsides', 'Offsides', '']];
 const BACK = ['GK', 'LB', 'LWB', 'LCB', 'CB', 'RCB', 'RB', 'RWB'];
+const VIEW = 'vleague-live-view';   // Broadcast or Tactical, as last picked on this device
+const keptView = () => { try { return localStorage.getItem(VIEW); } catch { return null; } };
+const keepView = v => { try { localStorage.setItem(VIEW, v); } catch { /* private window: it just isn't kept */ } };
 const rank = p => (BACK.indexOf(p.slot) + 1 || (/ST|W$/.test(p.slot) ? 30 : /AM/.test(p.slot) ? 20 : 10));   // goalkeeper first, forwards last
 
 const q = new URLSearchParams(location.search);
@@ -160,7 +163,7 @@ async function start({ me, club, season, main }) {
 
   // ---------- the match ----------
   async function match(room, host) {
-    let info = null, state = null, view = null, events = [], tab = 'team', net = null, side = -1, lastHeard = 0, refNo = 0, ended = false, answered = false, drawnFor = '', beating = 0;
+    let info = null, state = null, view = null, events = [], tab = 'team', net = null, side = -1, lastHeard = 0, refNo = 0, ended = false, answered = false, drawnFor = '', beating = 0, tv = null, recent = [];
     const id = `${me.user.id}-${Math.random().toString(36).slice(2, 8)}`, waiting = new Map();
     main.innerHTML = `<section class="lg-card"><p class="quiet">${host ? 'Opening the match…' : 'Joining the match…'}</p></section>`;
 
@@ -180,12 +183,15 @@ async function start({ me, club, season, main }) {
 
     function heard(type, body) {
       lastHeard = Date.now();
-      if (type === 'sync') { info = body.room; events = [...body.events]; state = body.state; if (!view) draw(); }
+      if (type === 'sync') { info = body.room; events = [...body.events]; state = body.state; if (!view) draw(); tv?.told(events); }
       else if (type === 'refused') { if (body.id === id) { main.innerHTML = `<section class="lg-card"><p class="quiet">${esc(body.message)}</p><p><a class="lv-btn lv-link" href="live.html">Back to live matches</a></p></section>`; clearInterval(beating); net.close(); } return; }
       else if (!info) return;
       else if (type === 'state') state = body.state;
       else if (type === 'news') {
         view.add(body.frames);
+        if (body.periods?.length) state.periods = body.periods;
+        recent.push(body); if (recent.length > 80) recent.shift();   // the last 40 seconds, for a broadcast view opened part-way
+        tv?.add(body); tv?.told(body.events);
         const had = new Set(events.map(e => e.id));
         events.push(...body.events.filter(e => !had.has(e.id)));
         if (body.count > events.length && !host) hello(true);   // missed something: ask for all of it
@@ -193,6 +199,7 @@ async function start({ me, club, season, main }) {
       } else if (type === 'answer') { if (waiting.has(body.ref)) { waiting.get(body.ref)(body.message); waiting.delete(body.ref); answered = true; } return; }
       else return;
       side = host ? (state.own ?? -1) : [info.home, info.away].indexOf(club?.code);
+      tv?.set(state);
       view.set(state);
       // The state right after this person's own change shows it at once; every other one waits while they are pressing or choosing (js/paint.js).
       if (answered || type === 'sync') { answered = false; paint(); } else quietly(paint);
@@ -208,7 +215,9 @@ async function start({ me, club, season, main }) {
           <div class="lv-score"><div class="lv-club">${crest(H.code, 44)}<b>${esc(H.name)}</b></div>
             <div class="lv-mid"><p class="lv-goals" aria-live="polite">0 - 0</p><p class="lv-clock"></p></div>
             <div class="lv-club">${crest(A.code, 44)}<b>${esc(A.name)}</b></div></div>
-          <canvas class="lv-pitch" role="img" aria-label="The match from above"></canvas>
+          <div class="lv-views"><div class="lv-pick" role="group" aria-label="View"><button type="button" data-view="broadcast">Broadcast</button><button type="button" data-view="tactical">Tactical</button></div><button type="button" class="lv-full" aria-label="Full screen">${icon('maximize')}</button></div>
+          <div class="lv-stage"><canvas class="lv-pitch" role="img" aria-label="The match from above"></canvas><div class="lv-tv" role="img" aria-label="The match as a broadcast" hidden></div>
+            <p class="lv-load" role="status" hidden>Loading the broadcast…</p><button type="button" class="lv-full lv-exit" aria-label="Exit full screen">${icon('minimize')}</button></div>
           <p class="lv-last"></p>
         </section>
         ${host ? '<section class="lg-card lv-host"><div class="lg-card-head"><h2>Match control</h2></div><p class="lv-here"></p><div class="lv-buttons"></div><div class="lv-speed"></div></section>' : ''}</div>
@@ -216,11 +225,50 @@ async function start({ me, club, season, main }) {
         <p class="lv-toast" role="status"></p></div>`;
       view = new LivePitch(main.querySelector('canvas'), { colours, number: x => player.get(String(x))?.number, name: surname, onTime: clock });
       view.start();
+      main.querySelector('.lv-views').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.view; if (v) { keepView(v); watch(v); } });
+      main.querySelectorAll('.lv-full').forEach(b => b.addEventListener('click', fullScreen));
+      watch(keptView() || (side < 0 && !host ? 'broadcast' : 'tactical'));   // someone running a side starts on the view that shows both shapes
       const panel = main.querySelector('.lv-panel');
       panel.addEventListener('click', onPanel);
       panel.addEventListener('change', e => { if (e.target.name === 'formation') ask({ kind: 'formation', value: e.target.value }, `Formation changed to ${e.target.value}`); });
       enableSelectMenus(panel);
       main.querySelector('.lv-host')?.addEventListener('click', onHost);
+    }
+
+    // Broadcast or tactical: two pictures of the same moment. The broadcast view is loaded the first time it is asked for.
+    let wanted = '';
+    async function watch(v) {
+      wanted = v;
+      const $ = s => main.querySelector(s), show = () => {
+        const on = wanted === 'broadcast' && tv;
+        main.querySelectorAll('.lv-views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === wanted));
+        $('.lv-pitch').hidden = Boolean(on); $('.lv-tv').hidden = !on; $('.lv-load').hidden = wanted !== 'broadcast' || Boolean(tv);
+        view.tv = on || null;
+        view.size();
+      };
+      show();
+      if (v !== 'broadcast' || tv || watch.loading) return;
+      watch.loading = true;
+      try {
+        const { liveBroadcast } = await import('./viewer/live-broadcast.js');
+        const made = await liveBroadcast({ season, players: player, teams: [team(info.home), team(info.away)], state });
+        for (const b of recent) made.add(b);
+        made.told(events); made.set(state);
+        document.addEventListener('visibilitychange', () => { if (!document.hidden) made.refresh(); });
+        $('.lv-tv').append(made.cv);
+        tv = made;
+      } catch (e) { console.error(e); wanted = 'tactical'; say('The broadcast view didn’t load. Showing the tactical view.', true); }
+      watch.loading = false;
+      show();
+    }
+    // Safari on an iPhone has no full screen for a page's own picture: it covers the page instead.
+    function fullScreen() {
+      const el = main.querySelector('.lv-stage');
+      const cover = on => { el.classList.toggle('lv-cover', on); document.body.classList.toggle('lv-covered', on); };
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (el.classList.contains('lv-cover')) cover(false);
+      else if (!el.requestFullscreen) cover(true);
+      else el.requestFullscreen().then(() => screen.orientation?.lock?.('landscape')?.catch(() => {}), () => cover(true));
     }
 
     // The score and the list follow the pitch, which runs a second or so behind, so a goal is never told before it is seen.

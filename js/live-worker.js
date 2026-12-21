@@ -72,7 +72,7 @@ onmessage = async e => {
     await ready;
     if (m.type === 'open') {
       speed = 90 / m.minutes;
-      fn('open_match')(m.league, m.home, m.away, m.seed, 4);
+      fn('open_match')(m.league, m.home, m.away, m.seed, 5);   // 5 frames a second: even steps on the engine's 0.1 s clock, so runs look smooth
       postMessage({ type: 'ready' });
     } else if (m.type === 'start') {
       fn('start')(); paused = false; last = performance.now();

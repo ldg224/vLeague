@@ -5,7 +5,7 @@
 //   class Host   opens the match, answers people who join, passes commands on, and says who runs each side. kind: 'bot' (v Claude FC, no network),
 //                'room' (away is whoever joins first, then open(club) starts it) or 'office' (both clubs picked)
 //
-// Messages, host to all: sync { room, state, events } (someone joined or missed something) · state { state } · news { frames, events, count } · answer { ref, message } · refused { id, message }
+// Messages, host to all: sync { room, state, events } (someone joined or missed something) · state { state } · news { frames, events, play, stops, periods, count } · answer { ref, message } · refused { id, message }
 //           to the host: hello { id, name, club } (on joining, then every 10 s) · command { id, club, cmd, ref }
 // This is a friendly trial: a command is taken from whoever says he is that club's manager. A real version has to check that on the server.
 import { db } from './auth.js';

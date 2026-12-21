@@ -235,6 +235,17 @@ export class BroadcastRenderer extends HighlightsRenderer {
     return [X[i] + (X[j] - X[i]) * k, Y[i] + (Y[j] - Y[i]) * k, D[i] + (D[j] - D[i]) * k];
   }
 
+  // A camera path following pick(t) from one time to another, smoothed both ways: only for what has already been played (replays, close-ups).
+  smoothPath(from, to, pick, tau = 0.35) {
+    const out = []; let x = null, y = null;
+    for (let t = from; t <= to + CAM_DT; t += CAM_DT) {
+      const p = pick(t); if (x == null) { x = p[0]; y = p[1]; }
+      const a = 1 - Math.exp(-CAM_DT / tau); x = lerp(x, p[0], a); y = lerp(y, p[1], a); out.push([x, y]);
+    }
+    for (let i = out.length - 2; i >= 0; i--) { const a = 1 - Math.exp(-CAM_DT / tau); out[i] = [lerp(out[i + 1][0], out[i][0], a), lerp(out[i + 1][1], out[i][1], a)]; }
+    return { from, pts: out };
+  }
+
   // ------------------------------------------------ director
   // Special shots, each only after its moment has happened:
   //   goal      -> close-up on the scorer celebrating, then a replay in the stoppage
@@ -251,15 +262,7 @@ export class BroadcastRenderer extends HighlightsRenderer {
     }
     const stopAfter = t => stops.find(s => s[1] > t + 0.5 && s[0] >= t - 0.2);
     const kickoffs = d.events.filter(e => e.type === 'kickoff' || e.type === 'period_end');
-    const path = (from, to, pick, tau = 0.35) => {
-      const out = []; let x = null, y = null;
-      for (let t = from; t <= to + CAM_DT; t += CAM_DT) {
-        const p = pick(t); if (x == null) { x = p[0]; y = p[1]; }
-        const a = 1 - Math.exp(-CAM_DT / tau); x = lerp(x, p[0], a); y = lerp(y, p[1], a); out.push([x, y]);
-      }
-      for (let i = out.length - 2; i >= 0; i--) { const a = 1 - Math.exp(-CAM_DT / tau); out[i] = [lerp(out[i + 1][0], out[i][0], a), lerp(out[i + 1][1], out[i][1], a)]; }
-      return { from, pts: out };
-    };
+    const path = (...a) => this.smoothPath(...a);
     // wide = a foul: the normal broadcast camera follows the replay, instead of the goal-end camera.
     const replay = (e, prio, before, after, stop, wide = false) => {
       if (!stop) return;
