@@ -211,7 +211,7 @@ async function start({ me, club, season, main }) {
           <canvas class="lv-pitch" role="img" aria-label="The match from above"></canvas>
           <p class="lv-last"></p>
         </section>
-        ${host ? '<section class="lg-card lv-host"><div class="lg-card-head"><h2>Match control</h2></div><p class="lv-here"></p><div class="lv-buttons"></div></section>' : ''}</div>
+        ${host ? '<section class="lg-card lv-host"><div class="lg-card-head"><h2>Match control</h2></div><p class="lv-here"></p><div class="lv-buttons"></div><div class="lv-speed"></div></section>' : ''}</div>
         <section class="lg-card lv-panel"><div class="lv-tabs" role="tablist"></div><div class="lv-body"></div></section>
         <p class="lv-toast" role="status"></p></div>`;
       view = new LivePitch(main.querySelector('canvas'), { colours, number: x => player.get(String(x))?.number, name: surname, onTime: clock });
@@ -371,11 +371,15 @@ async function start({ me, club, season, main }) {
         : st === 'play' ? btn('data-do="pause"', state.paused ? 'Resume' : 'Pause') : btn('data-do="file"', 'Download the match file')}${st === 'full_time' || info.kind === 'bot' ? '' : btn('data-do="link"', 'Copy the link')}${
         st === 'full_time' || info.kind !== 'office' ? '' : [0, 1].filter(i => !state.managers[i] && state.own !== i).map(i => btn(`data-run="${i}"`, `Run ${esc(codes[i])} yourself`)).join('')}`;
       put(main.querySelector('.lv-here'), `<b>${esc(codes[0])}</b> is run by ${who(0)}, <b>${esc(codes[1])}</b> by ${who(1)}.`);
-      put(main.querySelector('.lv-buttons'), html);
+      put(main.querySelector('.lv-host .lv-buttons'), html);
+      const pace = Math.round(90 / state.speed);
+      put(main.querySelector('.lv-speed'), state.status === 'full_time' ? '' : `<p id="lv-sp">Match speed <small>(minutes for a whole match)</small></p><div class="lv-pick" role="group" aria-labelledby="lv-sp">${
+        PACES.map(v => `<button type="button" data-pace="${v}" aria-label="${v} minutes" aria-pressed="${v === pace}">${v}</button>`).join('')}</div>`);
     }
     async function onHost(e) {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.run) host.run(Number(b.dataset.run));
+      else if (b.dataset.pace) { answered = true; host.pace(Number(b.dataset.pace)); }
       else if (b.dataset.do === 'start') host.start();
       else if (b.dataset.do === 'pause') host.pause(!state.paused);
       else if (b.dataset.do === 'link') {

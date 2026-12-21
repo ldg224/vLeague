@@ -1,12 +1,13 @@
 // Keeps how a live trial match went (live_trials) and what the managers thought (live_feedback), migration 0136. Written by the host's browser at
-// kick-off, once a minute, at half-time and at full time. A failed write never stops the match: the next one carries everything again.
+// kick-off, every 15 seconds, within about 5 seconds of a change, when the page is hidden or closed, at half-time and at full time, so a match that is
+// left early is kept too (its status stays 'playing'). A failed write never stops the match: the next one carries everything again.
 //   const rec = new Recorder({ kind, info, club, demo })   demo: a localhost preview, nothing is sent (the row is on window.liveRecord for tests)
 //   rec.state(state) · rec.command(side, cmd, refused) · rec.note(what, detail) · rec.beat({ ms, gone }) · rec.failed(message)
 //   sendFeedback(trial, { rating, league, comment })       throws in plain words
 //   trials() -> [{ ...live_trials row, feedback: [...] }]  newest first (the office sees all of them)
 import { db } from './auth.js';
 
-const EVERY = 60000, MOST = 300;
+const EVERY = 15000, SOON = 3000, MOST = 300;
 
 export class Recorder {
   constructor({ kind, info, club, demo }) {
@@ -14,6 +15,8 @@ export class Recorder {
     this.row = { id: info.trial, kind, home: info.home, away: info.away, minutes: info.minutes, status: 'playing', home_score: 0, away_score: 0, summary: null };
     this.sum = { changes: [], notes: [], worst_beat_ms: 0, longest_gap_ms: 0, beats: 0, device: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? 'phone' : 'computer', host: club || null };
     if (demo) window.liveRecord = this;
+    this.leaving = () => { if (document.hidden && this.row.status === 'playing' && this.was) this.save(); };
+    document.addEventListener('visibilitychange', this.leaving);
   }
   push(list, x) { if (list.length < MOST) list.push({ min: this.minute, ...x }); this.dirty = true; }
   command(side, { kind, ...detail }, refused) { this.push(this.sum.changes, { side, kind, ...detail, ...(refused ? { refused } : {}) }); }
@@ -28,12 +31,14 @@ export class Recorder {
     this.sum.managers = s.managers.map(Boolean);
     const turn = s.status !== this.was; this.was = s.status;
     if (s.status === 'full_time') this.row.status = 'full_time';
-    if (turn || Date.now() - this.last > EVERY) this.save();
+    const since = Date.now() - this.last;
+    if (turn || since > EVERY || (this.dirty && since > SOON)) this.save();
   }
   failed(message) { this.row.status = 'failed'; this.note('failed', String(message).slice(0, 300)); if (this.on || this.was) this.save(); }
+  close() { document.removeEventListener('visibilitychange', this.leaving); }
   // One write at a time; the first makes the row.
   save() {
-    this.last = Date.now();
+    this.last = Date.now(); this.dirty = false;
     this.busy = this.busy.then(async () => {
       const row = { ...this.row, summary: this.sum };
       if (this.demo) { this.on = true; this.saved = (this.saved || 0) + 1; return; }

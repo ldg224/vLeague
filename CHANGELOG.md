@@ -12,6 +12,7 @@ Headlines: manage a match live; take on Claude FC or another manager
 - After full time, managers are asked how it went. The office sees every trial match and the feedback on the live match page.
 ### Changed
 - Any manager can now open a live match, not only the office. A 10-minute match can be picked.
+- Whoever starts the match can change its speed while it is being played.
 
 Live matches are still a trial: nothing counts for the league. How each one went (score, stats, changes made, how well the device kept up) is kept to improve it.
 

@@ -59,7 +59,7 @@ export class Host {
     this.watch = setInterval(() => this.whoIsHere(), 5000);
   }
 
-  close() { clearInterval(this.watch); this.worker.terminate(); this.net.close(); }
+  close() { clearInterval(this.watch); this.rec?.close(); this.worker.terminate(); this.net.close(); }
 
   told(m) {
     if (m.type === 'state') { this.state = { ...m.state, managers: this.seen.map(s => s?.name || null), own: this.own }; this.rec.state(this.state); this.all('state', { state: this.state }); if (!this.synced) { this.synced = true; this.sync(); } }
@@ -99,6 +99,7 @@ export class Host {
   command(side, cmd, ref) { const no = ++this.refNo; this.refs.set(no, { ref, side, cmd }); this.worker.postMessage({ type: 'command', side, cmd, ref: no }); }
   run(side) { this.own = side; this.whoIsHere(); }
   start() { this.worker.postMessage({ type: 'start' }); }
+  pace(minutes) { this.rec.note('speed', minutes); this.worker.postMessage({ type: 'pace', minutes }); }
   pause(on) { this.rec.note(on ? 'paused' : 'resumed'); this.worker.postMessage({ type: 'pause', on }); }
   download() { return new Promise(res => { this.file = res; this.worker.postMessage({ type: 'file' }); }); }
 }
