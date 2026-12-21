@@ -1,7 +1,9 @@
-// The live match trial (live.html, link only, 21 Dec 2026). The office opens a match between two clubs and shares the link; each club's manager
-// joins from it and changes tactics, formation, player instructions and substitutions while the match is being played. Anyone else signed in watches.
-// It is a trial: nothing is saved and nothing counts. js/live-room.js runs the room, js/live-play.js draws the pitch, js/sim/hcl_sim/live.py plays it.
-//   live.html            the office picks the clubs
+// The live match trial (live.html, 21 Dec 2026; the banner on the Overview, js/live-banner.js, leads here). A manager plays Claude FC (js/claude-fc.js) or
+// opens a private room and plays whoever joins; the office can also open a match between any two clubs. Both sides change tactics, formation, player
+// instructions and substitutions while the match is being played. Anyone else signed in who has the link watches. Nothing counts for the league; how the
+// match went and the managers' feedback are kept (js/live-record.js), and the office sees them here.
+// js/live-room.js runs the room, js/live-play.js draws the pitch, js/sim/hcl_sim/live.py plays it.
+//   live.html            play Claude FC, open or join a room (and, for the office, any two clubs and how the trials went)
 //   live.html?room=abc   the match
 // On localhost only: ?preview&mine=TUR&office (js/shell.js), which keeps the room inside this browser; add &net to use the real channel.
 import { enterPlace } from './shell.js';
@@ -14,12 +16,15 @@ import { connect, Host, newRoom } from './live-room.js';
 import { LivePitch, clockText } from './live-play.js';
 import { db } from './auth.js';
 import { paint as put, quietly } from './paint.js';
+import { withClaudeFC, CLAUDE_FC, GAME_PLANS } from './claude-fc.js';
+import { sendFeedback, trials } from './live-record.js';
 
 const SUBS = 5;   // KEEP IN STEP with MAX_SUBS in js/sim/hcl_sim/live.py
 const SHAPES = ['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3', '4-1-4-1', '4-4-1-1', '5-3-2', '5-4-1', '4-2-4'];
 const TOLD = [['', 'No instruction', 'Plays his position'], ['forward', 'Get forward', 'Stands further up when you have the ball'],
   ['back', 'Stay back', 'Holds his place when you have the ball'], ['careful', 'Go in softer', 'Fewer fouls and cards, but fewer tackles']];
-const PACES = [15, 20, 30, 45];
+const PACES = [10, 15, 20, 30, 45];
+const RATED = ['Bad', 'Poor', 'OK', 'Good', 'Great'];
 const STAT_ROWS = [['possession', 'Possession', '%'], ['xg', 'Expected goals (xG)', ''], ['shots', 'Shots', ''], ['shots_on_target', 'Shots on target', ''],
   ['pass_accuracy', 'Pass accuracy', '%'], ['corners', 'Corners', ''], ['fouls', 'Fouls', ''], ['offsides', 'Offsides', '']];
 const BACK = ['GK', 'LB', 'LWB', 'LCB', 'CB', 'RCB', 'RB', 'RWB'];
@@ -36,8 +41,10 @@ async function start({ me, club, season, main }) {
   const office = me.profile?.role === 'office';
   const { data: clubRows } = await (await db()).from('clubs').select('code, crest_path');
   const crestOf = Object.fromEntries((clubRows || []).map(c => [c.code, c.crest_path]));
+  const demo = me.user.id === 'preview';
   const player = new Map(season.players.map(p => [String(p.id), p]));
-  const team = code => season.teams.find(t => t.code === code) || { code, name: code, colour: '#1565c0' };
+  const extra = [{ code: CLAUDE_FC, name: 'Claude FC', colour: '#d97757' }];   // clubs that aren't in the league
+  const team = code => [...season.teams, ...extra].find(t => t.code === code) || { code, name: code, colour: '#1565c0' };
   const name = id => player.get(String(id))?.name || 'Unknown player';
   const surname = id => { const w = name(id).trim().split(/\s+/); return w.length > 1 ? w.slice(1).join(' ') : w[0]; };
   const crest = (code, size) => {
@@ -45,52 +52,115 @@ async function start({ me, club, season, main }) {
     return `<span class="crest${path ? '' : ' none'}" style="--s:${size}px;--c:${c};--on:${onColour(c)}">${path ? `<img src="${esc(crestUrl(path))}" alt="">` : `<i>${esc(code)}</i>`}</span>`;
   };
 
-  if (q.get('room')) { await match(q.get('room'), null); return; }
-  if (!office) {
-    main.innerHTML = '<section class="lg-card"><div class="lg-card-head"><h2>No match open</h2></div><p class="quiet">Open the link the league office sent you to join a live match.</p></section>';
+  const linkTo = room => { const url = new URL(location.pathname, location.href); url.searchParams.set('room', room); return url.href; };
+  const copyLink = room => navigator.clipboard.writeText(linkTo(room)).then(() => true, () => false);
+
+  if (q.get('room')) { await match(q.get('room').toLowerCase(), null); return; }
+  const canPlay = Boolean(club?.code) && season.teams.some(t => t.code === club.code && !t.withdrawn);
+  if (!canPlay && !office) {
+    main.innerHTML = '<section class="lg-card"><div class="lg-card-head"><h2>Live matches</h2></div><p class="quiet">Only managers can play a live match. To watch one, open the link a manager sends you.</p></section>';
     return;
   }
-  setUp();
+  menu();
 
-  // ---------- the office picks the match ----------
-  function setUp() {
+  // ---------- picking a match ----------
+  function menu(error = '') {
     const teams = season.teams.filter(t => !t.withdrawn);
     const opts = pick => teams.map(t => `<option value="${esc(t.code)}"${t.code === pick ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
-    const mine = teams.some(t => t.code === club?.code) ? club.code : teams[0]?.code, other = teams.find(t => t.code !== mine)?.code;
-    main.innerHTML = `<section class="lg-card lv-setup"><div class="lg-card-head"><h2>Open a live match</h2></div>
-      <form><div class="lv-fields">
-        <label>Home<select name="home">${opts(mine)}</select></label>
-        <label>Away<select name="away">${opts(other)}</select></label>
-        <label>Length<select name="minutes">${PACES.map(v => `<option value="${v}"${v === 20 ? ' selected' : ''}>${v} minutes</option>`).join('')}</select></label></div>
-        <p class="lv-note">A trial match. Nothing is saved: no result, no cards, no stats. The match is played on this device, so keep this page open until full time.</p>
-        <p class="lv-err" role="alert"></p>
-        <button class="btn" type="submit">Open the match</button></form></section>`;
+    const length = '<label>Length<select name="minutes">' + PACES.map(v => `<option value="${v}"${v === 20 ? ' selected' : ''}>${v} minutes</option>`).join('') + '</select></label>';
+    const mine = canPlay ? club.code : teams[0]?.code, other = teams.find(t => t.code !== mine)?.code;
+    main.innerHTML = `<div class="lv-menu">${canPlay ? `<section class="lg-card lv-setup"><div class="lg-card-head"><h2>Play a live match</h2></div>
+        <p class="lv-note">Run ${esc(club.name)} while the match is played: change tactics, give players instructions and make up to ${SUBS} substitutions. It’s a trial, so nothing counts for the league. We keep how the match went to improve it.</p>
+        <div class="lv-fields one">${length}</div>
+        <ul class="lv-ways">
+          <li>${crest(CLAUDE_FC, 40)}<div><b>Claude FC</b><small>Run by the computer, with players at your squad’s level</small></div><button type="button" class="lv-btn main" data-way="bot">Play Claude FC</button></li>
+          <li><span class="lv-ico">${icon('lock')}</span><div><b>Private room</b><small>Send another manager the code or link. You play whoever joins.</small></div><button type="button" class="lv-btn main" data-way="room">Create a room</button></li>
+          <li><span class="lv-ico">${icon('arrow-right')}</span><div><b>Join a room</b><small>With the code a manager sent you</small></div><form class="lv-join"><input name="code" aria-label="Room code" placeholder="Code" maxlength="8" autocomplete="off" autocapitalize="none" spellcheck="false" required><button type="submit" class="lv-btn">Join</button></form></li>
+        </ul>
+        <p class="lv-note lv-keep">The match is played on this device. Keep this page open and on screen until full time.</p>
+        <p class="lv-err" role="alert">${esc(error)}</p></section>` : ''}
+      ${office ? `<section class="lg-card lv-setup"><div class="lg-card-head"><h2>Open a match for two clubs</h2></div>
+        <form class="lv-any"><div class="lv-fields"><label>Home<select name="home">${opts(mine)}</select></label><label>Away<select name="away">${opts(other)}</select></label>${length}</div>
+        <p class="lv-err" role="alert">${canPlay ? '' : esc(error)}</p><button class="lv-btn main" type="submit">Open the match</button></form></section>
+        <section class="lg-card lv-setup"><div class="lg-card-head"><h2>How the trials went</h2></div><div class="lv-went"><p class="quiet">Loading…</p></div></section>` : ''}</div>`;
     enableSelectMenus(main);
-    const form = main.querySelector('form'), err = main.querySelector('.lv-err');
-    form.addEventListener('submit', async e => {
+    const minutes = () => Number(main.querySelector('.lv-fields.one [name="minutes"]').value);
+    main.querySelector('[data-way="bot"]')?.addEventListener('click', e => playBot(minutes(), e.currentTarget));
+    main.querySelector('[data-way="room"]')?.addEventListener('click', () => openRoom(minutes()));
+    main.querySelector('.lv-join')?.addEventListener('submit', e => {
       e.preventDefault();
-      const f = new FormData(form), home = f.get('home'), away = f.get('away'), btn = form.querySelector('.btn');
-      if (home === away) { err.textContent = 'Pick two different clubs.'; return; }
-      err.textContent = ''; btn.disabled = true; btn.textContent = 'Loading the match engine…';
-      const room = newRoom(), early = [];
-      let page = null, host;
-      try {
-        host = new Host({ season, home, away, minutes: Number(f.get('minutes')), room, local,
-          onMessage: (t, b) => (page ? page.heard(t, b) : early.push([t, b])), onFail: m => page?.failed(m) });
-        if ([home, away].includes(club?.code)) host.own = [home, away].indexOf(club.code);
-        await host.ready;
-      } catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = 'Open the match'; return; }
-      addEventListener('beforeunload', ev => { if (host.state?.status !== 'full_time') ev.preventDefault(); });
-      navigator.wakeLock?.request('screen').catch(() => {});
-      page = await match(room, host);
-      early.forEach(([t, b]) => page.heard(t, b));
-      host.whoIsHere();
+      const code = String(new FormData(e.target).get('code')).trim().toLowerCase();
+      if (code) { const u = new URL(location.href); u.searchParams.set('room', code); location.href = u.href; }
     });
+    main.querySelector('.lv-any')?.addEventListener('submit', e => {
+      e.preventDefault();
+      const f = new FormData(e.target), home = f.get('home'), away = f.get('away'), err = e.target.querySelector('.lv-err');
+      if (home === away) { err.textContent = 'Pick two different clubs.'; return; }
+      begin({ kind: 'office', season, home, away, minutes: Number(f.get('minutes')) }, e.submitter);
+    });
+    if (office) went();
+  }
+
+  // Opens a match whose two sides are known. `plan` is how Claude FC sets up.
+  async function begin(options, button, plan = null, host = newHost(options)) {
+    if (button) { button.disabled = true; button.textContent = 'Loading the match…'; }
+    const early = [];
+    let page = null;
+    host.onMessage = (t, b) => (page ? page.heard(t, b) : early.push([t, b]));
+    host.onFail = m => page?.failed(m);
+    if ([options.home, options.away].includes(club?.code)) host.own = [options.home, options.away].indexOf(club.code);
+    try { await host.open(options.away); } catch (x) { host.close(); menu(x.message); return; }
+    if (plan) { host.command(1, { kind: 'formation', value: plan.formation }); host.command(1, { kind: 'tactics', values: plan.tactics }); }
+    addEventListener('beforeunload', ev => { if (host.state?.status !== 'full_time') ev.preventDefault(); });
+    const awake = () => { if (!document.hidden) navigator.wakeLock?.request('screen').catch(() => {}); };   // the screen stays on; the browser drops this each time the page is hidden
+    awake(); document.addEventListener('visibilitychange', awake);
+    page = await match(host.room, host);
+    early.forEach(([t, b]) => page.heard(t, b));
+    host.whoIsHere();
+  }
+  const newHost = options => new Host({ room: newRoom(), club: club?.code, local, demo, ...options });
+
+  function playBot(minutes, button) {
+    const both = withClaudeFC(season, club.code);
+    for (const p of both.players) player.set(String(p.id), p);
+    begin({ kind: 'bot', season: both, home: club.code, away: CLAUDE_FC, minutes }, button, GAME_PLANS[Math.floor(Math.random() * GAME_PLANS.length)]);
+  }
+
+  // A private room: wait for another club's manager, then open the match against them.
+  function openRoom(minutes) {
+    const options = { kind: 'room', season, home: club.code, minutes }, host = newHost(options);
+    main.innerHTML = `<section class="lg-card lv-setup lv-wait"><div class="lg-card-head"><h2>Your private room</h2></div>
+      <p>Send this code or the link to another manager.</p><p class="lv-code">${host.room}</p>
+      <div class="lv-buttons"><button type="button" class="lv-btn main" data-copy>Copy the link</button><button type="button" class="lv-btn" data-close>Close the room</button></div>
+      <p class="lv-note lv-status" role="status">Waiting for a manager to join. Keep this page open.</p></section>`;
+    const status = main.querySelector('.lv-status');
+    main.querySelector('[data-copy]').addEventListener('click', async () => { status.textContent = await copyLink(host.room) ? 'Link copied. The other manager signs in first, then opens it.' : linkTo(host.room); });
+    main.querySelector('[data-close]').addEventListener('click', () => { host.close(); menu(); });
+    host.connected.catch(() => { status.textContent = 'The room didn’t open. Check your connection and try again.'; });
+    host.onJoin = guest => {
+      host.onJoin = null;
+      status.textContent = `${guest.name} (${team(guest.club).name}) has joined. Loading the match…`;
+      begin({ ...options, away: guest.club }, null, null, host).then(() => { if (host.state) host.heard('hello', { ...guest, fresh: true }); });
+    };
+  }
+
+  // The office's view of every trial so far.
+  async function went() {
+    const el = main.querySelector('.lv-went');
+    let list;
+    try { list = demo ? window.liveTrials || [] : await trials(); } catch (x) { el.innerHTML = `<p class="quiet">${esc(x.message)}</p>`; return; }
+    if (!list.length) { el.innerHTML = '<p class="quiet">No trial matches yet. Each one is listed here with the managers’ feedback.</p>'; return; }
+    const called = c => (c === CLAUDE_FC ? 'Claude FC' : team(c).name), said = list.flatMap(t => t.feedback), n = v => said.filter(f => f.league === v).length;
+    const done = t => (t.status === 'full_time' ? 'Finished' : t.status === 'failed' ? 'Stopped by an error' : Date.now() - new Date(t.updated_at) < 180000 ? 'Being played' : 'Left early');
+    const when = t => new Date(t.started_at).toLocaleString('en-AU', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+    el.innerHTML = `<p class="lv-sum">${list.length} match${list.length === 1 ? '' : 'es'}, ${list.filter(t => t.status === 'full_time').length} finished.${said.length ? ` Average rating ${(said.reduce((a, f) => a + f.rating, 0) / said.length).toFixed(1)} out of 5. Live league matches: ${n('yes')} yes, ${n('unsure')} not sure, ${n('no')} no.` : ''}</p>
+      <ul class="lv-feed lv-trials">${list.map(t => `<li><div><b>${esc(called(t.home))} ${t.home_score}-${t.away_score} ${esc(called(t.away))}</b><small>${when(t)}, ${t.minutes} minutes. ${done(t)}. ${(t.summary?.changes || []).length} changes made.</small>
+        ${t.feedback.map(f => `<p><b>${esc(f.club)}</b> ${RATED[f.rating - 1]}, league matches: ${({ yes: 'yes', no: 'no', unsure: 'not sure' })[f.league]}${f.comment ? `. “${esc(f.comment)}”` : ''}</p>`).join('')}</div></li>`).join('')}</ul>`;
   }
 
   // ---------- the match ----------
   async function match(room, host) {
-    let info = null, state = null, view = null, events = [], tab = 'team', net = null, side = -1, lastHeard = 0, refNo = 0, ended = false, answered = false, drawnFor = '';
+    let info = null, state = null, view = null, events = [], tab = 'team', net = null, side = -1, lastHeard = 0, refNo = 0, ended = false, answered = false, drawnFor = '', beating = 0;
     const id = `${me.user.id}-${Math.random().toString(36).slice(2, 8)}`, waiting = new Map();
     main.innerHTML = `<section class="lg-card"><p class="quiet">${host ? 'Opening the match…' : 'Joining the match…'}</p></section>`;
 
@@ -111,6 +181,7 @@ async function start({ me, club, season, main }) {
     function heard(type, body) {
       lastHeard = Date.now();
       if (type === 'sync') { info = body.room; events = [...body.events]; state = body.state; if (!view) draw(); }
+      else if (type === 'refused') { if (body.id === id) { main.innerHTML = `<section class="lg-card"><p class="quiet">${esc(body.message)}</p><p><a class="lv-btn lv-link" href="live.html">Back to live matches</a></p></section>`; clearInterval(beating); net.close(); } return; }
       else if (!info) return;
       else if (type === 'state') state = body.state;
       else if (type === 'news') {
@@ -126,13 +197,13 @@ async function start({ me, club, season, main }) {
       // The state right after this person's own change shows it at once; every other one waits while they are pressing or choosing (js/paint.js).
       if (answered || type === 'sync') { answered = false; paint(); } else quietly(paint);
     }
-    const failed = m => { ended = true; say(`The match stopped: ${m}`, true); };
+    const failed = m => { ended = true; say(`The match stopped: ${m}`, true); askFeedback(); };
 
     // The page's frame is drawn once; paint() fills in what changes.
     function draw() {
       const H = team(info.home), A = team(info.away), colours = barPair({ club: safeColour(H.colour) }, { club: safeColour(A.colour) });
       document.title = `${H.code} v ${A.code} live | vLeague`;
-      main.innerHTML = `<div class="lv">
+      main.innerHTML = `<div class="lv"><div class="lv-after"></div>
         <div class="lv-watch"><section class="lg-card lv-board">
           <div class="lv-score"><div class="lv-club">${crest(H.code, 44)}<b>${esc(H.name)}</b></div>
             <div class="lv-mid"><p class="lv-goals" aria-live="polite">0 - 0</p><p class="lv-clock"></p></div>
@@ -160,6 +231,7 @@ async function start({ me, club, season, main }) {
       const lost = !host && !ended && st === 'play' && !state.paused && Date.now() - lastHeard > 8000;
       const text = ended ? 'Stopped' : lost ? 'Waiting for the match…' : st === 'lobby' ? 'Not started' : st === 'half_time' && there ? 'Half-time' : st === 'full_time' && there ? 'Full time'
         : `${state.paused ? 'Paused, ' : ''}${clockText(state.periods, t)}`;
+      if (st === 'full_time' && there) askFeedback();
       const el = main.querySelector('.lv-clock'); if (el.textContent !== text) el.textContent = text;
       const seen = shown(), key = `${seen.length}-${seen[seen.length - 1]?.id}`;
       if (key === drawnFor) return;
@@ -168,6 +240,31 @@ async function start({ me, club, season, main }) {
       main.querySelector('.lv-goals').textContent = `${n(info.home)} - ${n(info.away)}`;
       main.querySelector('.lv-last').innerHTML = [...seen].reverse().map(words).find(Boolean) || '';
       if (tab === 'match') quietly(paintBody);
+    }
+
+    // After full time: what the managers thought (live_feedback). Drawn once; people who only watched aren't asked.
+    let asked = false;
+    function askFeedback() {
+      if (asked || !info) return;
+      asked = true;
+      const el = main.querySelector('.lv-after'), again = '<a class="lv-btn lv-link" href="live.html">Play another match</a>';
+      if (side < 0 || !club?.code) { el.innerHTML = `<section class="lg-card lv-fb"><p>${again}</p></section>`; return; }
+      const pick = (field, list) => `<div class="lv-pick">${list.map(([v, l]) => `<label><input type="radio" name="${field}" value="${v}" required><span>${l}</span></label>`).join('')}</div>`;
+      el.innerHTML = `<section class="lg-card lv-fb"><div class="lg-card-head"><h2>How was it?</h2></div><form>
+        <fieldset><legend>Managing live</legend>${pick('rating', RATED.map((l, i) => [i + 1, l]))}</fieldset>
+        <fieldset><legend>Should league matches be played like this?</legend>${pick('league', [['yes', 'Yes'], ['unsure', 'Not sure'], ['no', 'No']])}</fieldset>
+        <label class="lv-say">What would you change? <small>(optional)</small><textarea name="comment" rows="3" maxlength="1000"></textarea></label>
+        <p class="lv-err" role="alert"></p><div class="lv-buttons"><button type="submit" class="lv-btn main">Send feedback</button>${again}</div></form></section>`;
+      const form = el.querySelector('form'), btn = form.querySelector('[type="submit"]');
+      form.addEventListener('submit', async e => {
+        e.preventDefault(); btn.disabled = true;
+        const f = new FormData(form), answer = { rating: Number(f.get('rating')), league: f.get('league'), comment: String(f.get('comment')).trim() };
+        try {
+          if (demo) window.liveFeedback = answer; else { if (host) await host.rec.busy; await sendFeedback(info.trial, answer); }
+          el.innerHTML = `<section class="lg-card lv-fb"><p role="status"><b>Thanks, your feedback is in.</b></p><p>${again}</p></section>`;
+        } catch (x) { form.querySelector('.lv-err').textContent = x.message; btn.disabled = false; }
+      });
+      el.scrollIntoView({ block: 'nearest' });
     }
 
     // One event as a line of text, or '' for the ones that aren't told.
@@ -271,8 +368,8 @@ async function start({ me, club, season, main }) {
       const st = state.status, codes = [info.home, info.away], who = i => (state.own === i ? 'you' : state.managers[i] ? esc(state.managers[i]) : 'the computer');
       const btn = (attr, label, main2 = false) => `<button type="button" class="lv-btn${main2 ? ' main' : ''}" ${attr}>${label}</button>`;
       const html = `${st === 'lobby' ? btn('data-do="start"', 'Kick off', true) : st === 'half_time' ? btn('data-do="start"', 'Start the second half', true)
-        : st === 'play' ? btn('data-do="pause"', state.paused ? 'Resume' : 'Pause') : btn('data-do="file"', 'Download the match file', true)}${st === 'full_time' ? '' : btn('data-do="link"', 'Copy the link')}${
-        st === 'full_time' ? '' : [0, 1].filter(i => !state.managers[i] && state.own !== i).map(i => btn(`data-run="${i}"`, `Run ${esc(codes[i])} yourself`)).join('')}`;
+        : st === 'play' ? btn('data-do="pause"', state.paused ? 'Resume' : 'Pause') : btn('data-do="file"', 'Download the match file')}${st === 'full_time' || info.kind === 'bot' ? '' : btn('data-do="link"', 'Copy the link')}${
+        st === 'full_time' || info.kind !== 'office' ? '' : [0, 1].filter(i => !state.managers[i] && state.own !== i).map(i => btn(`data-run="${i}"`, `Run ${esc(codes[i])} yourself`)).join('')}`;
       put(main.querySelector('.lv-here'), `<b>${esc(codes[0])}</b> is run by ${who(0)}, <b>${esc(codes[1])}</b> by ${who(1)}.`);
       put(main.querySelector('.lv-buttons'), html);
     }
@@ -282,8 +379,7 @@ async function start({ me, club, season, main }) {
       else if (b.dataset.do === 'start') host.start();
       else if (b.dataset.do === 'pause') host.pause(!state.paused);
       else if (b.dataset.do === 'link') {
-        const url = new URL(location.pathname, location.href); url.searchParams.set('room', room);
-        try { await navigator.clipboard.writeText(url.href); say('Link copied. Managers sign in first, then open it.'); } catch { say(url.href); }
+        say(await copyLink(room) ? 'Link copied. Managers sign in first, then open it.' : linkTo(room));
       } else if (b.dataset.do === 'file') {
         const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([await host.download()], { type: 'application/json' }));
         a.download = `live-${info.home}-${info.away}.json`.toLowerCase(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
@@ -293,7 +389,7 @@ async function start({ me, club, season, main }) {
     if (host) { heard('sync', { room: host.info, state: host.state, events: host.events }); return { heard, failed }; }
     net = await connect(room, { local, onMessage: heard, onStatus: ok => { if (ok) hello(true); } });
     if (local) hello(true);
-    setInterval(() => hello(!info || Date.now() - lastHeard > 8000), 10000);
+    beating = setInterval(() => hello(!info || Date.now() - lastHeard > 8000), 10000);
     setTimeout(() => { if (!info) main.querySelector('.quiet').textContent = 'Nobody is playing this match right now. Keep this page open and it joins as soon as the office opens it.'; }, 6000);
     return { heard, failed };
   }

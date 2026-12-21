@@ -3,6 +3,20 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.72.0 (21 Dec 2026)
+Headlines: manage a match live; take on Claude FC or another manager
+### Added
+- A banner on the Overview for managers: "Manage a match live". It leads to the live match trial.
+- Play Claude FC: a computer-run club with made-up players at about your squad's level.
+- Private rooms: create one, send the code or link to another manager, and play whoever joins first. Other signed-in people with the link can watch.
+- After full time, managers are asked how it went. The office sees every trial match and the feedback on the live match page.
+### Changed
+- Any manager can now open a live match, not only the office. A 10-minute match can be picked.
+
+Live matches are still a trial: nothing counts for the league. How each one went (score, stats, changes made, how well the device kept up) is kept to improve it.
+
+Database change: yes, `0136_live_trials.sql` (already applied).
+
 ## 1.71.0 (21 Dec 2026)
 ### Added
 - Live match trial, by link only (`live.html`). The office opens a match between two clubs and shares the link. Each club's manager runs their side while the match is played: tactics, formation, player instructions (get forward, stay back, go in softer), position switches and up to 5 substitutions. Anyone else signed in who has the link can watch. A side with no manager is run by the computer.

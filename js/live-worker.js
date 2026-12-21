@@ -53,11 +53,11 @@ ready.catch(err => postMessage({ type: 'failed', message: lastLine(err) }));
 
 function beat() {
   try {
-    const t = performance.now(), gone = Math.min(3000, t - last) / 1000;   // a computer that slept picks up where it was, it doesn't rush to catch up
+    const t = performance.now(), since = t - last, gone = Math.min(3000, since) / 1000;   // a computer that slept picks up where it was, it doesn't rush to catch up
     last = t;
     if (paused || fn('status')() !== 'play') return;
     const news = JSON.parse(fn('advance')(fn('now')() + gone * speed));
-    postMessage({ type: 'news', news });
+    postMessage({ type: 'news', news, beat: { ms: Math.round(performance.now() - t), gone: Math.round(since) } });
     if (fn('status')() !== 'play' || ++beats % STATE_EVERY === 0) pushState();
     if (fn('status')() === 'full_time') { clearInterval(timer); timer = null; }
   } catch (err) {
