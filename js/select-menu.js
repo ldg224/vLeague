@@ -96,7 +96,8 @@ function menuKey(e) {
 
 export function enableSelectMenus(root, { skip = '.rt, [multiple], [size]' } = {}) {
   root.classList.add('sm-on');
-  const mine = e => { const s = e.target.closest?.('select'); return s && root.contains(s) && !s.matches(skip) ? s : null; };
+  // defaultPrevented: when this is on for a page and again for a part of it, only the first answers (a second would shut the menu the first has just opened)
+  const mine = e => { if (e.defaultPrevented) return null; const s = e.target.closest?.('select'); return s && root.contains(s) && !s.matches(skip) ? s : null; };
   root.addEventListener('pointerdown', e => {
     const s = mine(e);
     if (s && e.button === 0) { e.preventDefault(); s.focus({ preventScroll: true }); show(s); }
@@ -110,5 +111,5 @@ export function enableSelectMenus(root, { skip = '.rt, [multiple], [size]' } = {
     const b = e.target.closest?.('.sm-menu .sm-opt');
     if (b && open) choose(open.select, Number(b.dataset.i));
   });
-  document.addEventListener('keydown', e => { if (open && open.menu.contains(document.activeElement)) menuKey(e); });
+  document.addEventListener('keydown', e => { if (open && !e.defaultPrevented && open.menu.contains(document.activeElement)) menuKey(e); });
 }

@@ -27,7 +27,7 @@ import { goalMark, redBallMark, assistMark, cardMark, subMark } from './match-ma
 import { loadKits, matchKits } from './kits-data.js';
 
 const SUBS = 5;   // KEEP IN STEP with MAX_SUBS in js/sim/hcl_sim/live.py
-const SHAPES = ['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3', '4-1-4-1', '4-4-1-1', '5-3-2', '5-4-1', '4-2-4'];
+const SHAPES = [['Four at the back', ['4-3-3', '4-4-2', '4-2-3-1', '4-1-4-1', '4-4-1-1', '4-2-4']], ['Three at the back', ['3-5-2', '3-4-3']], ['Five at the back', ['5-3-2', '5-4-1']]];
 const TOLD = [['', 'No instruction', 'Plays his position'], ['forward', 'Get forward', 'Stands further up when you have the ball'],
   ['back', 'Stay back', 'Holds his place when you have the ball'], ['careful', 'Go in softer', 'Fewer fouls and cards, but fewer tackles']];
 const PACES = [10, 15, 20, 30, 45];
@@ -63,6 +63,7 @@ async function start({ me, club, season, main }) {
   const linkTo = room => { const url = new URL(location.pathname, location.href); url.searchParams.set('room', room); return url.href; };
   const copyLink = room => navigator.clipboard.writeText(linkTo(room)).then(() => true, () => false);
 
+  enableSelectMenus(main);
   if (q.get('room')) { await match(q.get('room').toLowerCase(), null); return; }
   const canPlay = Boolean(club?.code) && season.teams.some(t => t.code === club.code && !t.withdrawn);
   if (!canPlay && !office) {
@@ -91,7 +92,6 @@ async function start({ me, club, season, main }) {
         <form class="lv-any"><div class="lv-fields"><label>Home<select name="home">${opts(mine)}</select></label><label>Away<select name="away">${opts(other)}</select></label>${length}</div>
         <p class="lv-err" role="alert">${canPlay ? '' : esc(error)}</p><button class="lv-btn main" type="submit">Open the match</button></form></section>
         <section class="lg-card lv-setup"><div class="lg-card-head"><h2>How the trials went</h2></div><div class="lv-went"><p class="quiet">Loading…</p></div></section>` : ''}</div>`;
-    enableSelectMenus(main);
     const minutes = () => Number(main.querySelector('.lv-fields.one [name="minutes"]').value);
     main.querySelector('[data-way="bot"]')?.addEventListener('click', e => playBot(minutes(), e.currentTarget));
     main.querySelector('[data-way="room"]')?.addEventListener('click', () => openRoom(minutes()));
@@ -239,10 +239,8 @@ async function start({ me, club, season, main }) {
       $('#mh-player').addEventListener('change', e => { if (e.target.name === 'pace') { answered = true; host.pace(Number(e.target.value)); } });
       watch(keptView() || (side < 0 && !host ? 'broadcast' : 'tactical'));   // someone running a side starts on the view that shows both shapes
       $('.lv-side').addEventListener('click', onPanel);
-      $('.lv-side').addEventListener('change', e => { if (e.target.name === 'formation') ask({ kind: 'formation', value: e.target.value }, `Formation changed to ${e.target.value}`); });
       $('.lv-main').addEventListener('click', e => { if (shotMapClick(e.target, shotMap)) paintMain(); });
       $('.lv-main').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-sm-shot]')) { e.preventDefault(); if (shotMapClick(e.target, shotMap)) paintMain(); } });
-      enableSelectMenus($('.lv-side')); enableSelectMenus($('.lv-host'));
       tab = location.hash.slice(1);
       addEventListener('hashchange', () => { tab = location.hash.slice(1); paint(); });
       wide.addEventListener('change', () => paint());
@@ -458,8 +456,10 @@ async function start({ me, club, season, main }) {
       el.querySelectorAll('[data-part]').forEach(b => b.setAttribute('aria-selected', b.dataset.part === part));
       const on = s.players.filter(p => p.on), energy = Math.round(on.reduce((a, p) => a + p.e, 0) / on.length * 100), left = SUBS - s.subs;
       const box = (ic, value, label, cls = '') => `<li class="${cls}"><span>${icon(ic)}</span><div><b>${value}</b><small>${label}</small></div></li>`;
-      put(el.querySelector('.lv-boxes'), `<ul>${box('arrow-left-right', left, s.pending.length ? `${s.pending.length} waiting` : left === 1 ? 'Sub left' : 'Subs left', left ? '' : 'is-out')}${
-        box('shield', esc(s.formation), 'Formation')}${box('zap', `${energy}%`, 'Energy', energy < 60 ? 'is-low' : energy < 75 ? 'is-mid' : '')}</ul>`);
+      const held = document.activeElement?.matches?.('.lv-boxes [data-shape]');
+      const drawn = put(el.querySelector('.lv-boxes'), `<ul>${box('arrow-left-right', left, s.pending.length ? `${s.pending.length} waiting` : left === 1 ? 'Sub left' : 'Subs left', left ? '' : 'is-out')}${
+        `<li class="is-btn"><button type="button" data-shape aria-haspopup="dialog" aria-label="Formation ${esc(s.formation)}. Change it"><span>${icon('shield')}</span><div><b>${esc(s.formation)}</b><small>Change</small></div></button></li>`}${box('zap', `${energy}%`, 'Energy', energy < 60 ? 'is-low' : energy < 75 ? 'is-mid' : '')}</ul>`);
+      if (drawn && held) el.querySelector('.lv-boxes [data-shape]').focus({ preventScroll: true });
       paintBody();
     }
     function paintBody() {
@@ -495,9 +495,8 @@ async function start({ me, club, season, main }) {
     function tacticsHtml() {
       const s = state.sides[side], near = v => STEPS.reduce((b, x) => (Math.abs(x - v) < Math.abs(b - v) ? x : b));
       const same = p => TACTICS.every(t => Math.abs(s.tactics[t.key] - p[t.key]) < .01);
-      const shapes = SHAPES.includes(s.formation) ? SHAPES : [s.formation, ...SHAPES];
       const step = (t, v, i) => `<button type="button" data-k="${t.key}${i}" data-set="${t.key}" data-v="${v}" aria-pressed="${near(s.tactics[t.key]) === v}" aria-label="${t.label} ${i + 1} of 5"></button>`;
-      return `<label class="lv-form">Formation<select name="formation" data-k="formation">${shapes.map(f => `<option${f === s.formation ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
+      return `<button type="button" class="lv-shape" data-k="formation" data-shape aria-haspopup="dialog">${mini(s.formation)}<span class="lv-who"><small>Formation</small><b>${esc(s.formation)}</b></span><em>Change</em></button>
         <div class="lv-pills" role="group" aria-label="Ready-made tactics">${Object.entries(PRESETS).map(([n, p]) => `<button type="button" data-k="pre${esc(n)}" data-preset="${esc(n)}" aria-pressed="${same(p)}">${esc(n)}</button>`).join('')}</div>
         ${TACTICS.map(t => `<div class="lv-set"><b>${t.label}</b><div role="group" aria-label="${t.label}">${STEPS.map((v, i) => step(t, v, i)).join('')}</div><p><small>${t.lo}</small><small>${t.hi}</small></p></div>`).join('')}`;
     }
@@ -505,9 +504,32 @@ async function start({ me, club, season, main }) {
     function onPanel(e) {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.part) { part = b.dataset.part; paintSide(); }
+      else if (b.dataset.shape !== undefined) shapes(b.dataset.k ? '.lv-shape' : '.lv-boxes [data-shape]');
       else if (b.dataset.player) choose(b.dataset.player);
       else if (b.dataset.preset) ask({ kind: 'tactics', values: PRESETS[b.dataset.preset] }, `${b.dataset.preset} set`);
       else if (b.dataset.set) ask({ kind: 'tactics', values: { [b.dataset.set]: Number(b.dataset.v) } }, `${TACTICS.find(t => t.key === b.dataset.set).label} changed`);
+    }
+
+    // The formations, each drawn as a small pitch. from: the button that opened it, which gets the focus back.
+    const mini = f => `<span class="lv-mini" aria-hidden="true">${Object.values(spotsOf(f, null)).map(p => `<i style="left:${p.x}%;bottom:${p.y}%"></i>`).join('')}</span>`;
+    function shapes(from) {
+      if (state.status === 'full_time') return;
+      const now = state.sides[side].formation, known = SHAPES.some(([, list]) => list.includes(now)), d = document.createElement('dialog');
+      d.className = 'lv-dialog'; d.setAttribute('aria-label', 'Formation');
+      d.innerHTML = `<header><div><h2>Formation</h2><p>Now playing ${esc(now)}</p></div><button type="button" class="lv-x" aria-label="Close">${icon('x')}</button></header>
+        <div class="lv-sheet">${(known ? SHAPES : [['Your own', [now]], ...SHAPES]).map(([title, list]) => `<h3>${title}</h3><div class="lv-shapes">${list.map(f =>
+    `<button type="button" data-f="${esc(f)}" aria-pressed="${f === now}">${mini(f)}<b>${esc(f)}</b>${icon('check')}</button>`).join('')}</div>`).join('')}
+        <p class="lv-note">Each player goes where he fits best. To move one, tap him on the pitch and switch his position.</p></div>`;
+      d.addEventListener('click', e => {
+        const b = e.target.closest('button');
+        if (e.target !== d && !b) return;
+        const f = b?.dataset.f;
+        if (f && f !== now) { part = 'xi'; paintSide(); ask({ kind: 'formation', value: f }, `Formation changed to ${f}`); }   // his team is shown moving into it
+        d.close();
+      });
+      d.addEventListener('close', () => { d.remove(); (main.querySelector(from) || main.querySelector('.lv-boxes [data-shape]'))?.focus({ preventScroll: true }); });
+      document.body.append(d); d.showModal();
+      d.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
     }
 
     // One player: bring someone on for him, give him an instruction, or switch his place with a team-mate.

@@ -10,8 +10,8 @@
 
 .lv-any { display: grid; gap: 12px; }
 .lv-fields { display: grid; gap: 12px; }
-.lv-fields label, .lv-form { display: grid; gap: 4px; font-size: var(--fs-s); font-weight: 600; color: var(--muted); }
-.lv-fields select, .lv-form select { width: 100%; min-height: 44px; border: 1px solid var(--line); background-color: var(--surface-raised); color: var(--text); font: 600 var(--fs-m) var(--font); }
+.lv-fields label { display: grid; gap: 4px; font-size: var(--fs-s); font-weight: 600; color: var(--muted); }
+.lv-fields select { width: 100%; min-height: 44px; border: 1px solid var(--line); background-color: var(--surface-raised); color: var(--text); font: 600 var(--fs-m) var(--font); }
 .lv-any .lv-btn { justify-self: start; }
 
 .lv-menu { display: grid; gap: 12px; align-items: start; }
@@ -90,6 +90,10 @@
 .lv-boxes small { color: var(--muted); font: 400 var(--fs-xs)/1.2 var(--font); }
 .lv-boxes .is-mid > span { color: var(--amber); }
 .lv-boxes :is(.is-low, .is-out) > span { color: var(--res-l); }
+.lv-boxes li.is-btn { padding: 0; }
+.lv-boxes button { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: 44px; padding: 8px; border: 0; border-radius: inherit; background: none; color: inherit; text-align: left; cursor: pointer; }
+.lv-boxes button > span { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: var(--r-sm); background: var(--tint-bg); color: var(--brand); }
+.lv-boxes button small { color: var(--brand); font-weight: 600; }
 .lv-tabs { display: flex; gap: 4px; padding: 0 8px; border-bottom: 1px solid var(--line); }
 .lv-tabs button { flex: 1; min-height: 48px; padding: 0 8px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--muted); font: 600 var(--fs-m) var(--font); cursor: pointer; }
 .lv-tabs [aria-selected="true"] { border-color: var(--brand); color: var(--text-strong); }
@@ -117,6 +121,22 @@
 .lv-en i { display: block; height: 100%; background: var(--res-w); }
 .lv-en i.mid { background: var(--amber); }
 .lv-en i.low { background: var(--res-l); }
+/* Formations: the row in Tactics, and the choices as small pitches */
+.lv-mini { position: relative; flex: none; width: 34px; height: 48px; border: 1px solid var(--line); border-radius: 4px; background: var(--surface-sunk); }
+.lv-mini i { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: var(--brand); transform: translate(-50%, 50%); }
+.lv-shape { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px 8px 8px; border: 1px solid var(--line); border-radius: var(--r-sm); background: none; color: var(--text); font: 400 var(--fs-m) var(--font); text-align: left; cursor: pointer; }
+.lv-shape .lv-who { flex: 1; }
+.lv-shape b { font-size: var(--fs-l); font-weight: 700; }
+.lv-shape em { color: var(--brand); font-style: normal; font-weight: 600; }
+.lv-shapes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.lv-shapes button { position: relative; display: grid; justify-items: center; gap: 8px; padding: 12px 4px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: none; color: var(--text); font: 600 var(--fs-m) var(--font); cursor: pointer; }
+.lv-shapes .lv-mini { width: 60px; height: 82px; }
+.lv-shapes .lv-mini i { width: 7px; height: 7px; }
+.lv-shapes b { font-weight: 700; font-variant-numeric: tabular-nums; }
+.lv-shapes .ic { position: absolute; top: 6px; right: 6px; width: 18px; height: 18px; color: var(--brand); visibility: hidden; }
+.lv-shapes [aria-pressed="true"] { border-color: var(--brand); background: color-mix(in oklab, var(--brand) 10%, transparent); }
+.lv-shapes [aria-pressed="true"] .ic { visibility: visible; }
+.lv-sheet > .lv-note { margin: 16px 0 0; }
 .lv-pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 .lv-pills button { min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: none; color: var(--text); font: 600 var(--fs-s) var(--font); cursor: pointer; }
 .lv-pills [aria-pressed="true"] { border-color: transparent; background: var(--text); color: var(--bg); }
@@ -154,7 +174,7 @@
 .lv-toast.bad { background: var(--res-l); color: #fff; }
 .live-match :is(button, select):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-@media (hover: hover) { .lv-pit .ml-p button:hover, .lv-list button:hover, .lv-btn:not(.main):hover { background: var(--surface-hover); } }
+@media (hover: hover) { .lv-pit .ml-p button:hover, .lv-list button:hover, .lv-boxes button:hover, .lv-shape:hover, .lv-shapes button:not([aria-pressed="true"]):hover, .lv-btn:not(.main):hover { background: var(--surface-hover); } }
 @media (min-width: 640px) {
   .lv-fields { grid-template-columns: 1fr 1fr 180px; }
   .lv-fields.one { grid-template-columns: 180px; }
