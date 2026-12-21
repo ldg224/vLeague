@@ -200,4 +200,6 @@
   .lv .mp-head { flex-wrap: nowrap; }
   .lv-title { display: none; }   /* the Live mark says it */
   .lv-boxes li { gap: 6px; padding: 6px; }
+  .lv-boxes button { gap: 6px; padding: 6px; }
 }
+@media (max-width: 419px) { .lv-boxes :is(li, button) > span { display: none; } .lv-boxes :is(li, button) { padding-left: 8px; } .lv-boxes li.is-btn { padding: 0; } }   /* no room for the icons beside 4-2-3-1 */
