@@ -4,12 +4,18 @@ Every published version of the vLeague app. Newest first. How versions work and 
 `docs/RELEASING.md`.
 
 ## 1.73.0 (21 Dec 2026)
-Headlines: watch live matches in broadcast
+Headlines: live matches look like the match page, with a broadcast view
 ### Added
 - Live matches have a Broadcast view beside the Tactical one: the match page's picture, with the clubs' kits, score bug, goal banners, close-ups, REF CAM and replays, while the match is being managed. Replays only run while the ball is out of play.
-- Full screen for both views.
+- Facts, Lineup and Stats tabs on a live match, filling in as it is played: momentum, events, ratings, shot map and all the stats.
+- Full screen for both views, with the match controls.
+### Changed
+- The live match page is laid out like the match page: the same header with the scorers, and the picture with its controls under it.
+- Managers see their team on a pitch, with each player's rating, energy, goals and cards. Tap a player to sub him or give him an instruction. Subs left, formation and energy have their own small boxes.
+### Fixed
+- Match page: the club colours behind the header no longer show hard edges as they drift.
 
-People who open a link to watch start on Broadcast; managers start on Tactical. The last view picked is remembered on the device. League matches look exactly as before. Database change: none.
+People who open a link to watch start on Broadcast; managers start on Tactical. The last view picked is remembered on the device. Database change: none.
 
 ## 1.72.0 (21 Dec 2026)
 Headlines: manage a match live; take on Claude FC or another manager

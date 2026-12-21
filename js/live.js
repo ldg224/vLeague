@@ -2,22 +2,29 @@
 // opens a private room and plays whoever joins; the office can also open a match between any two clubs. Both sides change tactics, formation, player
 // instructions and substitutions while the match is being played. Anyone else signed in who has the link watches. Nothing counts for the league; how the
 // match went and the managers' feedback are kept (js/live-record.js), and the office sees them here.
-// js/live-room.js runs the room, js/live-play.js draws the pitch, js/viewer/live-broadcast.js the broadcast view, js/sim/hcl_sim/live.py plays it.
+// The match is laid out as the match page (js/match.js) and uses its parts: the header, the viewer's card, Facts, Lineup and Stats. Beside them is the
+// manager's own card: his team on a pitch and his tactics. js/live-room.js runs the room, js/live-play.js draws the pitch, js/viewer/live-broadcast.js the broadcast view, js/sim/hcl_sim/live.py plays it.
 //   live.html            play Claude FC, open or join a room (and, for the office, any two clubs and how the trials went)
 //   live.html?room=abc   the match
 // On localhost only: ?preview&mine=TUR&office (js/shell.js), which keeps the room inside this browser; add &net to use the real channel.
-import { enterPlace } from './shell.js';
-import { esc, safeColour, crestUrl } from './member.js';
+import { enterPlace, styleCards } from './shell.js';
+import { esc, safeColour, crestUrl, clubs } from './member.js';
 import { icon } from './icons.js';
 import { enableSelectMenus } from './select-menu.js';
-import { onColour, barPair } from './club-colour.js';
-import { TACTICS, STEPS, PRESETS, POS_ORDER } from './pitch.js';
-import { connect, Host, newRoom } from './live-room.js';
+import { onColour, barPair, accentFor, isHex } from './club-colour.js';
+import { TACTICS, STEPS, PRESETS, POS_ORDER, FORMATIONS, spotsOf } from './pitch.js';
+import { connect, Host, newRoom, unpackPlay } from './live-room.js';
 import { LivePitch, clockText } from './live-play.js';
-import { db } from './auth.js';
 import { paint as put, quietly } from './paint.js';
 import { withClaudeFC, CLAUDE_FC, GAME_PLANS } from './claude-fc.js';
 import { sendFeedback, trials } from './live-record.js';
+import { factsView } from './match-facts.js';
+import { statsView } from './match-stats.js';
+import { shotMapCard, shotMapClick } from './match-shotmap.js';
+import { playedCard } from './match-played.js';
+import { shirts, faceOf, nameTag, PITCH_V } from './match-lineup.js';
+import { goalMark, redBallMark, assistMark, cardMark, subMark } from './match-marks.js';
+import { loadKits, matchKits } from './kits-data.js';
 
 const SUBS = 5;   // KEEP IN STEP with MAX_SUBS in js/sim/hcl_sim/live.py
 const SHAPES = ['4-3-3', '4-4-2', '4-2-3-1', '3-5-2', '3-4-3', '4-1-4-1', '4-4-1-1', '5-3-2', '5-4-1', '4-2-4'];
@@ -25,8 +32,6 @@ const TOLD = [['', 'No instruction', 'Plays his position'], ['forward', 'Get for
   ['back', 'Stay back', 'Holds his place when you have the ball'], ['careful', 'Go in softer', 'Fewer fouls and cards, but fewer tackles']];
 const PACES = [10, 15, 20, 30, 45];
 const RATED = ['Bad', 'Poor', 'OK', 'Good', 'Great'];
-const STAT_ROWS = [['possession', 'Possession', '%'], ['xg', 'Expected goals (xG)', ''], ['shots', 'Shots', ''], ['shots_on_target', 'Shots on target', ''],
-  ['pass_accuracy', 'Pass accuracy', '%'], ['corners', 'Corners', ''], ['fouls', 'Fouls', ''], ['offsides', 'Offsides', '']];
 const BACK = ['GK', 'LB', 'LWB', 'LCB', 'CB', 'RCB', 'RB', 'RWB'];
 const VIEW = 'vleague-live-view';   // Broadcast or Tactical, as last picked on this device
 const keptView = () => { try { return localStorage.getItem(VIEW); } catch { return null; } };
@@ -42,8 +47,8 @@ async function start({ me, club, season, main }) {
   if (!season) throw new Error('The league data didn’t load. Refresh the page to try again.');
   const local = me.user.id === 'preview' && !q.has('net');
   const office = me.profile?.role === 'office';
-  const { data: clubRows } = await (await db()).from('clubs').select('code, crest_path');
-  const crestOf = Object.fromEntries((clubRows || []).map(c => [c.code, c.crest_path]));
+  const rows = await clubs().catch(() => []), clubRow = code => rows.find(c => c.code === code);
+  const crestOf = Object.fromEntries(rows.map(c => [c.code, c.crest_path]));
   const demo = me.user.id === 'preview';
   const player = new Map(season.players.map(p => [String(p.id), p]));
   const extra = [{ code: CLAUDE_FC, name: 'Claude FC', colour: '#d97757' }];   // clubs that aren't in the league
@@ -163,7 +168,8 @@ async function start({ me, club, season, main }) {
 
   // ---------- the match ----------
   async function match(room, host) {
-    let info = null, state = null, view = null, events = [], tab = 'team', net = null, side = -1, lastHeard = 0, refNo = 0, ended = false, answered = false, drawnFor = '', beating = 0, tv = null, recent = [];
+    let info = null, state = null, view = null, events = [], tab = '', part = 'xi', net = null, side = -1, lastHeard = 0, refNo = 0, ended = false, answered = false, drawnFor = '', beating = 0, tv = null, recent = [], L = { kits: {} }, worn = {};
+    const play = new Map(), shotMap = { sel: null, period: 'all' }, wide = matchMedia('(min-width: 992px)'), $ = q => main.querySelector(q);
     const id = `${me.user.id}-${Math.random().toString(36).slice(2, 8)}`, waiting = new Map();
     main.innerHTML = `<section class="lg-card"><p class="quiet">${host ? 'Opening the match…' : 'Joining the match…'}</p></section>`;
 
@@ -181,9 +187,13 @@ async function start({ me, club, season, main }) {
     }
     const hello = fresh => net?.send('hello', { id, name: me.profile?.display_name || club?.name || 'Manager', club: club?.code || null, fresh });
 
+    // Everything that has happened, for Facts and Stats. A shot comes twice: as it is hit, then with how it ended.
+    const keep = list => { for (const e of list || []) play.set(e.id, { ...play.get(e.id), ...e }); };
+    const mySide = () => { side = host ? (state.own ?? -1) : [info.home, info.away].indexOf(club?.code); };
+
     function heard(type, body) {
       lastHeard = Date.now();
-      if (type === 'sync') { info = body.room; events = [...body.events]; state = body.state; if (!view) draw(); tv?.told(events); }
+      if (type === 'sync') { info = body.room; events = [...body.events]; state = body.state; keep(unpackPlay(body.near, info.home, info.away)); keep(events); mySide(); if (!view) draw(); tv?.told(events); }
       else if (type === 'refused') { if (body.id === id) { main.innerHTML = `<section class="lg-card"><p class="quiet">${esc(body.message)}</p><p><a class="lv-btn lv-link" href="live.html">Back to live matches</a></p></section>`; clearInterval(beating); net.close(); } return; }
       else if (!info) return;
       else if (type === 'state') state = body.state;
@@ -192,56 +202,72 @@ async function start({ me, club, season, main }) {
         if (body.periods?.length) state.periods = body.periods;
         recent.push(body); if (recent.length > 80) recent.shift();   // the last 40 seconds, for a broadcast view opened part-way
         tv?.add(body); tv?.told(body.events);
+        keep(body.play); keep(body.events);
         const had = new Set(events.map(e => e.id));
         events.push(...body.events.filter(e => !had.has(e.id)));
         if (body.count > events.length && !host) hello(true);   // missed something: ask for all of it
         return;
       } else if (type === 'answer') { if (waiting.has(body.ref)) { waiting.get(body.ref)(body.message); waiting.delete(body.ref); answered = true; } return; }
       else return;
-      side = host ? (state.own ?? -1) : [info.home, info.away].indexOf(club?.code);
+      mySide();
       tv?.set(state);
       view.set(state);
       // The state right after this person's own change shows it at once; every other one waits while they are pressing or choosing (js/paint.js).
       if (answered || type === 'sync') { answered = false; paint(); } else quietly(paint);
     }
-    const failed = m => { ended = true; say(`The match stopped: ${m}`, true); askFeedback(); };
+    const failed = m => { ended = true; if (view) paint(); say(`The match stopped: ${m}`, true); askFeedback(); };
 
     // The page's frame is drawn once; paint() fills in what changes.
     function draw() {
       const H = team(info.home), A = team(info.away), colours = barPair({ club: safeColour(H.colour) }, { club: safeColour(A.colour) });
       document.title = `${H.code} v ${A.code} live | vLeague`;
-      main.innerHTML = `<div class="lv"><div class="lv-after"></div>
-        <div class="lv-watch"><section class="lg-card lv-board">
-          <div class="lv-score"><div class="lv-club">${crest(H.code, 44)}<b>${esc(H.name)}</b></div>
-            <div class="lv-mid"><p class="lv-goals" aria-live="polite">0 - 0</p><p class="lv-clock"></p></div>
-            <div class="lv-club">${crest(A.code, 44)}<b>${esc(A.name)}</b></div></div>
-          <div class="lv-views"><div class="lv-pick" role="group" aria-label="View"><button type="button" data-view="broadcast">Broadcast</button><button type="button" data-view="tactical">Tactical</button></div><button type="button" class="lv-full" aria-label="Full screen">${icon('maximize')}</button></div>
-          <div class="lv-stage"><canvas class="lv-pitch" role="img" aria-label="The match from above"></canvas><div class="lv-tv" role="img" aria-label="The match as a broadcast" hidden></div>
-            <p class="lv-load" role="status" hidden>Loading the broadcast…</p><button type="button" class="lv-full lv-exit" aria-label="Exit full screen">${icon('minimize')}</button></div>
-          <p class="lv-last"></p>
-        </section>
-        ${host ? '<section class="lg-card lv-host"><div class="lg-card-head"><h2>Match control</h2></div><p class="lv-here"></p><div class="lv-buttons"></div><div class="lv-speed"></div></section>' : ''}</div>
-        <section class="lg-card lv-panel"><div class="lv-tabs" role="tablist"></div><div class="lv-body"></div></section>
+      main.innerHTML = `<div class="mh lv" id="mh"><div id="mh-head"></div><div class="lv-after"></div>
+        <div class="lv-cols"><div class="lv-left"><div id="mh-player"><section class="mp mp-live" aria-label="The match">
+          <div class="mp-head"><h2 class="card-title mp-title"><span class="lv-title">Live match</span><span class="lv-pill"></span></h2>
+            <div class="mp-tabs" role="group" aria-label="View"><button type="button" data-view="broadcast">Broadcast</button><button type="button" data-view="tactical">Tactical</button></div></div>
+          <div class="mp-screen lv-screen"><div class="mp-stage"><canvas class="lv-pitch" role="img" aria-label="The match from above"></canvas><div class="lv-tv" role="img" aria-label="The match as a broadcast" hidden></div>
+              <p class="lv-load" role="status" hidden>Loading the broadcast…</p><div class="lv-go"></div></div>
+            <div class="mp-controls"><div class="lv-host"></div><span class="replay-clock lv-clock"></span><button type="button" class="ctl lv-full" aria-label="Full screen">${icon('maximize')}</button></div></div>
+          <p class="lv-last" aria-live="polite"></p></section></div>
+          <div class="lv-main"></div></div>
+          <aside class="lv-side"></aside></div>
         <p class="lv-toast" role="status"></p></div>`;
-      view = new LivePitch(main.querySelector('canvas'), { colours, number: x => player.get(String(x))?.number, name: surname, onTime: clock });
+      document.documentElement.classList.add('mp-watching');   // the page's drifting background holds still, as on the match page
+      view = new LivePitch($('.lv-pitch'), { colours, number: x => player.get(String(x))?.number, name: surname, onTime: clock });
       view.start();
-      main.querySelector('.lv-views').addEventListener('click', e => { const v = e.target.closest('button')?.dataset.view; if (v) { keepView(v); watch(v); } });
-      main.querySelectorAll('.lv-full').forEach(b => b.addEventListener('click', fullScreen));
+      $('#mh-player').addEventListener('click', onPlayer);
+      $('#mh-player').addEventListener('change', e => { if (e.target.name === 'pace') { answered = true; host.pace(Number(e.target.value)); } });
       watch(keptView() || (side < 0 && !host ? 'broadcast' : 'tactical'));   // someone running a side starts on the view that shows both shapes
-      const panel = main.querySelector('.lv-panel');
-      panel.addEventListener('click', onPanel);
-      panel.addEventListener('change', e => { if (e.target.name === 'formation') ask({ kind: 'formation', value: e.target.value }, `Formation changed to ${e.target.value}`); });
-      enableSelectMenus(panel);
-      main.querySelector('.lv-host')?.addEventListener('click', onHost);
+      $('.lv-side').addEventListener('click', onPanel);
+      $('.lv-side').addEventListener('change', e => { if (e.target.name === 'formation') ask({ kind: 'formation', value: e.target.value }, `Formation changed to ${e.target.value}`); });
+      $('.lv-main').addEventListener('click', e => { if (shotMapClick(e.target, shotMap)) paintMain(); });
+      $('.lv-main').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('[data-sm-shot]')) { e.preventDefault(); if (shotMapClick(e.target, shotMap)) paintMain(); } });
+      enableSelectMenus($('.lv-side')); enableSelectMenus($('.lv-host'));
+      tab = location.hash.slice(1);
+      addEventListener('hashchange', () => { tab = location.hash.slice(1); paint(); });
+      wide.addEventListener('change', () => paint());
+      screenEvents();
+      dress();
     }
+    // What each side wears (the same shirts as the broadcast view): on the faces, and as the colours of the header.
+    async function dress() {
+      const fx = { home: info.home, away: info.away }, colours = { [fx.home]: safeColour(team(fx.home).colour), [fx.away]: safeColour(team(fx.away).colour) };
+      try {
+        const wear = matchKits(await loadKits(), fx.home, fx.away, colours);
+        worn = { [fx.home]: wear.home.field?.main, [fx.away]: wear.away.field?.main };
+        L = { kits: await shirts(fx, wear, colours) };
+        paint();
+      } catch (e) { console.error(e); }   // the club colours stay
+    }
+    const accent = (code, c = team(code).colour) => accentFor(safeColour(c), document.documentElement.dataset.theme === 'light' ? 'light' : 'dark');
 
     // Broadcast or tactical: two pictures of the same moment. The broadcast view is loaded the first time it is asked for.
     let wanted = '';
     async function watch(v) {
       wanted = v;
-      const $ = s => main.querySelector(s), show = () => {
+      const show = () => {
         const on = wanted === 'broadcast' && tv;
-        main.querySelectorAll('.lv-views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === wanted));
+        main.querySelectorAll('.mp-tabs button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.view === wanted); });
         $('.lv-pitch').hidden = Boolean(on); $('.lv-tv').hidden = !on; $('.lv-load').hidden = wanted !== 'broadcast' || Boolean(tv);
         view.tv = on || null;
         view.size();
@@ -261,33 +287,46 @@ async function start({ me, club, season, main }) {
       watch.loading = false;
       show();
     }
-    // Safari on an iPhone has no full screen for a page's own picture: it covers the page instead.
+    // The picture and its controls fill the screen, as in the match page's viewer (css/viewer.css .mp-fs). Safari on an iPhone has no full screen for a
+    // page's own picture: it covers the page instead.
+    const cover = on => {
+      $('.lv-screen').classList.toggle('mp-fs', on); document.body.classList.toggle('mp-fs-open', on);
+      $('.lv-full').innerHTML = icon(on ? 'minimize' : 'maximize'); $('.lv-full').setAttribute('aria-label', on ? 'Exit full screen' : 'Full screen');
+      view.size();
+    };
     function fullScreen() {
-      const el = main.querySelector('.lv-stage');
-      const cover = on => { el.classList.toggle('lv-cover', on); document.body.classList.toggle('lv-covered', on); };
+      const el = $('.lv-screen');
       if (document.fullscreenElement) document.exitFullscreen();
-      else if (el.classList.contains('lv-cover')) cover(false);
+      else if (el.classList.contains('mp-fs')) cover(false);
       else if (!el.requestFullscreen) cover(true);
       else el.requestFullscreen().then(() => screen.orientation?.lock?.('landscape')?.catch(() => {}), () => cover(true));
+    }
+    function screenEvents() {
+      const el = $('.lv-screen');
+      let idle = 0;
+      const wake = () => { el.classList.remove('mp-idle'); clearTimeout(idle); idle = setTimeout(() => el.classList.toggle('mp-idle', state.status === 'play' && !state.paused), 3000); };
+      document.addEventListener('fullscreenchange', () => { cover(document.fullscreenElement === el); wake(); });
+      for (const t of ['pointermove', 'pointerdown', 'keydown']) el.addEventListener(t, wake);
+      addEventListener('keydown', e => { if (e.key === 'Escape' && !document.fullscreenElement && el.classList.contains('mp-fs')) cover(false); });
     }
 
     // The score and the list follow the pitch, which runs a second or so behind, so a goal is never told before it is seen.
     const shown = () => (state.status !== 'play' && view.newest - view.t < 1 ? events : events.filter(e => e.t <= view.t));
+    let clockIs = 'Not started';
     function clock(t) {
       if (!state) return;
       const st = state.status, there = view.newest - t < 1;
       const lost = !host && !ended && st === 'play' && !state.paused && Date.now() - lastHeard > 8000;
-      const text = ended ? 'Stopped' : lost ? 'Waiting for the match…' : st === 'lobby' ? 'Not started' : st === 'half_time' && there ? 'Half-time' : st === 'full_time' && there ? 'Full time'
+      clockIs = ended ? 'Stopped' : lost ? 'Waiting for the match…' : st === 'lobby' ? 'Not started' : st === 'half_time' && there ? 'Half-time' : st === 'full_time' && there ? 'Full time'
         : `${state.paused ? 'Paused, ' : ''}${clockText(state.periods, t)}`;
       if (st === 'full_time' && there) askFeedback();
-      const el = main.querySelector('.lv-clock'); if (el.textContent !== text) el.textContent = text;
+      main.querySelectorAll('.lv-clock').forEach(el => { if (el.textContent !== clockIs) el.textContent = clockIs; });
       const seen = shown(), key = `${seen.length}-${seen[seen.length - 1]?.id}`;
       if (key === drawnFor) return;
       drawnFor = key;
-      const n = c => seen.filter(e => e.type === 'goal' && e.team === c).length;
-      main.querySelector('.lv-goals').textContent = `${n(info.home)} - ${n(info.away)}`;
-      main.querySelector('.lv-last').innerHTML = [...seen].reverse().map(words).find(Boolean) || '';
-      if (tab === 'match') quietly(paintBody);
+      paintHead();
+      $('.lv-last').innerHTML = [...seen].reverse().map(words).find(Boolean) || '';
+      quietly(paintMain);
     }
 
     // After full time: what the managers thought (live_feedback). Drawn once; people who only watched aren't asked.
@@ -326,30 +365,131 @@ async function start({ me, club, season, main }) {
       return text && `<span class="lv-min">${esc(e.minute)}'</span><span>${e.team ? `<b>${esc(e.team)}</b> ` : ''}${text}</span>`;
     }
 
-    function paint() {
-      const tabs = side >= 0 ? [['team', 'Team'], ['tactics', 'Tactics'], ['match', 'Match']] : [['match', 'Match']];
-      if (!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
-      put(main.querySelector('.lv-tabs'), tabs.map(([k, l]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${tab === k}">${l}</button>`).join(''));
-      paintBody();
-      if (host) paintHost();
-    }
+    // ---------- the match page's parts ----------
+    // The tabs. A manager's own card is always beside the match on a wide screen, so it is a tab only on a narrow one.
+    const tabs = () => [...(side >= 0 && !wide.matches ? [['team', 'My team']] : []), ['facts', 'Facts'], ['lineup', 'Lineup'], ['stats', 'Stats']];
+    const tabNow = () => { const list = tabs(); return list.some(t => t[0] === tab) ? tab : list[0][0]; };
 
-    function paintBody() {
-      const body = main.querySelector('.lv-body'), f = document.activeElement?.closest?.('.lv-body [data-k]')?.dataset.k;
-      if (put(body, tab === 'team' ? teamHtml() : tab === 'tactics' ? tacticsHtml() : matchHtml()) && f) body.querySelector(`[data-k="${CSS.escape(f)}"]`)?.focus({ preventScroll: true });
-    }
+    function paint() { paintHead(); paintPlayer(); paintMain(); paintSide(); }
 
-    function teamHtml() {
-      const s = state.sides[side], on = s.players.filter(p => p.on).sort((a, b) => rank(a) - rank(b)), left = SUBS - s.subs, going = new Map(s.pending);
-      const row = p => {
-        const e = Math.round(p.e * 100), to = going.get(p.id), told = p.told && TOLD.find(x => x[0] === p.told);
-        return `<li><button type="button" data-k="p${p.id}" data-player="${p.id}"><span class="lv-slot">${esc(p.slot)}</span>
-          <span class="lv-who"><b>${p.y ? '<i class="lv-yel" role="img" aria-label="Booked"></i>' : ''}${esc(name(p.id))}</b><small>${to ? `Coming off for ${esc(surname(to))}` : told ? told[1] : player.get(p.id)?.position || ''}</small></span>
-          <span class="lv-en" role="img" aria-label="Energy ${e}%"><i style="width:${e}%" class="${e < 60 ? 'low' : e < 75 ? 'mid' : ''}"></i></span>
-          <span class="lv-rate">${p.r ? p.r.toFixed(1) : ''}</span></button></li>`;
+    function headHtml() {
+      const seen = shown(), cur = tabNow(), codes = [info.home, info.away], goals = seen.filter(e => e.type === 'goal'), live = state.status === 'play' && !state.paused && !ended;
+      const reds = codes.map(c => seen.filter(e => e.type === 'card' && e.card !== 'yellow' && e.team === c).length);
+      const mark = n => (n ? `<span class="mh-reds" role="img" aria-label="${n === 1 ? 'Sent off' : `${n} sent off`}">${'<i></i>'.repeat(Math.min(n, 3))}</span>` : '<span></span>');
+      const by = i => (state.own === i ? me.profile?.display_name || clubRow(codes[i])?.manager_name || 'You' : state.managers?.[i] || 'Run by the computer');
+      const full = t => `<span class="mh-full">${esc(t.name)}</span>`;
+      const clubHtml = (code, i, cls) => `<div class="mh-team ${cls}"><span class="mh-nm"><b class="mh-name">${full(team(code))}<span class="mh-short">${esc(clubRow(code)?.short_name || team(code).name)}</span></b><small class="mh-mgr">${esc(by(i))}</small></span><span class="mh-badge">${crest(code, 88)}</span></div>`;
+      const ghost = (code, cls) => `<span class="mh-ghost ${cls}" aria-hidden="true"><b class="mh-full">${esc(team(code).name)}</b><b class="mh-code">${esc(code)}</b></span>`;
+      const lines = code => {
+        const by = new Map();
+        for (const g of goals.filter(e => e.team === code)) (by.get(g.scorer) || by.set(g.scorer, []).get(g.scorer)).push(`${g.minute}′${g.own_goal ? ' (og)' : play.get(g.shot)?.subtype === 'penalty' ? ' (p)' : ''}`);
+        return [...by].map(([id, mins]) => `<li>${esc(name(id))} <small>${esc(mins.join(', '))}</small></li>`).join('');
       };
-      return `<p class="lv-note">${state.status === 'lobby' ? 'Tap a player to change him before kick-off.' : `Tap a player to sub him or give him an instruction. ${left} substitution${left === 1 ? '' : 's'} left.`}</p>
-        <div class="lv-heads" aria-hidden="true"><span>Energy</span><span>Rating</span></div><ul class="lv-rows">${on.map(row).join('')}</ul>`;
+      const ground = clubRow(info.home)?.stadium;
+      return `<section class="lg-card mh-head" data-silk="live-head" aria-label="Match"><div class="mh-band">
+          <p class="mh-round">Friendly</p><p class="mh-info"><span>${icon('clock')}${Math.round(90 / state.speed)} minute match</span>${ground ? `<span>${icon('map-pin')}${esc(ground)}</span>` : ''}</p>
+          <div class="mh-teams">${ghost(info.home, 'is-home')}${ghost(info.away, 'is-away')}${clubHtml(info.home, 0, 'is-home')}
+            <div class="mh-mid">${reds[0] || reds[1] ? `<span class="mh-redrow">${reds.map(mark).join('')}</span>` : ''}<strong class="mh-score lv-goals">${codes.map(c => `<b>${goals.filter(e => e.team === c).length}</b>`).join('<i>–</i>')}</strong>
+              <span class="mh-sub lv-clock${live ? ' is-live' : ''}"></span></div>${clubHtml(info.away, 1, 'is-away')}</div>
+          ${goals.length ? `<div class="mh-scorers"><ul class="is-home">${lines(info.home)}</ul><span class="mh-ball">${goalMark()}</span><ul class="is-away">${lines(info.away)}</ul></div>` : ''}</div>
+        <nav class="mh-tabs" aria-label="Match">${tabs().map(([k, l]) => `<a href="#${k}"${k === cur ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav></section>`;
+    }
+    function paintHead() {
+      const el = $('#mh-head'), page = $('#mh');
+      page.style.setProperty('--ha', accent(info.home)); page.style.setProperty('--aa', accent(info.away));
+      for (const [k, c] of [['--ha', info.home], ['--aa', info.away]]) if (isHex(worn[c])) el.style.setProperty(k, accent(c, worn[c]));
+      if (put(el, headHtml())) { el.querySelector('.mh-sub').textContent = clockIs; styleCards(); }
+    }
+
+    // The match so far in the shape of a saved match file, which is what the match page's Facts and Stats read.
+    function fileNow() {
+      const until = state.status !== 'play' && view.newest - view.t < 1 ? Infinity : view.t, p = state.periods.map(x => ({ ...x }));
+      p[0].end_t ??= Math.max(p[0].start_t + 2700, view.t);   // the chart is a whole match wide from the start
+      if (!p[1]) p.push({ period: 2, start_t: p[0].end_t, home_attacks: p[0].home_attacks === 'left' ? 'right' : 'left' });
+      p[1].end_t ??= Math.max(p[1].start_t + 2760, view.t);
+      return { events: [...play.values()].filter(e => e.t <= until).sort((a, b) => a.t - b.t || a.id - b.id || 0), periods: p, stats: { teams: { home: state.stats[0], away: state.stats[1] } }, byId: Object.fromEntries(player) };
+    }
+    const matchCtx = () => ({ team, club: code => clubRow(code) || team(code), crest: (t, px) => crest(t.code, px), accent: code => accent(code), players: [...player.values()], horizon: Math.max(view.t, 1), live: false });
+    const wait = text => `<section class="lg-card mh-soon"><p class="empty">${text}</p></section>`;
+
+    function lineupHtml() {
+      const seen = shown(), out = {}, cards = seen.filter(e => e.type === 'card'), goals = seen.filter(e => e.type === 'goal');
+      const n = (list, key, id) => list.filter(e => String(e[key]) === id).length;
+      for (const s of state.sides) {
+        const free = Object.keys(FORMATIONS[s.formation]).filter(x => !s.players.some(p => p.on && p.slot === x));   // a player sent off keeps a place on the pitch, with his card
+        for (const p of s.players) out[p.id] = { team: s.code, name: name(p.id), slot: p.on ? p.slot : free.shift(), r: p.r ?? null, yc: n(cards.filter(e => e.card === 'yellow'), 'player', p.id), rc: n(cards.filter(e => e.card !== 'yellow'), 'player', p.id),
+          g: n(goals.filter(e => !e.own_goal), 'scorer', p.id), og: n(goals.filter(e => e.own_goal), 'scorer', p.id), a: n(goals, 'assist', p.id) };
+      }
+      const fx = { id: 'live', home: info.home, away: info.away, result: { players: out, cards } };
+      return playedCard(fx, L, { ...matchCtx(), season: { ...season, fixtures: [], players: [...player.values()] }, code: fx, stats: new Map(), view: 'rating', live: state.status !== 'full_time' });
+    }
+
+    const EVENTS = '<section class="lg-card ev"';   // where the Events card starts in factsView()
+    function paintMain() {
+      const cur = tabNow(), el = $('.lv-main'), aside = $('.lv-side'), fx = { home: info.home, away: info.away };
+      el.hidden = cur === 'team';
+      aside.hidden = !wide.matches && cur !== (side >= 0 ? 'team' : 'facts');
+      const [facts, evs] = state.stats ? factsView(fx, fileNow(), matchCtx()).split(EVENTS) : [wait('The facts and stats fill in once the match kicks off.'), ''];
+      const list = evs && EVENTS + evs;
+      let html = '';
+      if (cur === 'lineup') html = lineupHtml();
+      else if (cur === 'stats' && state.stats) { const f = fileNow(), c = matchCtx(); html = shotMapCard(fx, f, c, shotMap) + statsView(fx, f, c); }
+      else if (cur !== 'team') html = facts + (side >= 0 && cur === 'facts' ? list : '');
+      if (put(el, html)) tidy(el);
+      if (side < 0 && put(aside, list || wait('Goals, cards and substitutions are listed here.'))) tidy(aside);   // beside the match for someone watching
+    }
+    // Claude FC's players have no player page to open; and each card keeps its own silk when it is drawn again (as js/match.js).
+    function tidy(el) {
+      el.querySelectorAll('[data-pid]').forEach(x => { if (!season.players.some(p => String(p.id) === x.dataset.pid)) ['data-pid', 'role', 'tabindex'].forEach(a => x.removeAttribute(a)); });
+      el.querySelectorAll('.lg-card:not([data-silk])').forEach(c => { c.dataset.silk = c.querySelector('h2')?.textContent || c.className; });
+      styleCards();
+    }
+
+    // ---------- the manager's own card ----------
+    function paintSide() {
+      const el = $('.lv-side');
+      if (side < 0) return;
+      const s = state.sides[side];
+      if (!el.querySelector('.lv-mine')) {
+        el.innerHTML = `<section class="lg-card lv-mine" data-silk="My team" style="--mine:${accent(s.code)}"><header class="lv-mhead">${crest(s.code, 32)}<h2>My team</h2></header><div class="lv-boxes"></div>
+          <div class="lv-tabs" role="tablist"><button type="button" role="tab" data-part="xi">Players</button><button type="button" role="tab" data-part="tactics">Tactics</button></div><div class="lv-body"></div></section>`;
+        styleCards();
+      }
+      el.querySelectorAll('[data-part]').forEach(b => b.setAttribute('aria-selected', b.dataset.part === part));
+      const on = s.players.filter(p => p.on), energy = Math.round(on.reduce((a, p) => a + p.e, 0) / on.length * 100), left = SUBS - s.subs;
+      const box = (ic, value, label, cls = '') => `<li class="${cls}"><span>${icon(ic)}</span><div><b>${value}</b><small>${label}</small></div></li>`;
+      put(el.querySelector('.lv-boxes'), `<ul>${box('arrow-left-right', left, s.pending.length ? `${s.pending.length} waiting` : left === 1 ? 'Sub left' : 'Subs left', left ? '' : 'is-out')}${
+        box('shield', esc(s.formation), 'Formation')}${box('zap', `${energy}%`, 'Energy', energy < 60 ? 'is-low' : energy < 75 ? 'is-mid' : '')}</ul>`);
+      paintBody();
+    }
+    function paintBody() {
+      const body = $('.lv-body'), f = document.activeElement?.closest?.('.lv-body [data-k]')?.dataset.k;
+      if (put(body, part === 'tactics' ? tacticsHtml() : teamHtml()) && f) body.querySelector(`[data-k="${CSS.escape(f)}"]`)?.focus({ preventScroll: true });
+      if (part !== 'xi') return;
+      for (const p of state.sides[side].players) {   // energy and ratings change all the time: set in place, so the faces aren't drawn again
+        const b = body.querySelector(`[data-player="${CSS.escape(p.id)}"]`); if (!b) continue;
+        const e = Math.round(p.e * 100), bar = b.querySelector('.lv-en'), r = b.querySelector('.ml-r');
+        bar.setAttribute('aria-label', `Energy ${e}%`); bar.firstChild.style.width = `${e}%`; bar.firstChild.className = e < 60 ? 'low' : e < 75 ? 'mid' : '';
+        r.hidden = !p.r; r.textContent = p.r ? p.r.toFixed(1) : ''; r.className = `ml-r is-${p.r >= 7 ? 'hi' : p.r >= 5 ? 'lo' : 'bad'}`;
+      }
+    }
+    const face = (id, gk) => {
+      const k = L.kits[side ? 'away' : 'home'] || {};
+      return faceOf(player.get(String(id)), state.sides[side].code, { club: clubRow, team }, k[gk ? 'gkChest' : 'fieldChest'] || k.fieldChest);
+    };
+
+    // His players where they stand, attacking up the page.
+    function teamHtml() {
+      const s = state.sides[side], spots = spotsOf(s.formation, null), going = new Map(s.pending), goals = shown().filter(e => e.type === 'goal');
+      const one = p => {
+        const n = (key, own) => goals.filter(e => String(e[key]) === p.id && Boolean(e.own_goal) === own).length;
+        const at = spots[p.slot] || { x: 50, y: 50 }, g = n('scorer', false), og = n('scorer', true), a = n('assist', false), to = going.get(p.id), told = p.told && TOLD.find(x => x[0] === p.told);
+        return `<li class="ml-p" style="--x:${at.x.toFixed(1)};--y:${at.y.toFixed(1)}"><button type="button" data-k="p${p.id}" data-player="${p.id}"><span class="ml-av">${face(p.id, p.gk)}<b class="ml-r" hidden></b>${
+          to ? `<span class="lv-mk">${subMark(false)}</span>` : p.y ? `<span class="lv-mk">${cardMark('yellow')}</span>` : ''}${a ? `<span class="ml-m is-a">${assistMark(a)}</span>` : ''}${g ? `<span class="ml-m is-g">${goalMark(g)}</span>` : og ? `<span class="ml-m is-g">${redBallMark('Own goal', og)}</span>` : ''}</span>
+          <span class="ml-n">${nameTag('', player.get(p.id)?.number, name(p.id))}</span><span class="lv-en" role="img"><i></i></span>${to ? `<small>Off for ${esc(surname(to))}</small>` : told ? `<small>${told[1]}</small>` : ''}</button></li>`;
+      };
+      return `<div class="lv-pit">${PITCH_V}<ul class="ml-xi">${s.players.filter(p => p.on).sort((x, y) => rank(x) - rank(y)).map(one).join('')}</ul></div>
+        <p class="lv-note">${state.status === 'lobby' ? 'Tap a player to change him before kick-off.' : 'Tap a player to sub him or give him an instruction. The bar is his energy.'}</p>`;
     }
 
     function tacticsHtml() {
@@ -362,17 +502,9 @@ async function start({ me, club, season, main }) {
         ${TACTICS.map(t => `<div class="lv-set"><b>${t.label}</b><div role="group" aria-label="${t.label}">${STEPS.map((v, i) => step(t, v, i)).join('')}</div><p><small>${t.lo}</small><small>${t.hi}</small></p></div>`).join('')}`;
     }
 
-    function matchHtml() {
-      const [h, a] = state.stats || [], list = [...shown()].reverse().map(words).filter(Boolean).slice(0, 40);
-      const num = (k, v, u) => `${k === 'xg' ? v.toFixed(2) : Math.round(v)}${u}`;
-      return `${h ? `<table class="lv-stats"><thead><tr><th scope="col">${esc(info.home)}</th><td></td><th scope="col">${esc(info.away)}</th></tr></thead>
-        <tbody>${STAT_ROWS.map(([k, l, u]) => `<tr><td>${num(k, h[k], u)}</td><th scope="row">${l}</th><td>${num(k, a[k], u)}</td></tr>`).join('')}</tbody></table>` : ''}
-        ${list.length ? `<ul class="lv-feed">${list.map(x => `<li>${x}</li>`).join('')}</ul>` : '<p class="lv-note">What happens in the match is listed here once it kicks off.</p>'}`;
-    }
-
     function onPanel(e) {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.tab) { tab = b.dataset.tab; paint(); }
+      if (b.dataset.part) { part = b.dataset.part; paintSide(); }
       else if (b.dataset.player) choose(b.dataset.player);
       else if (b.dataset.preset) ask({ kind: 'tactics', values: PRESETS[b.dataset.preset] }, `${b.dataset.preset} set`);
       else if (b.dataset.set) ask({ kind: 'tactics', values: { [b.dataset.set]: Number(b.dataset.v) } }, `${TACTICS.find(t => t.key === b.dataset.set).label} changed`);
@@ -386,17 +518,17 @@ async function start({ me, club, season, main }) {
       const pos = x => player.get(x)?.position, fit = x => (pos(x) === him?.position ? -1 : POS_ORDER.indexOf(pos(x))), busy = new Set(others.map(x => x[1]));
       const bench = s.bench.filter(x => (pos(x) === 'GK') === p.gk && !busy.has(x)).sort((a, b) => fit(a) - fit(b));
       const ability = m => `Attack ${m?.offense ?? '-'}, defence ${m?.defense ?? '-'}`;
-      const row = (attr, slot, title, note = '') => `<button type="button" ${attr}><span class="lv-slot">${esc(slot)}</span><span class="lv-who"><b>${esc(title)}</b>${note ? `<small>${note}</small>` : ''}</span></button>`;
+      const row = (attr, who, slot, title, note = '') => `<button type="button" ${attr}><span class="lv-face">${face(who, p.gk)}</span><span class="lv-slot">${esc(slot)}</span><span class="lv-who"><b>${esc(title)}</b>${note ? `<small>${note}</small>` : ''}</span></button>`;
       const d = document.createElement('dialog');
       d.className = 'lv-dialog'; d.setAttribute('aria-label', name(pid));
-      d.innerHTML = `<header><div><h2>${esc(name(pid))}</h2><p>${esc(p.slot)}, ${ability(him).toLowerCase()}, energy ${Math.round(p.e * 100)}%</p></div><button type="button" class="lv-x" aria-label="Close">${icon('x')}</button></header>
+      d.innerHTML = `<header><span class="lv-face">${face(pid, p.gk)}</span><div><h2>${esc(name(pid))}</h2><p>${esc(p.slot)}, ${ability(him).toLowerCase()}, energy ${Math.round(p.e * 100)}%</p></div><button type="button" class="lv-x" aria-label="Close">${icon('x')}</button></header>
         <div class="lv-sheet">
         ${going ? '<button type="button" class="lv-cancel" data-cancel>Cancel his substitution</button>' : ''}
         <h3>${lobby ? 'Start someone else' : 'Bring on'}</h3>${!lobby && left <= 0 ? `<p class="lv-note">All ${SUBS} substitutions are used.</p>` : bench.length
-    ? `${lobby ? '' : '<p class="lv-note">He comes on the next time the ball is out of play.</p>'}<div class="lv-list">${bench.map(x => row(`data-on="${x}"`, pos(x), name(x), ability(player.get(x)))).join('')}</div>`
+    ? `${lobby ? '' : '<p class="lv-note">He comes on the next time the ball is out of play.</p>'}<div class="lv-list">${bench.map(x => row(`data-on="${x}"`, x, pos(x), name(x), ability(player.get(x)))).join('')}</div>`
     : '<p class="lv-note">Nobody on the bench can take his place.</p>'}
         ${p.gk ? '' : `<h3>Instruction</h3><div class="lv-list">${TOLD.map(([v, l, n]) => `<button type="button" data-told="${v}" aria-pressed="${(p.told || '') === v}"><span class="lv-who"><b>${l}</b><small>${n}</small></span>${icon('check')}</button>`).join('')}</div>
-        <h3>Switch position with</h3><div class="lv-list">${s.players.filter(x => x.on && !x.gk && x.id !== pid).sort((a, b) => rank(a) - rank(b)).map(x => row(`data-with="${x.id}"`, x.slot, name(x.id))).join('')}</div>`}</div>`;
+        <h3>Switch position with</h3><div class="lv-list">${s.players.filter(x => x.on && !x.gk && x.id !== pid).sort((a, b) => rank(a) - rank(b)).map(x => row(`data-with="${x.id}"`, x.id, x.slot, name(x.id))).join('')}</div>`}</div>`;
       d.addEventListener('click', e => {
         const b = e.target.closest('button');
         if (e.target !== d && !b) return;
@@ -411,28 +543,27 @@ async function start({ me, club, season, main }) {
       document.body.append(d); d.showModal();
     }
 
-    // ---------- the host's own buttons ----------
-    function paintHost() {
-      const st = state.status, codes = [info.home, info.away], who = i => (state.own === i ? 'you' : state.managers[i] ? esc(state.managers[i]) : 'the computer');
-      const btn = (attr, label, main2 = false) => `<button type="button" class="lv-btn${main2 ? ' main' : ''}" ${attr}>${label}</button>`;
-      const html = `${st === 'lobby' ? btn('data-do="start"', 'Kick off', true) : st === 'half_time' ? btn('data-do="start"', 'Start the second half', true)
-        : st === 'play' ? btn('data-do="pause"', state.paused ? 'Resume' : 'Pause') : btn('data-do="file"', 'Download the match file')}${st === 'full_time' || info.kind === 'bot' ? '' : btn('data-do="link"', 'Copy the link')}${
-        st === 'full_time' || info.kind !== 'office' ? '' : [0, 1].filter(i => !state.managers[i] && state.own !== i).map(i => btn(`data-run="${i}"`, `Run ${esc(codes[i])} yourself`)).join('')}`;
-      put(main.querySelector('.lv-here'), `<b>${esc(codes[0])}</b> is run by ${who(0)}, <b>${esc(codes[1])}</b> by ${who(1)}.`);
-      put(main.querySelector('.lv-host .lv-buttons'), html);
-      const pace = Math.round(90 / state.speed);
-      put(main.querySelector('.lv-speed'), state.status === 'full_time' ? '' : `<p id="lv-sp">Match speed <small>(minutes for a whole match)</small></p><div class="lv-pick" role="group" aria-labelledby="lv-sp">${
-        PACES.map(v => `<button type="button" data-pace="${v}" aria-label="${v} minutes" aria-pressed="${v === pace}">${v}</button>`).join('')}</div>`);
+    // ---------- the picture's controls: the host's buttons, and the clock and full screen for everyone ----------
+    function paintPlayer() {
+      const st = state.status, codes = [info.home, info.away], live = st === 'play' && !ended, start = ['lobby', 'half_time'].includes(st) && !ended;
+      put($('.lv-pill'), live && !state.paused ? '<span class="mp-pill"><i class="dot"></i>Live</span>' : '');
+      put($('.lv-go'), !start ? '' : host ? `<button type="button" class="lv-btn main" data-do="start">${icon('play')}${st === 'lobby' ? 'Kick off' : 'Start the second half'}</button>` : `<p>${st === 'lobby' ? 'Waiting for kick-off' : 'Waiting for the second half'}</p>`);
+      if (!host) return;
+      const btn = (attr, label) => `<button type="button" class="ctl" ${attr}>${label}</button>`, pace = Math.round(90 / state.speed);
+      put($('.lv-host'), `${live ? btn('data-do="pause"', state.paused ? 'Resume' : 'Pause') : ''}${st === 'full_time' ? btn('data-do="file"', 'Download the match file')
+        : `<select class="ctl" name="pace" aria-label="Length of the whole match">${PACES.map(v => `<option value="${v}"${v === pace ? ' selected' : ''}>${v} min</option>`).join('')}</select>`}${st === 'full_time' || info.kind === 'bot' ? '' : btn('data-do="link"', 'Copy the link')}${
+        st === 'full_time' || info.kind !== 'office' ? '' : [0, 1].filter(i => !state.managers[i] && state.own !== i).map(i => btn(`data-run="${i}"`, `Run ${esc(codes[i])}`)).join('')}`);
     }
-    async function onHost(e) {
+    async function onPlayer(e) {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.run) host.run(Number(b.dataset.run));
-      else if (b.dataset.pace) { answered = true; host.pace(Number(b.dataset.pace)); }
-      else if (b.dataset.do === 'start') host.start();
-      else if (b.dataset.do === 'pause') host.pause(!state.paused);
-      else if (b.dataset.do === 'link') {
-        say(await copyLink(room) ? 'Link copied. Managers sign in first, then open it.' : linkTo(room));
-      } else if (b.dataset.do === 'file') {
+      if (b.dataset.view) { keepView(b.dataset.view); watch(b.dataset.view); }
+      else if (b.classList.contains('lv-full')) fullScreen();
+      else if (!host) return;
+      else if (b.dataset.run) { answered = true; host.run(Number(b.dataset.run)); }
+      else if (b.dataset.do === 'start') { answered = true; host.start(); }
+      else if (b.dataset.do === 'pause') { answered = true; host.pause(!state.paused); }
+      else if (b.dataset.do === 'link') say(await copyLink(room) ? 'Link copied. Managers sign in first, then open it.' : linkTo(room));
+      else if (b.dataset.do === 'file') {
         const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([await host.download()], { type: 'application/json' }));
         a.download = `live-${info.home}-${info.away}.json`.toLowerCase(); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
       }

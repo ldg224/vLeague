@@ -66,12 +66,18 @@ export async function loadLineups(fx, season, rows, { fake = false, mine = null 
     : { home: sheetOf(fx.home) || (fake ? made(fx.home, '4-4-2') : null), away: sheetOf(fx.away) || (fake ? made(fx.away, '4-3-3') : null) };
   const colours = { [fx.home]: rows.find(r => r.code === fx.home)?.colour, [fx.away]: rows.find(r => r.code === fx.away)?.colour };
   const wear = matchKits(kits, fx.home, fx.away, colours, { [fx.home]: sides.home?.kit, [fx.away]: sides.away?.kit, ...editorKits });   // the Editor's choice for this match wins over a team's own pick
+  const pics = await shirts(fx, wear, colours, side => sides[side]);
+  return { home: { sheet: sides.home, locked: open }, away: { sheet: sides.away, locked: open }, kits: pics };
+}
+
+// The shirts each side wears, drawn for the pitch, the portraits and the bar. wear: matchKits(); shown(side): false for a club whose XI is not shown.
+export async function shirts(fx, wear, colours, shown = () => true) {
   const pics = {};
   await Promise.all(['home', 'away'].map(async side => {
     pics[side] = {};
     const code = fx[side];
     await Promise.all(['field', 'gk'].map(async role => {
-      if (!sides[side]) return;   // nothing to dress for a club whose XI is not shown
+      if (!shown(side)) return;   // nothing to dress for a club whose XI is not shown
       const k = wear[side][role] || (role === 'field' ? { design: startDesign({ code, colour: colours[code], name: code }) } : null);
       if (!k) return;
       try {
@@ -89,7 +95,7 @@ export async function loadLineups(fx, season, rows, { fake = false, mine = null 
     const badge = pics[side].badgeArt || null;
     pics[side] = (({ badgeArt, ...rest }) => ({ ...rest, badge }))(pics[side]);
   }));
-  return { home: { sheet: sides.home, locked: open }, away: { sheet: sides.away, locked: open }, kits: pics };
+  return pics;
 }
 
 // ---- small pieces

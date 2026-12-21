@@ -294,14 +294,13 @@ class LiveMatch(Match):
         out = {'status': self.status, 't': round(self.t, 1), 'period': self.period, 'score': list(self.score), 'periods': self.periods, 'sides': sides}
         if self.periods:
             stats = output._team_stats(self, output._player_stats(self))
-            keep = ('possession', 'shots', 'shots_on_target', 'xg', 'pass_accuracy', 'corners', 'fouls', 'offsides')
-            out['stats'] = [{k: stats[s][k] for k in keep} for s in ('home', 'away')]
+            out['stats'] = [stats[k] for k in ('home', 'away')]
         return out
 
-    SHOWN = ('goal', 'card', 'substitution', 'period_start', 'period_end', 'corner', 'offside', 'penalty', 'added_time')
+    SHOWN = ('goal', 'card', 'substitution', 'period_start', 'period_end', 'corner', 'offside', 'penalty', 'added_time', 'woodwork')
 
     PLAY = ('id', 't', 'period', 'minute', 'type', 'team', 'player', 'x', 'y', 'on', 'off', 'penalty', 'card', 'subtype', 'on_target', 'xg', 'outcome',
-            'scorer', 'assist', 'own_goal', 'minutes')
+            'scorer', 'assist', 'own_goal', 'minutes', 'poss')
 
     def news(self):
         """What happened since the last call. frames: the positions. events: what the page tells in words; a shot is told once it is known how it ended.
@@ -316,7 +315,8 @@ class LiveMatch(Match):
         done = [e for e in self._open_shots if e.get('outcome')]
         self._open_shots = [e for e in self._open_shots if not e.get('outcome')]
         tell += [e for e in done if e['outcome'] != 'goal']
-        keep = ('id', 't', 'period', 'minute', 'type', 'team', 'player', 'scorer', 'assist', 'own_goal', 'card', 'off', 'outcome', 'minutes')
+        keep = ('id', 't', 'period', 'minute', 'type', 'team', 'player', 'scorer', 'assist', 'own_goal', 'card', 'off', 'outcome', 'minutes',
+                'score', 'shot', 'part', 'x', 'y', 'xg', 'on_target', 'end_y', 'end_z', 'subtype', 'body', 'poss')   # as the match page's Facts and Stats read them
         stops, self._stops = self._stops, []
         slim = lambda e, keys: {k: e[k] for k in keys if e.get(k) is not None}
         return {'frames': rows, 'events': [slim(e, keep) for e in tell], 'play': [slim(e, self.PLAY) for e in new], 'stops': stops, 'periods': self.periods}

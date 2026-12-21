@@ -5,12 +5,17 @@
 //   class Host   opens the match, answers people who join, passes commands on, and says who runs each side. kind: 'bot' (v Claude FC, no network),
 //                'room' (away is whoever joins first, then open(club) starts it) or 'office' (both clubs picked)
 //
-// Messages, host to all: sync { room, state, events } (someone joined or missed something) · state { state } · news { frames, events, play, stops, periods, count } · answer { ref, message } · refused { id, message }
+// Messages, host to all: sync { room, state, events, near } (someone joined or missed something) · state { state } · news { frames, events, play, stops, periods, count } · answer { ref, message } · refused { id, message }
 //           to the host: hello { id, name, club } (on joining, then every 10 s) · command { id, club, cmd, ref }
 // This is a friendly trial: a command is taken from whoever says he is that club's manager. A real version has to check that on the server.
 import { db } from './auth.js';
 import { toLeague } from './simulate.js';
 import { Recorder } from './live-record.js';
+
+// The play in the attacking parts of the pitch so far, as short rows, so the Momentum chart is whole for someone who joins late.
+const NEAR = new Set(['pass', 'control', 'take_on', 'corner', 'free_kick', 'throw_in', 'miscontrol']);
+export const packPlay = (play, home) => play.filter(e => NEAR.has(e.type) && e.x != null && (e.x < 42 || e.x > 63)).map(e => [e.id, e.t, e.period, e.team === home ? 0 : 1, e.type, e.x, e.y, e.subtype || 0, e.poss ?? 0]);
+export const unpackPlay = (rows, home, away) => (rows || []).map(([id, t, period, side, type, x, y, subtype, poss]) => ({ id, t, period, team: side ? away : home, type, x, y, ...(subtype ? { subtype } : {}), poss }));
 
 const NOBODY = { send() {}, close() {} };
 
@@ -35,7 +40,7 @@ const GONE = 60000;   // a manager not heard from for this long hands his side t
 export class Host {
   // onMessage(type, body): the host's own page gets the same messages as everyone else. own: the side (0 or 1) the host runs himself, or null.
   constructor({ kind, season, home, away = null, minutes, room, club, local, demo, onMessage, onFail, onJoin }) {
-    Object.assign(this, { kind, season, club, demo, room, onMessage, onFail, onJoin, net: NOBODY, own: null, events: [], seen: [null, null], auto: [true, true], state: null, refs: new Map(), refNo: 0 });
+    Object.assign(this, { kind, season, club, demo, room, onMessage, onFail, onJoin, net: NOBODY, own: null, events: [], near: [], seen: [null, null], auto: [true, true], state: null, refs: new Map(), refNo: 0 });
     this.info = { home, away, minutes, room, kind, trial: crypto.randomUUID() };
     this.worker = new Worker(new URL('./live-worker.js', import.meta.url));   // starts loading the engine at once, while a room waits
     this.connected = kind === 'bot' ? Promise.resolve() : connect(room, { local, onMessage: (t, b) => this.heard(t, b), onStatus: ok => { if (ok) this.sync(); } }).then(n => { this.net = n; });
@@ -63,13 +68,13 @@ export class Host {
 
   told(m) {
     if (m.type === 'state') { this.state = { ...m.state, managers: this.seen.map(s => s?.name || null), own: this.own }; this.rec.state(this.state); this.all('state', { state: this.state }); if (!this.synced) { this.synced = true; this.sync(); } }
-    else if (m.type === 'news') { this.rec.beat(m.beat); this.events.push(...m.news.events); this.all('news', { ...m.news, count: this.events.length }); }
+    else if (m.type === 'news') { this.rec.beat(m.beat); this.events.push(...m.news.events); this.near.push(...packPlay(m.news.play, this.info.home)); this.all('news', { ...m.news, count: this.events.length }); }
     else if (m.type === 'answer') { const r = this.refs.get(m.ref); this.refs.delete(m.ref); if (!r) return; this.rec.command(r.side, r.cmd, m.message); if (r.ref) this.all('answer', { ref: r.ref, message: m.message }); }
     else if (m.type === 'file') { this.file?.(m.payload); this.file = null; }
   }
 
   all(type, body) { this.net.send(type, body); this.onMessage(type, body); }
-  sync() { if (this.state) this.all('sync', { room: this.info, state: this.state, events: this.events }); }
+  sync() { if (this.state) this.all('sync', { room: this.info, state: this.state, events: this.events, near: this.near }); }
 
   heard(type, body) {
     if (type === 'hello') {

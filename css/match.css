@@ -77,17 +77,19 @@ canvas.lg-prop { filter: none; }
 /* B-33 (performance): each wash is its own layer (the band's ::before and ::after), drawn once where it starts, and the layer is what slides and widens
    (translate, scale), which the graphics chip does. Animating the gradients' centres (--hx ... --as) restyled and repainted the page every frame: an idle
    match page kept a laptop 94% busy. Same washes, same paths, same speeds. */
-@keyframes mh-wash-h { from { translate: 0 0; scale: 1 1; } to { translate: 18% 45%; scale: 1.31 1; } }
-@keyframes mh-wash-a { from { translate: 0 0; scale: 1 1; } to { translate: -18% -45%; scale: 1.26 1; } }
+@keyframes mh-wash-h { from { translate: 0 0; scale: 1 1; } to { translate: 14.4% 22.5%; scale: 1.31 1; } }
+@keyframes mh-wash-a { from { translate: 0 0; scale: 1 1; } to { translate: -14.4% -22.5%; scale: 1.26 1; } }
 .mh-band { position: relative; isolation: isolate; overflow: clip; }
 .mh-band::before, .mh-band::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
 .mh-band::before {
-  background: radial-gradient(52% 100% at -6% 35%, color-mix(in oklab, var(--ha, transparent) 28%, transparent), transparent 78%);
-  transform-origin: -6% 35%; animation: mh-wash-h 17s ease-in-out infinite alternate;
+  inset: -50% 0 -50% -25%;   /* bigger than the band, so the layer's own edges never slide into view */
+  background: radial-gradient(41.6% 50% at 15.2% 42.5%, color-mix(in oklab, var(--ha, transparent) 28%, transparent), transparent 78%);
+  transform-origin: 15.2% 42.5%; animation: mh-wash-h 17s ease-in-out infinite alternate;
 }
 .mh-band::after {
-  background: radial-gradient(54% 100% at 106% 75%, color-mix(in oklab, var(--aa, transparent) 28%, transparent), transparent 78%);
-  transform-origin: 106% 75%; animation: mh-wash-a 23s ease-in-out -9s infinite alternate;
+  inset: -50% -25% -50% 0;
+  background: radial-gradient(43.2% 50% at 84.8% 62.5%, color-mix(in oklab, var(--aa, transparent) 28%, transparent), transparent 78%);
+  transform-origin: 84.8% 62.5%; animation: mh-wash-a 23s ease-in-out -9s infinite alternate;
 }
 .mh-teams {
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(150px, auto) minmax(0, 1fr); align-items: center; gap: 0 24px;
