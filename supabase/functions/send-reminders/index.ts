@@ -5,10 +5,10 @@
 // Secrets (set in Supabase, never in this repo): SMTP_USER, SMTP_PASS, CRON_SECRET, UNSUB_SECRET.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { SMTPClient } from 'https://deno.land/x/denomailer@1.6.0/mod.ts';
+import { TZ, officeDigest, roundLabel } from './words.js';
 
 const SITE = 'https://ldg224.github.io/vLeague/';
 const ORIGINS = ['https://ldg224.github.io', 'http://localhost:8767'];
-const TZ = 'Australia/Melbourne';
 const env = (k: string) => Deno.env.get(k) || '';
 
 function cors(req: Request) {
@@ -58,7 +58,7 @@ function layout(o: Mail, unsub?: string) {
     ${o.button ? `<p style="margin:22px 0"><a href="${esc(o.button[1])}" style="display:inline-block;padding:12px 22px;border-radius:10px;background:#1e88e5;color:#ffffff;font-weight:700;text-decoration:none">${esc(o.button[0])}</a></p>` : ''}
     ${foot}
   </div></body></html>`;
-  const plain = (l: string) => l.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+  const plain = (l: string) => l.replace(/<br>/g, '\n').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
   const lines = [o.heading, '', ...o.lines.map(plain)];
   if (o.button) lines.push('', `${o.button[0]}: ${o.button[1]}`);
   if (unsub) lines.push('', `Turn these off: ${unsub}`);
@@ -66,7 +66,7 @@ function layout(o: Mail, unsub?: string) {
 }
 
 type Row = { user_id: string; email: string; name: string; kind: string; key: string; data: Record<string, any> };
-type Season = { teams: any[]; players: any[]; fixtures: any[] };
+type Season = { teams: any[]; players: any[]; fixtures: any[]; rounds: any[] };
 
 const teamName = (s: Season | null, code: string) => s?.teams.find(t => t.code === code)?.name || code;
 // A side of a match: its club, or the office's words while a final's club isn't known yet ("Winner Game 1", migration 0115).
@@ -78,17 +78,19 @@ const kickoff = (f: any) => new Date(f.starts_at);
 // The league as the emails need it, read from the database (clubs, players, fixtures with their results). A result
 // counts as played once its match has kicked off, the same rule the site uses.
 async function loadSeason(admin: any): Promise<Season | null> {
-  const [clubs, players, fixtures, results] = await Promise.all([
+  const [clubs, players, fixtures, results, rounds] = await Promise.all([
     admin.from('clubs').select('code, name'),
     admin.from('players').select('id, name'),
     admin.from('fixtures').select('id, week, home, away, home_label, away_label, starts_at, postponed').range(0, 1999),
     admin.from('results').select('fixture, summary').range(0, 1999),
+    admin.from('rounds').select('week, name, kind, numbered, number_override'),
   ]);
-  if (clubs.error || players.error || fixtures.error || results.error) return null;
+  if (clubs.error || players.error || fixtures.error || results.error || rounds.error) return null;
   const summary = new Map((results.data as any[]).map(r => [r.fixture, r.summary]));
   return {
     teams: clubs.data,
     players: players.data,
+    rounds: rounds.data,
     fixtures: (fixtures.data as any[]).map(f => ({ ...f, result: f.postponed ? null : summary.get(f.id) || null })),
   };
 }
@@ -98,7 +100,8 @@ async function loadSeason(admin: any): Promise<Season | null> {
 async function compose(r: Row, s: Season | null, admin: any): Promise<Mail | null> {
   const first = esc(r.name.split(' ')[0]);
   const d = r.data;
-  const round = d.friendly ? 'your friendly' : `week ${d.week}`;   // 0129: a friendly's week number means nothing to a manager
+  const label = roundLabel(s?.rounds, d.week);   // the site's own name for the round; the week number underneath also counts preseason
+  const round = d.friendly ? 'your friendly' : label;
   if (r.kind === 'deadline') {
     const fx = fixtureOf(s, d.club, d.week);
     const vs = fx ? `${sideName(s, fx, 'home')} v ${sideName(s, fx, 'away')}` : round;
@@ -129,9 +132,9 @@ async function compose(r: Row, s: Season | null, admin: any): Promise<Mail | nul
       ? `<b>${esc(sheet.formation || '')}</b>${sheet.random ? ' (picked at random: no team sheet submitted)' : ''}: ${Object.values(sheet.lineup).map(id => esc(names.get(String(id)) || '?')).join(', ')}`
       : 'No team sheet yet.';
     return {
-      subject: `${d.friendly ? 'Friendly' : `Week ${d.week}`} line-ups are out`,
+      subject: `${d.friendly ? 'Friendly' : label} line-ups are out`,
       heading: `${teamName(s, opp)}’s line-up`,
-      lines: [`${d.friendly ? 'Friendly' : `Week ${d.week}`}: ${esc(teamName(s, fx.home))} v ${esc(teamName(s, fx.away))}.`, xi],
+      lines: [`${esc(d.friendly ? 'Friendly' : label)}: ${esc(teamName(s, fx.home))} v ${esc(teamName(s, fx.away))}.`, xi],
       button: ['See both teams', `${SITE}home.html`],
     };
   }
@@ -147,11 +150,11 @@ async function compose(r: Row, s: Season | null, admin: any): Promise<Mail | nul
     };
   }
   if (r.kind === 'office_digest') {
-    const clubs: string[] = d.clubs || [];
+    const m = officeDigest(d, s);
     return {
-      subject: `${clubs.length} club${clubs.length === 1 ? '' : 's'} without a team for ${d.friendly ? 'a friendly' : `week ${d.week}`}`,
-      heading: `${d.friendly ? 'A friendly' : `Week ${d.week}`} locks ${shortWhen(d.locks_at)}`,
-      lines: [`These clubs haven’t picked a team yet: ${clubs.map(esc).join(', ')}.`],
+      subject: m.subject,
+      heading: m.heading,
+      lines: [m.lead, m.rows.map(esc).join('<br>'), m.end],
       button: ['Open the Editor', `${SITE}editor.html#fixtures`],
     };
   }
