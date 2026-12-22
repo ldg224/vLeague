@@ -58,8 +58,8 @@ TUNING = {
     'press_second': 0.6,
     'tempo_time': 0.5,            # time on the ball x (1 + tempo_time * (0.5 - tempo))
     'tempo_hold': 0.012,          # holding the ball, utility per step of tempo above 0.5
-    'direct_util': 0.006,         # plus this much utility (about one softmax temperature) for a 30 m forward pass at directness 1, minus at 0
-    'direct_gain': 0.35,          # forward pass value x (1 +- direct_gain) for a 30 m forward / backward pass at directness 1 (and the reverse at 0)
+    'direct_util': 0.002,         # 0.6.0 (B-56): 0.006 made going fully direct worth 6.5 more shots a match at almost no cost.  plus this much utility (about one softmax temperature) for a 30 m forward pass at directness 1, minus at 0
+    'direct_gain': 0.2,          # 0.6.0 (B-56): was 0.35.  forward pass value x (1 +- direct_gain) for a 30 m forward / backward pass at directness 1 (and the reverse at 0)
     'width_in_lo': 0.875, 'width_in_span': 0.3,   # in possession: lateral spread 0.875 (narrow) to 1.175 (wide), 1.025 at 0.5 as before
     'width_out_lo': 0.55, 'width_out_span': 0.14, # out of possession: 0.55 to 0.69, 0.62 at 0.5 as before
     # Passing execution error (degrees of direction error, 1 standard deviation)
@@ -212,7 +212,7 @@ TUNING = {
     # Engine 0.5.4 off-ball (S-40)
     # The manager's line height shows on the pitch: metres the block moves from a setting of 0 to 1 (0.5 plays as before).
     'lh_span_out': 18.0,         # out of possession (0.5.3: 8.0)
-    'lh_span_in': 16.0,          # in possession (0.5.3: 10.0)
+    'lh_span_in': 8.0,          # 0.6.0 (B-56): was 16; a high line also pushed the whole attack up for free. lh_span_out, the line you see, is unchanged.  in possession (0.5.3: 10.0)
     'lh_cap_span': 10.0,         # and the highest the line goes (0.5.3: 0.0, a cap of 48 m out of possession and 58 m in it for every setting)
     # A back line holds its line: marking a man near his zone moves a defender across freely but only this far off the line's depth
     # (unless he is tracking a runner in behind). 0.5.3 let him follow his man up to ~7 m deeper or higher, so the line went ragged
@@ -340,7 +340,7 @@ TUNING = {
     'pass_cal': 0.0,             # 0.5.7 (S-54): blend a pass's read toward its measured arrival rate (decisions.PASS_CAL); 0 = off, 1 = all
     # Joint tune (B-56, B-58, S-54). tactic_span: a slider at 0 or 1 acts as 0.5 -/+ 0.5 x this, for all five sliders (1 = the full range).
     # All-out against passive settings decided shots far more than the players did (TUR 28 shots a match, CFC 6 to 9).
-    'tactic_span': 0.65,
+    'tactic_span': 0.75,   # 0.6.0: was 0.65, before the sliders themselves were evened out
     'tactic_span_line': 1.0,     # line height keeps its full range (the user, 18 Dec 2026); None = same as tactic_span
     # restart_wait: x the wait before throw-ins, goal kicks, corners and free kicks (1 = 0.2.0's quick restarts). The ball was in play about
     # 80 of 97 minutes (real about 57), so every count per match (possessions, ball wins, passes cut out, shots) came out high.

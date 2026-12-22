@@ -641,7 +641,7 @@ class OffBallShape(unittest.TestCase):
             xs[lh] = (shape_target(cb, team, 52.5, 34, False, 80)[0], shape_target(cb, team, 52.5, 34, True, 80)[0])
         self.assertAlmostEqual(xs[0.5][0], 52.5 - 12 + cb_adj(team, cb), places=3)   # a setting of 0.5 stands where 0.5.3 did
         self.assertGreater(xs[1.0][0] - xs[0.0][0], 15)    # out of possession a high line is ~18 m higher than a deep one (0.5.3: 8)
-        self.assertGreater(xs[1.0][1] - xs[0.0][1], 13)    # and in possession ~16 m (0.5.3: 10)
+        self.assertGreater(xs[1.0][1] - xs[0.0][1], 7)    # and in possession 8 m (0.5.5: 16, 0.5.3: 10; B-56, the attack no longer goes up with it for free)
 
     def test_a_defender_marks_across_but_holds_the_line(self):
         from hcl_sim.tactics import shape_target
