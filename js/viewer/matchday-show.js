@@ -38,9 +38,8 @@ function pitchScene(r, cam, sides, pos, t, { ball = null, faces = [52.5, 34, 0],
   });
   if (ref) items.push({ ref: true, x: ref[0], y: ref[1], card: null, d: cam.p(ref[0], ref[1])?.[2] ?? 0 });
   for (const a of ars) items.push({ ar: true, x: a[0], y: a[1], d: cam.p(a[0], a[1])?.[2] ?? 0 });
-  items.push(...r.cornerFlags(cam));
   items.sort((a, b) => a.d - b.d);
-  for (const it of items) { if (it.corner != null) r.drawCornerFlag(cam, it, t); else if (it.ref) r.drawReferee(cam, it, t); else if (it.ar) r.drawAssistant(cam, it); else r.drawPlayer(cam, it, false); }
+  for (const it of items) { if (it.ref) r.drawReferee(cam, it, t); else if (it.ar) r.drawAssistant(cam, it); else r.drawPlayer(cam, it, false); }
   after?.(cam);
   for (const b of ball || []) r.drawBall(cam, { ball: [b[0], b[1], 0], inPlay: false, ballAlpha: 1 });
 }

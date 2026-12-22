@@ -342,7 +342,6 @@ class LiveBroadcast extends BroadcastRenderer {
     if (!this.started) {   // before kick-off: the empty ground
       const cam = RIG.gantry(52.5, 34, 60);
       this.drawPitch(cam); this.drawGoal(cam, 0); this.drawGoal(cam, 105);
-      for (const f of this.cornerFlags(cam)) this.drawCornerFlag(cam, f, t);
       this.momentPanel(OVER[this.state.status] || 'LIVE MATCH', this.scoreAt(Infinity), 1, false);
       return this.cv;
     }
