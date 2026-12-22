@@ -117,7 +117,9 @@ export class MatchPlayer {
     if (!this.bc?.BroadcastRenderer) this.el.querySelector('[data-view="broadcast"]').hidden = true;
     if (!this.hl) this.el.querySelector('[data-view="highlights"]')?.setAttribute('hidden', '');
     const first = [...this.el.querySelectorAll('[data-view]')].find(b => !b.hidden)?.dataset.view || 'tactical';
-    this.show(first);
+    const picked = this.picked && !this.el.querySelector(`[data-view="${this.picked}"]`)?.hidden ? this.picked : null;
+    if (picked || this.view !== 'tactical') this.show(picked || first);   // a tab tapped while loading wins; Tactical may already be on screen
+    this.loaded = true;
     remember({ open: true });
     this._raf = requestAnimationFrame(ts => this.loop(ts));
   }
@@ -303,7 +305,12 @@ export class MatchPlayer {
     addEventListener('pageshow', e => { if (e.persisted) this.redrawArt(); }, out);
     this.el.addEventListener('click', e => {
       const v = e.target.closest('[data-view]');
-      if (v) { this.pause(); return this.show(v.dataset.view); }
+      if (v) {
+        // Tapped before the pictures have loaded: note it for load(). Drawing now would build the view without kits and crests, and keep it that way.
+        this.picked = v.dataset.view === 'tactical' ? null : v.dataset.view;
+        if (!this.loaded && this.picked) return this.el.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-selected', b === v));
+        this.pause(); return this.show(v.dataset.view);
+      }
       if (e.target.closest('#mp-play, #mp-big')) return (this.view === 'tactical' ? this.tactical?.playing : this.playing) ? this.pause() : this.play();
       if (e.target.closest("#mp-live")) { this.seek(liveSimTime(this.FX, this.S)); this.follow = true; return this.play(); }
       if (e.target.closest('#mp-full')) return this.fullscreen();
