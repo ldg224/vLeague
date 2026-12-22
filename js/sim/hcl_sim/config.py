@@ -346,7 +346,7 @@ TUNING = {
     # 80 of 97 minutes (real about 57), so every count per match (possessions, ball wins, passes cut out, shots) came out high.
     'restart_wait': 1.0,
     # 0.5.6 (manager survey, 10 Dec 2026): past the last defender a player runs at goal rather than playing it back (decisions._clear_run_value).
-    'clear_run': 1.0,            # x the worth of the shot at the end of the run (0 = off)
+    'clear_run': 0.0,            # x the worth of the shot at the end of the run (0 = off)
     'clear_run_p': 0.15,         # ...only if he has at least this chance of getting there before the quickest chaser
     'clear_run_speed': 0.81,     # ...and he runs with the ball at this share of his top speed (pros lose 13-19% over the first 5 m with the ball)
     'clear_run_skill': 0.08,     # ...plus this x his dribbling
