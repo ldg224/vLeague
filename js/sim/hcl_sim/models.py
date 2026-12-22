@@ -119,6 +119,8 @@ class Team:
     def tactic(self, name, default=0.5):
         v = self.tactics.get(name)
         v = default if v is None else v
+        span = TUNING['tactic_span_line'] if name == 'line_height' and TUNING.get('tactic_span_line') is not None else TUNING['tactic_span']
+        v = 0.5 + (v - 0.5) * span   # B-56, B-58: how far a slider's ends reach from the middle (line height: its own span)
         push = MOOD_PUSH if self.mood > 0 else MOOD_PROTECT
         if self.mood and name in push:
             v += self.mood * push[name]   # the match situation leans on the manager's settings (0.4.0, Match._update_mood)

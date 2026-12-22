@@ -1,4 +1,4 @@
-﻿"""Pitch geometry, engine constants and tuning knobs.
+"""Pitch geometry, engine constants and tuning knobs.
 
 Coordinates are metres. Origin is the top-left corner of the pitch as drawn on a screen:
 x runs 0 -> 105 left to right, y runs 0 -> 68 top to bottom, z is height above the grass.
@@ -257,7 +257,7 @@ TUNING = {
     # Shot selection follows the run of play (decisions._shot_selection).
     'sel_window': 600.0,         # seconds: a side's shots in this window count toward its recent shooting
     'sel_free': 1,               # shots in the window that change nothing
-    'sel_damp': 1.0,             # each one more divides a poor chance's shot appetite by (1 + this) (0 = off; tested 1.0)
+    'sel_damp': 2.0,             # each one more divides a poor chance's shot appetite by (1 + this) (0 = off; tested 1.0)
     'sel_big': 0.35,             # a chance this good (decision xG) is taken whatever the recent shooting
     'dry_from': 600.0,           # seconds without a shot after which a side starts to back itself more
     'dry_span': 900.0,           # ...fully this many seconds later
@@ -273,4 +273,76 @@ TUNING = {
     'top_span': 3,
     'top_tempo': 0.4,
     'top_directness': 0.3,
+    # Engine 0.5.6 passing (S-54, B-56): how a passer reads his own pass. A defender who can reach a point on a ground pass's path
+    # pass_read_bias seconds before the ball cuts it out with chance pass_read_cap x sigmoid(-margin / pass_read_scale) (0.5.5: 1.0, 0.05, 0.15,
+    # which put most passes in a crowd under 10% when 62% of them arrived, so a passer could not tell a safe ball from a hopeless one).
+    # A lofted ball: the landing contest is read loft_read_bias seconds kinder, capped at loft_read_cap (0.5.5: 0, 0.75).
+    # Tried for 0.5.6 and left at the 0.5.5 values (2 Dec 2026): kinder reads made risky passes look better, and turnovers went up.
+    'pass_read_cap': 1.0,
+    'pass_read_bias': 0.05,
+    'pass_read_scale': 0.15,
+    'loft_read_bias': 0.0,
+    'loft_read_cap': 0.75,
+    'within_kind_tau': 1.0,       # the second pick (which pass, which dribble) at this share of the softmax temperature (decisions.choose; 0.5/0.3 tried, no gain)
+    'pick_top_k': 0,              # each softmax pick only among this many best options (0 = all; 3 tried for 0.5.6: short passing all but vanished)
+    'open_min_pass_p': 0.0,       # open play: passes rated under this are left out when one rated open_min_pass_keep or better is on (0 = off)
+    'open_min_pass_keep': 0.25,
+    'open_min_pass_x': 70.0,      # ...only with the ball less than this far from his own goal line (the final third is left as it was)
+    # Engine 0.5.6 (B-58): final-third urgency. Once a move has had the ball beyond ft_x metres for ft_from seconds, a shot's appetite rises,
+    # fully (1 + ft_boost) x ft_span seconds later (decisions._shot_option; 0 = off).
+    'ft_x': 70.0,
+    'ft_from': 10.0,
+    'ft_span': 20.0,
+    'ft_boost': 0.0,             # (1.5 and 3.0 tried: no change; the shot was rarely on)
+    'ft_hold': 0.0,              # ...and keeping the ball there loses up to this much utility, so he goes at them or moves it on (0 = off)
+    # 0.5.6 (B-58): in the box. Holding the ball there costs box_hold utility, and a cut-back (from beyond cutback_from_x, wide, back into
+    # the central shooting zone) has its interception read scaled by cutback_read (1 = off).
+    'box_hold': 0.0,
+    'cutback_read': 1.0,
+    'cutback_from_x': 85.0,
+    # 0.5.6 (B-58): in possession, forwards hold fwd_line_gap m short of the opponents' offside line (attacking mids am_line_gap), at most
+    # fwd_line_max_ahead m ahead of the ball, rather than a fixed distance from the ball (0 = off).
+    'fwd_line_gap': 5.0,
+    'am_line_gap': 8.0,
+    'fwd_line_max_ahead': 35.0,
+    'fwd_line_k': 0.5,           # how far of the way from his usual place to that spot he goes (1 = all of it)
+    # 0.5.6 (B-58): runs in behind. A forward within run_window m of the line starts one at run_rate x the 0.5.5 rate, times run_closed
+    # when the man on the ball is closed down (an opponent within open_ball_dist), so runs are timed to a pass that can be played.
+    'run_window': 10.0,
+    'run_rate': 0.5,             # (330 matches, 3 Dec: 0.5 v 1.0 flagged 54.5% v 57.3%, stronger side wins 55% v 48%)
+    'run_closed': 1.0,
+    # 0.5.8 (B-56): the defence caught out (Match._defence_unset): fewer than unset_margin more of us goal-side of the ball than they
+    # have outfield players level with it or ahead. Used by recovery runs and tactical fouls.
+    'unset_margin': 2.0,
+    # 0.5.8 (B-56, B-57): recovery runs (Match._update_targets). On a break the players caught upfield sprint back into the shooting lane.
+    'recover_on': 0.0,           # 1 = on
+    'recover_range': 60.0,       # ...with their carrier within this many metres of our goal line
+    'recover_reach': 35.0,       # a player this far from the carrier or nearer makes the run
+    'recover_depth': 9.0,        # metres goal-side of the carrier, in the lane to the goal centre, he runs to (less near the goal)
+    'recover_gap': 0.0,          # an outnumbered back line keeps at least this many metres goal-side of the carrier (0 = holds its line)
+    # 0.5.8 (B-56): tactical fouls (Match._duel_update). On a break, a defender within 1.6 m of the carrier pulls him down at tac_foul
+    # per second x (0.5 + aggression), with the carrier between tac_foul_min_x and tac_foul_max_x metres from the defender's goal line.
+    # Booked tac_foul_yellow of the time; a man already booked does it tac_foul_booked as often. 0 = off.
+    'tac_foul': 0.0,
+    'tac_foul_speed': 4.0,       # ...only with the carrier running at our goal faster than this (m/s): a break, not a build-up
+    'tac_foul_margin': 1.0,      # ...and our defence level or outnumbered (Match._defence_unset under this)
+    'tac_foul_min_x': 30.0,
+    'tac_foul_max_x': 80.0,
+    'tac_foul_yellow': 0.45,
+    'tac_foul_booked': 0.15,
+    # 0.5.8 (B-56): out of possession the midfield line stays mid_goalside m goal-side of the ball (attacking mids am_goalside), but at
+    # least 4 m above the line behind it (tactics.shape_target). None = off (the 0.5.5 shape).
+    'mid_goalside': None,
+    'am_goalside': -4.0,         # negative: attacking mids may stay up to 4 m past the ball, to press it
+    # 0.5.7 (S-54): a ground pass's chance of getting through the opponents near the lane is their combined chance raised to this power
+    # (decisions; 1 = the 0.5.5 product, which treated each opponent as an independent chance and rated passes into a crowd far too low).
+    'pass_clear_gamma': 1.0,
+    'pass_cal': 0.0,             # 0.5.7 (S-54): blend a pass's read toward its measured arrival rate (decisions.PASS_CAL); 0 = off, 1 = all
+    # Joint tune (B-56, B-58, S-54). tactic_span: a slider at 0 or 1 acts as 0.5 -/+ 0.5 x this, for all five sliders (1 = the full range).
+    # All-out against passive settings decided shots far more than the players did (TUR 28 shots a match, CFC 6 to 9).
+    'tactic_span': 0.65,
+    'tactic_span_line': 1.0,     # line height keeps its full range (the user, 18 Dec 2026); None = same as tactic_span
+    # restart_wait: x the wait before throw-ins, goal kicks, corners and free kicks (1 = 0.2.0's quick restarts). The ball was in play about
+    # 80 of 97 minutes (real about 57), so every count per match (possessions, ball wins, passes cut out, shots) came out high.
+    'restart_wait': 1.0,
 }
