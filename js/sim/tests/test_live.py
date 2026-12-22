@@ -83,7 +83,7 @@ class Live(unittest.TestCase):
             if now >= 20 and 'a' not in minute:
                 minute.add('a')
                 m.command(0, {'kind': 'tactics', 'values': {'tempo': 1, 'pressing': 9, 'bad': 1}})
-                self.assertEqual(m.home.tactic('pressing'), 1.0)
+                self.assertEqual(m.home.tactics['pressing'], 1.0)   # the slider as set; tactic() scales it by tactic_span
                 self.assertEqual(m.command(0, {'kind': 'formation', 'value': '4-4-2'}), '')
                 a, b = [p for p in m.home.active() if not p.is_gk][:2]
                 slots = a.slot, b.slot
