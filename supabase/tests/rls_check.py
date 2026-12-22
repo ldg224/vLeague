@@ -21,7 +21,7 @@ def sql(query):
     req = urllib.request.Request(
         f'https://api.supabase.com/v1/projects/{REF}/database/query',
         data=json.dumps({'query': query}).encode(),
-        headers={'Authorization': f'Bearer {TOKEN}', 'Content-Type': 'application/json', 'User-Agent': 'vleague-rls-check'},
+        headers={'Authorization': f'Bearer {TOKEN}', 'Content-Type': 'application/json', 'User-Agent': 'db-check'},
         method='POST')
     try:
         with urllib.request.urlopen(req) as r:
@@ -49,7 +49,7 @@ def as_user(who, body, pre=''):
         claims, role = '{"role":"anon"}', 'anon'
     else:
         uid = {'manager': FAKE_MANAGER, 'noclub': FAKE_NOCLUB}.get(who) or \
-            "' || (select id from auth.users where email = 'lukedanielgrogan@gmail.com') || '"
+            "' || (select id from public.profiles where role = 'office' order by id limit 1) || '"
         claims, role = f'{{"sub":"{uid}","role":"authenticated"}}', 'authenticated'
     q = (f"begin; {SETUP} {pre} select set_config('request.jwt.claims', '{claims}', true); set local role {role}; "
          f"{body}")
