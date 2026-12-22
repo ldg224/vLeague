@@ -84,7 +84,7 @@ test('the normal views draw a player where they look at much the same size (no s
 });
 
 test('S-50: a flag stands on each corner, the same scale as the players, and sorts with them by distance', () => {
-  const cam = RIG.gantry(100, 60, 30), flags = HighlightsRenderer.prototype.cornerFlags(cam);
+  const cam = RIG.gantry(52.5, 34, 54), flags = HighlightsRenderer.prototype.cornerFlags(cam);
   assert.deepEqual(flags.map(f => [f.x, f.y]), [[0, 0], [105, 0], [105, 68], [0, 68]]);
   for (const f of flags) assert.equal(f.d, cam.p(f.x, f.y)?.[2] ?? 0);
   assert.ok(flags[2].d > flags[0].d, 'the near corner sorts in front of the far one');
