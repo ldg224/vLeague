@@ -62,7 +62,10 @@ class Live(unittest.TestCase):
 
     def test_live_3d_is_told_how_the_ball_was_played(self):
         """Body part, aim and what a save was reach the play messages, and only on the events that have them."""
-        m, play = build_live(league(), 'AAA', 'BBB', 5, fps=2), []
+        lg = league()
+        for p in lg['players'].values():
+            p['offense'] = p['defense'] = 10 if p['team'] == 'AAA' else 2   # one side far stronger, so there are goals
+        m, play = build_live(lg, 'AAA', 'BBB', 6, fps=2), []
         m.kick_off()
         while m.t < 1500:
             m.advance(m.t + 2.25)
@@ -79,6 +82,15 @@ class Live(unittest.TestCase):
                 self.assertIn(e['body'], ('head', 'foot'))
             elif e['type'] == 'save':
                 self.assertIn(e['result'], ('caught', 'parried'))
+            if e['type'] == 'goal':
+                self.assertEqual(e['score'], full['score'])
+                self.assertEqual(e.get('shot'), full['shot'])
+            if e['type'] in ('take_on', 'tackle', 'aerial_duel'):
+                self.assertIs(e['won'], full['won'])   # a False is sent too
+            if e['type'] == 'shot':
+                self.assertEqual(e.get('speed'), full.get('speed'))
+        self.assertTrue(any(e.get('won') is False for e in play))
+        self.assertTrue(any(e['type'] == 'goal' for e in play))
         self.assertTrue(any(e.get('header') for e in play))
         self.assertTrue(any(e['type'] == 'shot' for e in play))
         self.assertTrue(any(e['type'] == 'save' for e in play))

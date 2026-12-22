@@ -409,7 +409,9 @@ class LiveMatch(Match):
             'scorer', 'assist', 'own_goal', 'minutes', 'poss', 'reason', 'until',
             # for live 3D, sent only when known. body: a shot's head or foot; header: a headed pass; height: a pass high or ground; result: a save caught or parried.
             # end_x, end_y: where a pass was meant to go. A shot has end_y, end_z: where it would cross the goal line (absent if it never would).
-            'body', 'header', 'height', 'end_x', 'end_y', 'end_z', 'result')
+            'body', 'header', 'height', 'end_x', 'end_y', 'end_z', 'result',
+            # for the commentary's goal calls. A goal: the id of its shot, and the score after it. A shot: its speed. won: take-ons, tackles, aerial duels.
+            'shot', 'score', 'speed', 'won')
 
     def news(self):
         """What happened since the last call. frames: the positions. events: what the page tells in words; a shot is told once it is known how it ended.
