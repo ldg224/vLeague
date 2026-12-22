@@ -25,6 +25,8 @@ EXPECT = {
     2: {'open1': 'Door 1 could only be opened on 1 December.', 'open3': 'Door 3 opens on 3 December.', 'open2': 'ok',
         'open2again': 'Your club has already opened door 2.', 'allowance': '5', 'direct_insert': 'blocked', 'read_days': 'blocked',
         'read_deal': 'blocked', 'call_deal': 'blocked', 'gave_deal': 'ok'},   # door 2 is the club's own since 0109: coins or an item
+    24: {'open1': 'Door 23 could only be opened on 23 December.', 'open3': 'There is no door 25.', 'open2': 'ok',
+         'open2again': 'Your club has already opened door 24.', 'gave_deal': 'ok', 'gave_item': 'golden_captain'},
     12: {'open2': 'ok', 'items': '1', 'allowance': '6', 'direct_insert': 'blocked', 'read_days': 'blocked', 'gave_deal': 'ok'},
 }
 bad = 0
