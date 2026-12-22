@@ -1722,7 +1722,12 @@ class Match:
         self.offside_flags = set()
         self.gk_dive = {}
         taker = taker or self._choose_taker(kind, team, spot)
-        wait = TUNING['restart_wait'] if kind in ('throw_in', 'goal_kick', 'corner', 'free_kick') else 1.0   # S-54
+        wait = 1.0
+        if kind in ('throw_in', 'goal_kick', 'corner', 'free_kick'):   # S-54: each kind has its own wait
+            key = 'wait_' + kind
+            if kind == 'free_kick' and team.to_att(*spot)[0] > PITCH_LENGTH - 35:
+                key = 'wait_free_kick_near'
+            wait = TUNING['restart_wait'] * TUNING[key]
         ready = self.t + self.rng.uniform(delay[0], delay[1]) * wait
         self.restart = {'kind': kind, 'team': team, 'spot': spot, 'taker': taker,
                         'ready_at': ready, 'max_at': ready + 8, **extra}

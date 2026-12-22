@@ -345,6 +345,13 @@ TUNING = {
     # restart_wait: x the wait before throw-ins, goal kicks, corners and free kicks (1 = 0.2.0's quick restarts). The ball was in play about
     # 80 of 97 minutes (real about 57), so every count per match (possessions, ball wins, passes cut out, shots) came out high.
     'restart_wait': 1.0,
+    # ...and each kind's own multiplier on top (1 = off). Opta averages, Premier League 2025-26 to 2026-27: throw-in 15 to 18 s, goal kick 28 to
+    # 30, corner 34 to 36, free kick about 33; the engine's are 9, 12, 19 and 18 (22 Dec 2026). Set 2.1, 2.3, 1.8, 1.5 and 2.2 to match them.
+    'wait_throw_in': 1.0,
+    'wait_goal_kick': 1.0,
+    'wait_corner': 1.0,
+    'wait_free_kick': 1.0,
+    'wait_free_kick_near': 1.0,   # within 35 m of the goal attacked
     # 0.5.6 (manager survey, 10 Dec 2026): past the last defender a player runs at goal rather than playing it back (decisions._clear_run_value).
     'clear_run': 0.0,            # x the worth of the shot at the end of the run (0 = off)
     'clear_run_p': 0.15,         # ...only if he has at least this chance of getting there before the quickest chaser
