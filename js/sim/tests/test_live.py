@@ -60,6 +60,29 @@ class Live(unittest.TestCase):
             if live:
                 self.assertGreaterEqual(live[0] + 0.21, s['at'])
 
+    def test_live_3d_is_told_how_the_ball_was_played(self):
+        """Body part, aim and what a save was reach the play messages, and only on the events that have them."""
+        m, play = build_live(league(), 'AAA', 'BBB', 5, fps=2), []
+        m.kick_off()
+        while m.t < 1500:
+            m.advance(m.t + 2.25)
+            play += m.news()['play']
+        extra = ('body', 'header', 'height', 'end_x', 'end_y', 'end_z', 'result')
+        for e in play:
+            full = m.events[e['id']]
+            for k in extra:
+                self.assertFalse(k in e and e[k] is None)
+            if e['type'] == full['type'] == 'pass':
+                self.assertEqual([e.get(k) for k in extra], [full.get(k) for k in extra])
+                self.assertIn('end_x', e)
+            elif e['type'] == 'shot':
+                self.assertIn(e['body'], ('head', 'foot'))
+            elif e['type'] == 'save':
+                self.assertIn(e['result'], ('caught', 'parried'))
+        self.assertTrue(any(e.get('header') for e in play))
+        self.assertTrue(any(e['type'] == 'shot' for e in play))
+        self.assertTrue(any(e['type'] == 'save' for e in play))
+
     def test_a_managed_match(self):
         m = build_live(league(bench=True), 'AAA', 'BBB', 9)
         m.auto = [False, True]
