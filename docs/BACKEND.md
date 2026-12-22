@@ -109,7 +109,7 @@ Storage bucket **`crests`**: public to read; PNG or WebP up to 500 KB; a manager
 their own club's folder (`tur/…`); only the office can replace or delete a file (0.4), so a new crest goes live only
 when the office approves it. Crests are 512 px.
 
-The league office is **lukedanielgrogan@gmail.com** (role `office`), and it's the only one. It also manages
+The league office is one account (role `office`), and it is the only one. It also manages
 FC Turtle (club `TUR`), so it signs in to FC Turtle's Home and reaches the Editor from the footer.
 
 **Checking the rules:** `python supabase/tests/rls_check.py` acts as a guest, a manager, an account with no club
