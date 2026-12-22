@@ -212,7 +212,7 @@ TUNING = {
     # Engine 0.5.4 off-ball (S-40)
     # The manager's line height shows on the pitch: metres the block moves from a setting of 0 to 1 (0.5 plays as before).
     'lh_span_out': 18.0,         # out of possession (0.5.3: 8.0)
-    'lh_span_in': 8.0,          # 0.6.0 (B-56): was 16; a high line also pushed the whole attack up for free. lh_span_out, the line you see, is unchanged.  in possession (0.5.3: 10.0)
+    'lh_span_in': 16.0,          # (8 tried 22 Dec 2026 for B-56: not clearly better in 60 matches, so the user's full range stays) in possession (0.5.3: 10.0)
     'lh_cap_span': 10.0,         # and the highest the line goes (0.5.3: 0.0, a cap of 48 m out of possession and 58 m in it for every setting)
     # A back line holds its line: marking a man near his zone moves a defender across freely but only this far off the line's depth
     # (unless he is tracking a runner in behind). 0.5.3 let him follow his man up to ~7 m deeper or higher, so the line went ragged
