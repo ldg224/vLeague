@@ -400,7 +400,7 @@ export class BroadcastRenderer extends HighlightsRenderer {
   // ------------------------------------------------ frame
 
   frame(tSim) {
-    const t = clamp(+tSim || 0, this.t0, this.t1), c = this.c, sh = this.shotAt(t);
+    const t = clamp(+tSim || 0, this.t0, this.t1), c = this.c, sh = this.shotAt(t); this.sceneT = null;
     c.setTransform(this.scale, 0, 0, this.scale, 0, 0);
     c.clearRect(0, 0, W, H);
     if (drawVar(this, t)) return this.cv;   // a VAR check owns the picture while it runs (9 Dec 2026)
@@ -433,7 +433,7 @@ export class BroadcastRenderer extends HighlightsRenderer {
   }
 
   drawScene(cam, t) {
-    const c = this.c, st = this.fr.at(t); this.ballAt = st.ball;
+    const c = this.c, st = this.fr.at(t); this.ballAt = st.ball; this.sceneT = t;
     this.drawPitch(cam);
     this.drawGoal(cam, 0); this.drawGoal(cam, 105);
     this.onGround?.(cam, t);   // marks painted on the grass, under the players (the VAR's offside lines)

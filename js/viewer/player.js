@@ -9,6 +9,7 @@ import { esc, statusPill } from './ui.js';
 import { Replay } from './replay.js';
 import { lookSides } from './advent-looks.js';
 import { icon } from '../icons.js';
+import { MatchSound, soundOn, setSound } from './match-sound.js';
 import { clearKitCaches } from '../kit.js';
 
 const W = 1920, H = 1080;
@@ -47,6 +48,7 @@ export function playerCard(st) {
       <span class="mp-extra" id="mp-extra"></span>
       <span class="replay-clock" id="mp-time">0:00</span>
       <div class="mp-seek"><input type="range" id="mp-seek" min="0" max="1" step="0.05" value="0" aria-label="Position"><div class="mp-marks" id="mp-marks"></div></div>
+      <button class="ctl" id="mp-sound"></button>
       <button class="ctl" id="mp-full" aria-label="Full screen" title="Full screen">${icon('maximize')}</button>
     </div>
     </div>
@@ -98,7 +100,8 @@ export class MatchPlayer {
     this.cost = []; this.gaps = []; this.fast = 0; this.minGap = FRAME_60; this.want = FRAME_60; this.trial = null; this.raisedAt = 0;
     this.holdUntil = performance.now() + 3000; this.dirty = true; this.exporting = false;
     this.names = Object.fromEntries(this.data.players.map(p => [p.id, p.name]));
-    this.wire();
+    this.snd = new MatchSound(this.data);
+    this.wire(); this.soundUi();
     this.ready = this.load();
   }
 
@@ -122,7 +125,7 @@ export class MatchPlayer {
     this._raf = requestAnimationFrame(ts => this.loop(ts));
   }
 
-  destroy() { document.documentElement.classList.remove('mp-playing'); this._napping = false; clearTimeout(this._nap); cancelAnimationFrame(this._raf); clearTimeout(this._idle); this.tactical?.destroy(); this.ro?.disconnect(); this._off?.abort(); remember({ open: false }); }
+  destroy() { document.documentElement.classList.remove('mp-playing'); this._napping = false; clearTimeout(this._nap); cancelAnimationFrame(this._raf); clearTimeout(this._idle); this.tactical?.destroy(); this.snd.destroy(); this.ro?.disconnect(); this._off?.abort(); remember({ open: false }); }
 
   // ---------- renderers ----------
 
@@ -160,6 +163,7 @@ export class MatchPlayer {
 
   show(view) {
     const prevT = this.view && this.view !== 'highlights' ? this.t : null;
+    this.snd.reset();
     this.view = view; this.holdUntil = performance.now() + 2500; this.cost = [];   // a new view's first frames are slow; don't judge by them
     this.el.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-selected', b.dataset.view === view));
     const tac = view === 'tactical';
@@ -194,6 +198,7 @@ export class MatchPlayer {
       kitArt: this.kitArt,
       onFrame: t => {
         if (this.view !== 'tactical' || !this.tactical) return;   // the first frame is drawn inside the constructor
+        if (this.tactical.playing) this.snd.tick(t, t, this.tactical.speed);
         this.t = t; if (this.st === "live") this.tactical.speed = liveSpeed(this.FX, this.S, t); this.tickUi();
         const recent = shown.filter(e => e.t <= t && t - e.t < 4).pop();
         cap.classList.toggle('show', !!recent);
@@ -267,6 +272,7 @@ export class MatchPlayer {
   }
 
   play() {
+    this.snd.unlock(); this.snd.hold(false);
     if (this.view === 'tactical') { this.tactical.play(); return this.syncUi(); }
     const [, b] = this.range();
     if (this.t >= b - 0.05 && this.view === 'highlights') this.t = 0;
@@ -274,10 +280,11 @@ export class MatchPlayer {
     this.follow = this.st === 'live' && this.view !== 'highlights' && this.t >= liveSimTime(this.FX, this.S) - 2;   // resuming at the live edge locks back on to live
     this.syncUi();
   }
-  pause() { if (this.view === 'tactical') this.tactical.pause(); this.playing = false; this.follow = false; this.syncUi(); }
+  pause() { this.snd.hold(true); if (this.view === 'tactical') this.tactical.pause(); this.playing = false; this.follow = false; this.syncUi(); }
   // Match seconds that pass in one second of picture: 1 in the highlights, the live rate while following a live match, else the speed chosen.
   videoRate() { return this.view === 'highlights' ? 1 : this.st === 'live' ? liveSpeed(this.FX, this.S, this.t) : this.speed || 1; }
   seek(t) {
+    this.snd.reset();
     if (this.view === 'tactical') { this.tactical.seek(t); this.t = this.tactical.t; return this.syncUi(); }
     const [a, b] = this.range();
     this.holdUntil = performance.now() + 1500; this.cost = [];   // the first frames after a jump are slow; don't judge by them
@@ -294,6 +301,7 @@ export class MatchPlayer {
   wire() {
     this._off = new AbortController();   // everything added outside the player goes when it does (a finished live match builds a new player)
     const out = { signal: this._off.signal };
+    for (const ev of ['click', 'touchend', 'keydown']) document.addEventListener(ev, () => { if (this.view === 'tactical' ? this.tactical?.playing : this.playing) this.snd.unlock(); }, out);   // a live match plays by itself: its sound starts with the first tap
     this.cv.addEventListener('contextlost', () => this.contextLost());
     addEventListener('pagehide', () => remember({ open: false }), out);
     addEventListener('pageshow', () => { if (this._raf) remember({ open: true }); }, out);
@@ -307,6 +315,7 @@ export class MatchPlayer {
       if (e.target.closest('#mp-play, #mp-big')) return (this.view === 'tactical' ? this.tactical?.playing : this.playing) ? this.pause() : this.play();
       if (e.target.closest("#mp-live")) { this.seek(liveSimTime(this.FX, this.S)); this.follow = true; return this.play(); }
       if (e.target.closest('#mp-full')) return this.fullscreen();
+      if (e.target.closest('#mp-sound')) return this.toggleSound();
       // Full screen with the controls hidden: the first tap only brings them back.
       if (this._tapWoke && e.target.closest('.mp-stage')) { this._tapWoke = false; return; }
       if (e.target.closest('.mp-canvas') && this.view !== 'tactical') return this.playing ? this.pause() : this.play();
@@ -332,7 +341,19 @@ export class MatchPlayer {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); this.seek(this.t + (e.key === 'ArrowLeft' ? -10 : 10) * this.videoRate()); }
       else if (e.key === ' ' && !e.target.closest?.('button, a, summary')) { e.preventDefault(); (this.view === 'tactical' ? this.tactical?.playing : this.playing) ? this.pause() : this.play(); }
       else if (e.key === 'f' || e.key === 'F') { e.preventDefault(); this.fullscreen(); }
+      else if (e.key === 'm' || e.key === 'M') { e.preventDefault(); this.toggleSound(); }
     }, out);
+  }
+
+  // The speaker button (S-57), and M on a keyboard: this device's choice for every match.
+  toggleSound() {
+    const on = !soundOn(); setSound(on);
+    if (on) { this.snd.unlock(); this.snd.reset(); } else this.snd.destroy();
+    this.soundUi();
+  }
+  soundUi() {
+    const on = soundOn(), b = this.$('#mp-sound');
+    b.innerHTML = icon(on ? 'volume-2' : 'volume-x'); b.title = on ? 'Turn sound off (M)' : 'Turn sound on (M)'; b.setAttribute('aria-label', on ? 'Turn sound off' : 'Turn sound on');
   }
 
   // Full screen covers the picture and the controls (#mp-screen). Where the Fullscreen API
@@ -415,6 +436,7 @@ export class MatchPlayer {
     const show = this.view === 'broadcast' && this.follow && this.st === 'live' ? liveShow(this.FX, this.S) : null;   // the matchday show (S-34), for whoever is watching live
     const src = show ? r.showFrame(show, this.t) : r.frame(this.t);
     this.g.drawImage(src, 0, 0, this.cv.width, this.cv.height);
+    if (this.playing && !show) this.snd.tick(r.sceneT, this.view === 'highlights' ? r.sceneT : this.t, this.videoRate());
     const cost = performance.now() - t0;
     this.adapt(cost, gap);
     this.tickUi();

@@ -956,7 +956,7 @@ export class HighlightsRenderer {
   drawClip(s, local) {
     const c = this.c;
     const { cam, tSim, cut, angle, plan } = this.camFor(s, local);
-    const st = this.fr.at(tSim); this.ballAt = st.ball;
+    const st = this.fr.at(tSim); this.ballAt = st.ball; this.sceneT = tSim;   // sceneT: the moment on screen, for the sound (match-sound.js)
     this.drawPitch(cam);
     this.drawGoal(cam, 0); this.drawGoal(cam, 105);
     // Players (and the referee) far to near, by distance from this camera
@@ -1811,7 +1811,7 @@ export class HighlightsRenderer {
     }
   }
 
-  frame(T) { this._T = T; this.draw(T); return this.cv; }
+  frame(T) { this._T = T; this.sceneT = null; this.draw(T); return this.cv; }
 }
 
 function shade(hex, k) {
