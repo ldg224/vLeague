@@ -1164,7 +1164,8 @@ class JointTune(unittest.TestCase):
         try:
             for wait in (1.0, 2.0):
                 TUNING['restart_wait'] = wait
-                for kind, spot, k in (('throw_in', (50.0, 0.0), wait), ('goal_kick', (5.5, 34.0), wait), ('kickoff', (52.5, 34.0), 1.0)):
+                for kind, spot, k in (('throw_in', (50.0, 0.0), wait * TUNING['wait_throw_in']), ('goal_kick', (5.5, 34.0), wait * TUNING['wait_goal_kick']),
+                                      ('free_kick', (40.0, 34.0), wait * TUNING['wait_free_kick']), ('free_kick', (85.0, 34.0), wait * TUNING['wait_free_kick_near']), ('kickoff', (52.5, 34.0), 1.0)):
                     lg = synthetic_league()
                     m = Match(teams.build_team(lg, 'AAA'), teams.build_team(lg, 'BBB'), seed=1)
                     m.home.direction, m.away.direction = 1, -1
