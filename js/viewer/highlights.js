@@ -276,6 +276,7 @@ const MOW = Array.from({ length: 12 }, (_, i) => [[i * 8.75, 0], [(i + 1) * 8.75
 const TOUCHLINES = [[0, 0], [105, 0], [105, 68], [0, 68]], HALFWAY = [[52.5, 0], [52.5, 68]], CENTRE_CIRCLE = arcPts(52.5, 34, 9.15, 0, Math.PI * 2, 60);
 const spotRing = (x, y) => ({ x, y, ring: arcPts(x, y, 0.3, 0, Math.PI * 2, 18) });
 const CENTRE_SPOT = spotRing(52.5, 34), ARC_A = Math.acos(5.5 / 9.15);
+const CORNERS = [[0, 0], [105, 0], [105, 68], [0, 68]];   // where the corner flags stand (S-50)
 const CORNER_ARCS = [[0, 0, 0], [105, 0, 1], [105, 68, 2], [0, 68, 3]].map(([x, y, q]) => arcPts(x, y, 1, q * Math.PI / 2, (q + 1) * Math.PI / 2, 10));   // S-49
 const BOXES = [[0, 1], [105, -1]].map(([x0, s]) => ({
   big: [[x0, 13.84], [x0 + s * 16.5, 13.84], [x0 + s * 16.5, 54.16], [x0, 54.16]],
@@ -974,6 +975,7 @@ export class HighlightsRenderer {
     const card = plan.cards.find(k => tSim >= k.t && tSim < k.until);
     items.push({ ref: true, x: rx, y: ry, card, d: cam.p(rx, ry)?.[2] ?? 0 });
     for (const a of this.assistants(st, tSim)) items.push({ ...a, ar: true, d: cam.p(a.x, a.y)?.[2] ?? 0 });
+    items.push(...this.cornerFlags(cam));
     items.sort((a, b) => a.d - b.d);
     // ball trail (reset on every camera cut)
     const bp = cam.p(st.ball[0], st.ball[1], st.ball[2]);
@@ -983,7 +985,8 @@ export class HighlightsRenderer {
     let ballDrawn = false;
     for (const it of items) {
       if (!ballDrawn && it.d > bd) { this.drawBall(cam, st); ballDrawn = true; }
-      if (it.ref) this.drawReferee(cam, it, tSim);
+      if (it.corner != null) this.drawCornerFlag(cam, it, tSim);
+      else if (it.ref) this.drawReferee(cam, it, tSim);
       else if (it.ar) this.drawAssistant(cam, it);
       else if (it.lying) this.drawLying(cam, it);
       else this.drawPlayer(cam, it, st.holder === it.i);
@@ -1333,6 +1336,26 @@ export class HighlightsRenderer {
     const g = GOALS.get(gx);
     for (let i = 0; i < g.net.length; i++) this.line(cam, g.net[i], 1, 'rgba(255,255,255,0.35)');
     this.line(cam, g.frame, 5, '#ffffff');
+  }
+
+  // Corner flags (S-50): one on each corner, sorted in with the players so whoever is nearer the camera covers it. A 1.5 m pole at the players' own
+  // scale (figure()), with the home side's shirt colour on it, stirring a little in the wind. t is match time, so a frame always looks the same.
+  cornerFlags(cam) { return CORNERS.map(([x, y], n) => ({ corner: n, x, y, d: cam.p(x, y)?.[2] ?? 0 })); }
+  drawCornerFlag(cam, it, t = 0) {
+    const p = cam.p(it.x, it.y); if (!p) return;
+    const fg = this.figure(cam, p, it.x, it.y); if (fg.alpha < 0.02) return;
+    const c = this.c, h = fg.h * 0.81, x = p[0], y = p[1], top = y - h, fw = h * 0.34, fh = h * 0.27;
+    if (x < -fw * 2 || x > W + fw * 2 || top > H || y < 0) return;
+    c.save(); c.globalAlpha *= fg.alpha;
+    c.fillStyle = 'rgba(0,0,0,0.35)'; c.beginPath(); c.ellipse(x + h * 0.05, y, h * 0.09, h * 0.03, 0, 0, Math.PI * 2); c.fill();
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    c.strokeStyle = '#f4f4f5'; c.lineWidth = Math.max(2, h * 0.04); c.beginPath(); c.moveTo(x, y); c.lineTo(x, top); c.stroke();
+    const w = k => Math.sin(t * 5 + it.corner * 1.7 - k * 2.4) * fh * 0.14 * k;   // the free end moves most
+    c.beginPath(); c.moveTo(x, top); c.quadraticCurveTo(x + fw * 0.5, top + w(0.5) * 2, x + fw, top + fh * 0.12 + w(1));
+    c.lineTo(x + fw, top + fh * 0.88 + w(1)); c.quadraticCurveTo(x + fw * 0.5, top + fh + w(0.5) * 2, x, top + fh); c.closePath();
+    c.fillStyle = this.hc; c.fill();
+    c.strokeStyle = 'rgba(255,255,255,0.85)'; c.lineWidth = Math.max(1, h * 0.015); c.stroke();   // a light edge, so a green or dark flag still shows on the grass
+    c.restore();
   }
 
   // The shirt number on a player's disc: the league's real number, or for a test match's made-up players the last two digits of the id.

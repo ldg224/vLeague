@@ -449,6 +449,7 @@ export class BroadcastRenderer extends HighlightsRenderer {
     items.push({ ref: true, x: rx, y: ry, card: this.cards.find(k => t >= k.t && t < k.until), pose: this.refPose, d: cam.p(rx, ry)?.[2] ?? 0 });
     for (const a of this.assistants(st, t)) items.push({ ...a, ar: true, d: cam.p(a.x, a.y)?.[2] ?? 0 });
     for (const o of this.fourthOfficial?.(t) || []) items.push({ ...o, ref: true, d: cam.p(o.x, o.y)?.[2] ?? 0 });   // live matches only (live-broadcast.js)
+    items.push(...this.cornerFlags(cam));
     items.sort((a, b) => a.d - b.d);
     // Ball trail: where the ball was over the last 0.3s (worked out from t, so it's the same on every call).
     this.trail = [];
@@ -460,7 +461,8 @@ export class BroadcastRenderer extends HighlightsRenderer {
     let ballDrawn = false;
     for (const it of items) {
       if (!ballDrawn && it.d > bd) { this.drawBall(cam, st); ballDrawn = true; }
-      if (it.ref) this.drawReferee(cam, it, t);
+      if (it.corner != null) this.drawCornerFlag(cam, it, t);
+      else if (it.ref) this.drawReferee(cam, it, t);
       else if (it.ar) this.drawAssistant(cam, it);
       else if (it.lying) this.drawLying(cam, it);
       else this.drawPlayer(cam, it, st.holder === it.i);
