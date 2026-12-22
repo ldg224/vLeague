@@ -3,6 +3,15 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.74.2 (22 Dec 2026)
+Headlines: match videos open first time
+### Fixed
+- Match video: tapping Highlights or Full match while it was still loading left the picture black until the page was reloaded. The one you tapped now opens as soon as it has loaded.
+### Changed
+- Reminder emails use the site's round names, say which match they are about, and give the time line-ups lock.
+
+Database change: none.
+
 ## 1.74.1 (21 Dec 2026)
 Headlines: change formation in a live match with a tap
 ### Fixed
