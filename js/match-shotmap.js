@@ -7,6 +7,7 @@
 //   shotMapClick(target, st) changes st and says whether the click was ours.
 // xG is the engine's own. The engine does not rate shot placement, so xGOT (xG once the shot is on target) is worked out here from where the shot crossed the goal line:
 // a shot in the corners is worth more than one at the keeper. It is an estimate, only for shots on target (as FotMob), and shows as "–" for the rest.
+import { plink } from './player-link.js';
 import { esc } from './member.js';
 
 const HALF = 52.5, GOAL_W = 7.32, GOAL_H = 2.44, MID = 34;
@@ -118,7 +119,7 @@ export function shotMapCard(fx, file, ctx, st) {
   }).join('');
   // The picked shot: a ring round it and a line to where it crossed the goal line.
   const ring = sel ? `${trail(sel, sel.home ? 0 : 105)}<circle class="sm-ring${sel.result === 'goal' ? ' is-goal' : ''}" cx="${sel.X.toFixed(2)}" cy="${sel.Y.toFixed(2)}" r="${(radius(sel) + 1.3).toFixed(2)}"/>` : '';
-  const who = sel ? `${ctx.crest(ctx.team(sel.team), 28)}<b>${esc(nameOf(sel) || ctx.club(sel.team)?.short_name || ctx.team(sel.team).name)}</b>` : '';
+  const who = sel ? `${ctx.crest(ctx.team(sel.team), 28)}<b>${nameOf(sel) ? plink(sel.e.player, esc(nameOf(sel))) : esc(ctx.club(sel.team)?.short_name || ctx.team(sel.team).name)}</b>` : '';
   const head = sel ? `<div class="sm-pick"><span class="sm-who">${who}</span><span class="sm-step"><button type="button" class="sm-arrow" data-sm-step="-1" aria-label="Previous shot"${idx <= 0 ? ' disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button><b>${esc(sel.minute)}′</b><button type="button" class="sm-arrow" data-sm-step="1" aria-label="Next shot"${idx >= list.length - 1 ? ' disabled' : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button></span></div>
       <div class="sm-detail"><dl class="sm-facts"><div><dt>Shot type</dt><dd>${esc(sel.type)}</dd></div><div><dt>Situation</dt><dd>${esc(sel.situation)}</dd></div><div><dt>Result</dt><dd>${esc(resultText(sel))}</dd></div></dl>
       <div class="sm-xg">${mouth(sel)}<div><b>${f2(sel.xg)}</b><span>xG</span></div><div><b>${f2(sel.xgot)}</b><span>xGOT</span></div></div></div>` : '';

@@ -4,6 +4,7 @@
 //   3. Open voting for the 5 until a time (managers vote, never for their own club; the tally stays hidden until it ends).
 //   4. Results: the tally, the winner, and an Instagram caption to copy.
 // Everything is one row in gotw_rounds (supabase/migrations/0057_goal_of_week.sql); each Yes / No is saved as it is made, so the office can stop and come back.
+import { plink } from './player-link.js';
 import { goalMoments, shortlist, describe, freshNames } from './goal-wow.js';
 import { loadMatchFile } from './match-file.js';
 import { ClipStage, recordClip, recordReel } from './goal-clip.js';
@@ -104,7 +105,7 @@ export async function mountGotw({ db, esc, explain, clubs, season, deadlines }) 
     draw();
   }
 
-  const who = m => `${esc(m.scorerName || 'Unknown')} <span>${esc(nameOf(m.team))}</span>`;
+  const who = m => `${plink(m.scorer, esc(m.scorerName || 'Unknown'))} <span>${esc(nameOf(m.team))}</span>`;
   const fixLine = m => `${esc(nameOf(m.home))} v ${esc(nameOf(m.away))}, ${m.minute}′`;
 
   function drawSwipe() {
@@ -156,7 +157,7 @@ export async function mountGotw({ db, esc, explain, clubs, season, deadlines }) 
       <div class="nw-actions">${left.length ? '<button class="btn ghost" id="gw-again" type="button">Look at the No pile again</button>' : ''}<button class="btn ghost" id="gw-all" type="button">Show all ${c.length} again</button><button class="btn ghost" id="gw-reset" type="button">Reset this week</button></div>
       ${yes.length ? `<p class="nw-note">Voting happens on WhatsApp. “Instagram clip” is a 1080 × 1920 video for Reels and Stories; “16:9” is the wide clip. Mark the vote’s winner with “Make winner”.</p>
       <div class="nw-actions"><button class="btn" id="gw-all-ig" type="button">Download all ${yes.length} Instagram clips</button><button class="btn ghost" id="gw-all-dl" type="button">Download all ${yes.length} as one wide video</button></div><p class="nw-msg" role="status"></p>` : ''}</section>
-      ${win ? `<section class="nw-card gw-win"><h2>Winner: ${esc(win.scorerName)}</h2>
+      ${win ? `<section class="nw-card gw-win"><h2>Winner: ${plink(win.scorer, esc(win.scorerName))}</h2>
         <p class="nw-note">${esc(nameOf(win.team))}, ${fixLine(win)}. The winner’s video has the vLeague intro, the goal with its details and a GOAL flash, and the address at the end (about 9 seconds).</p>
         ${made?.key === win.key ? `<video class="gw-prev" src="${made.url}" controls playsinline loop></video>` : ''}
         <div class="nw-actions"><button class="btn" id="gw-win-make" type="button">${made?.key === win.key ? 'Record it again' : 'Make the winner’s Instagram video'}</button>${made?.key === win.key ? '<button class="btn" id="gw-win-save" type="button">Download</button>' : ''}</div>

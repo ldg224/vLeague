@@ -5,6 +5,7 @@
 // Each tab has its own address (match.html?id=7#lineup). The tab cards arrive card by card (WR-32 onwards); until then a tab says so.
 // Spoiler-free mode: a result, the scorers and the red cards stay out of the header until the viewer chooses "Show".
 // Localhost only, to look at it without signing in: match.html?id=...&preview&mine=TUR&theme=light
+import { plink, nameLinker } from './player-link.js';
 import { tag } from './preseason.js';
 import { chrome, esc, clubs, crestUrl } from './member.js';
 import { currentUser, myProfile } from './auth.js';
@@ -193,9 +194,9 @@ function start() {
       .sort((a, b) => a.t - b.t);
     // One line per scorer with every minute after the name (Grimaldo 53′ (p), 71′), as FotMob does.
     const lines = list => {
-      const by = new Map();
+      const by = new Map(), ids = new Map(list.map(g => [g.scorer_name || 'Goal', g.scorer]));
       for (const g of list) { const k = g.scorer_name || 'Goal'; (by.get(k) || by.set(k, []).get(k)).push(`${g.minute}′${g.own_goal ? ' (og)' : g.pen ? ' (p)' : ''}`); }
-      return [...by].map(([name, mins]) => `<li>${esc(name)} <small>${esc(mins.join(', '))}</small></li>`).join('');
+      return [...by].map(([name, mins]) => `<li>${plink(ids.get(name), esc(name))} <small>${esc(mins.join(', '))}</small></li>`).join('');
     };
     return `<div class="mh-scorers"><ul class="is-home">${lines(side(fx.home))}</ul><span class="mh-ball">${goalMark()}</span><ul class="is-away">${lines(side(fx.away))}</ul></div>`;
   };
@@ -252,7 +253,7 @@ function start() {
     if (tab === 'preview') {
       const form = formCard(season, fx, { club, team, crest, hide: sctx.hide, url: matchUrl }, s.now);
       formHidden = form.hidden;
-      extra = insightsCard(insights(season, fx, { club, hide: sctx.hide, now: s.now, sheets, history }), { team, crest, accent: acc });
+      extra = insightsCard(insights(season, fx, { club, hide: sctx.hide, now: s.now, sheets, history }), { team, crest, accent: acc, link: nameLinker(season.players) });
       main = `${lineups ? lineupCard(lineups, lctx()) : '<section class="lg-card mh-soon"><p class="empty">Loading the line-ups…</p></section>'}${form.html}`;
     } else if (tab === 'facts') {
       if (s.hid) main = `<section class="lg-card mh-soon"><p class="empty">Results hidden · <button type="button" data-reveal>Show</button></p></section>`;

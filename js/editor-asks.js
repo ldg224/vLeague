@@ -1,6 +1,8 @@
 // Editor -> League bot (S-60, migration 0146): every question managers asked the league bot and what it said, newest first, so weak answers can be found.
 // Reads only; the ask function writes the log.
 //   asksView() -> the tab's shell;  mountAsks({ db, esc, explain, clubs }) -> fills it in
+import { nameLinker } from './player-link.js';
+import { loadPlayers } from './players-data.js';
 import { format } from './ask.js';
 
 const PAGE = 50;
@@ -11,6 +13,7 @@ export async function mountAsks({ db, esc, explain, clubs = [] }) {
   const root = document.getElementById('ask-ed');
   if (!root) return;
   const c = await db();
+  const link = nameLinker(await loadPlayers().catch(() => []));
   let rows = [], total = 0, club = '';
   const nameOf = code => (code ? clubs.find(x => x.code === code)?.name || code : 'League office');
 
@@ -25,7 +28,7 @@ export async function mountAsks({ db, esc, explain, clubs = [] }) {
   };
   const row = r => `<li class="ak-row"><p class="su-sub">${esc(nameOf(r.club))} · ${when(r.asked_at)}${r.ms ? ` · ${(r.ms / 1000).toFixed(1)} s` : ''}</p>
       <p class="ak-q">${esc(r.question)}</p>
-      <div class="ak-a">${r.answer ? format(r.answer) : `<p><span class="ed-pill warn">${r.blocked ? 'Blocked' : 'No answer'}</span> ${esc(r.error || '')}</p>`}</div></li>`;
+      <div class="ak-a">${r.answer ? link(format(r.answer)) : `<p><span class="ed-pill warn">${r.blocked ? 'Blocked' : 'No answer'}</span> ${esc(r.error || '')}</p>`}</div></li>`;
   const draw = (msg = '') => {
     root.innerHTML = `<section class="nw-card su-card"><h2>Questions <span class="ed-count-dim">${total}</span></h2>
       <p class="quiet">What managers asked the league bot and what it said, newest first. Only the office sees this. Saved from 24 December 2026.</p>

@@ -10,6 +10,7 @@
 //   misses() -> Map id -> { reason, round } (suspended for that round, still free to pick for others), byId, club,
 //   kits() -> { field, gk } chest pictures, formOf(id) -> { avg, apps } | null, changed() -> saves and redraws the team sheet form,
 //   gap(slot) -> why a copied spot is empty, or nothing (S-46) }.
+import { plink, statsBtn } from './player-link.js';
 import { esc } from './member.js';
 import { portrait } from './portrait.js';
 import { FORMATIONS, spotsOf, nameShape, cleanShape, SHAPE_AREA, BANDS, reshape, autoLineup } from './pitch.js';
@@ -124,7 +125,7 @@ export function mountXI(dlg, ctx) {
   function drawNote() {
     const advice = msg ? [] : checks(outfield());
     $('#xb-note').innerHTML = msg ? `<b class="xb-bad">${esc(msg)}</b>`
-      : sel?.slot ? `Changing <b>${esc(surname(byId.get(String(S().lineup[sel.slot]))?.name || sel.slot))}</b>. Tap a player in the squad, or a teammate on the pitch to swap.`
+      : sel?.slot ? `Changing <b>${plink(S().lineup[sel.slot], esc(surname(byId.get(String(S().lineup[sel.slot]))?.name || sel.slot)))}</b>. Tap a player in the squad, or a teammate on the pitch to swap.`
       : advice.length ? advice.slice(0, 2).map(a => `<span class="xb-tip">${esc(a.text)}</span>`).join('')
       : 'Where each player lines up. In a match the whole shape moves with the ball. <b>Tap</b> a player to change him, <b>drag</b> him to move his spot.';
   }
@@ -140,8 +141,8 @@ export function mountXI(dlg, ctx) {
     const want = sel?.slot ? wantOf(sel.slot) : null, cur = sel?.slot ? String(S().lineup[sel.slot] || '') : '';
     const selP = cur ? byId.get(cur) : null, role = sel?.slot ? roleOf(spotsNow()[sel.slot].x, spotsNow()[sel.slot].y, spotsNow()[sel.slot].line) : '';
     $('#xb-sq-head').innerHTML = (sel?.slot
-      ? `<div class="xb-picking"><span><b>${selP ? `Changing ${esc(surname(selP.name))}` : 'Filling the spot'}</b> · ${esc(sel.slot === 'GK' ? 'GK' : role)}<small>Tap a player to put him in.</small></span><button type="button" class="xb-link" data-xb-cancel>Cancel</button></div>`
-      : sel?.player ? `<div class="xb-picking"><span><b>Moving ${esc(surname(byId.get(sel.player)?.name))}</b><small>Tap a spot on the pitch to put him there.</small></span><button type="button" class="xb-link" data-xb-cancel>Cancel</button></div>`
+      ? `<div class="xb-picking"><span><b>${selP ? `Changing ${plink(selP.id, esc(surname(selP.name)))}` : 'Filling the spot'}</b> · ${esc(sel.slot === 'GK' ? 'GK' : role)}<small>Tap a player to put him in.</small></span><button type="button" class="xb-link" data-xb-cancel>Cancel</button></div>`
+      : sel?.player ? `<div class="xb-picking"><span><b>Moving ${plink(sel.player, esc(surname(byId.get(sel.player)?.name)))}</b><small>Tap a spot on the pitch to put him there.</small></span><button type="button" class="xb-link" data-xb-cancel>Cancel</button></div>`
       : `<h3>Squad <span>${squad.length} players</span></h3>`)
       + `<div class="xb-chips" role="radiogroup" aria-label="Show">${['ALL', 'GK', 'DEF', 'MID', 'FWD'].map(k => `<button type="button" role="radio" data-xb-filter="${k}" aria-checked="${filter === k}">${k === 'ALL' ? 'All' : k}</button>`).join('')}</div>`;
     const misses = ctx.misses(), can = new Set(ctx.fit().map(p => String(p.id)));
@@ -150,9 +151,9 @@ export function mountXI(dlg, ctx) {
       const id = String(p.id), ban = misses.get(id), slot = slotOf(id), fits = want && p.position === want && !slot && can.has(id);
       const pill = !can.has(id) ? `<span class="xb-pill ban" title="${esc(ban?.reason || '')}">Banned</span>` : slot ? `<span class="xb-pill on${p.position !== wantOf(slot) ? ' oop' : ''}">${esc(slot)}</span>` : '<span class="xb-pill">Bench</span>';
       const n = v => `<span class="xb-num ${v >= 7 ? 'hi' : v < 5 ? 'lo' : ''}">${esc(v)}</span>`;
-      return `<li><button type="button" class="xb-row${fits ? ' fit' : ''}${sel?.player === id ? ' sel' : ''}" data-pl="${esc(id)}">
+      return `<li class="has-ps"><button type="button" class="xb-row${fits ? ' fit' : ''}${sel?.player === id ? ' sel' : ''}" data-pl="${esc(id)}">
         <span class="xb-who"><span class="xb-face">${face(p, p.position === 'GK')}</span><span><b>${esc(p.name)}</b><small>${p.number != null && p.number !== '' ? `#${esc(p.number)} · ` : ''}${esc(p.position)}<span class="xb-ad"> · ATT ${esc(p.offense)} · DEF ${esc(p.defense)}</span>${ban ? ` · Misses ${esc(ban.round)}: ${esc(ban.reason)}` : fits ? ' · Fits' : ''}</small></span></span>
-        ${n(p.offense)}${n(p.defense)}<span class="xb-form">${formBadge(id, 'xb-fb') || '<span class="xb-none">–</span>'}</span>${pill}</button></li>`;
+        ${n(p.offense)}${n(p.defense)}<span class="xb-form">${formBadge(id, 'xb-fb') || '<span class="xb-none">–</span>'}</span>${pill}</button>${statsBtn(id, p.name)}</li>`;
     };
     let html;
     if (want) {

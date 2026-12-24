@@ -15,7 +15,7 @@ import { crest, useClubs } from './places.js';
 import { paint } from './paint.js';
 import { icon } from './icons.js';
 import { portrait } from './portrait.js';
-import { plink } from './player-link.js';
+import { plink, statsBtn } from './player-link.js';
 import { loadPlayers, forgetPlayers } from './players-data.js';
 import { moveStatus, waitsFor, waitsBecause, FINALS, POSITIONS, POS_NAME, NEED, money, bill, rulesFrom, rosterOf, check, after, need, windowText, windowReason, windowFromSettings, keepPicks, tradeView, fairness, when, projectedPoints, penaltyChange, LADDER, pts, DEFAULT_LIMIT, squadAfter, withFees, releaseFee, FEE_PCT } from './office-model.js';
 import { sortRows, clickSort, sortHead, sortBar } from './sort-table.js';
@@ -261,7 +261,7 @@ function squadTab() {
     if (ui.confirm?.kind === 'release' && ui.confirm.id === p.id) {
       const fee = over ? releaseFee(p) : 0, a = after({ squad: mine, cap: cap(), out: [p], fee, rec: recOf(S.my) });
       const feeLine = over ? `<span class="of-pen">You have no free releases left this season, so this one costs a release fee of ${money(fee)} (${FEE_PCT}% of his ${money(p.value)} wage). It stays on your wage bill for the rest of the season, and only the league office can clear it.</span> ` : '';
-      return { p, on: true, below: confirmBody(`rel-${p.id}`, `Release ${esc(p.name)}?`,
+      return { p, on: true, below: confirmBody(`rel-${p.id}`, `Release ${plink(p.id, esc(p.name))}?`,
         `${q ? 'A round is being played, so this waits and goes through when it ends (checked again then). After that he' : 'He'} becomes a free agent, and you can’t sign him back this season. ${feeLine}Your wage bill goes to <b>${money(a.bill)}</b>, ${a.over ? `<b class="of-over">${money(a.bill - cap())} over the cap</b>` : `<b>${money(a.room)}</b> room`}. ${penaltyLine(bill(mine), a.bill)}${over ? '' : `${r.left - 1} free release${r.left - 1 === 1 ? '' : 's'} left this season after this.`}`,
         q ? (over ? 'Queue the release and fee' : 'Queue the release') : (over ? 'Release and pay the fee' : 'Release player'), `data-of="release" data-id="${esc(p.id)}"`) };
     }
@@ -284,14 +284,15 @@ function squadTab() {
 function queueCard() {
   const all = S.st?.queue || [];
   if (!all.length) return '';
-  const what = x => {
-    if (x.kind === 'release') return `Release ${esc(x.player?.name || 'a player')}`;
-    if (x.kind === 'sign') return `Sign ${esc(x.player?.name || 'a player')}`;
+  const what = (x, link = plink) => {   // link: how a name is written; the button's label takes plain names
+    const nm = p => (p ? link(p.id, esc(p.name)) : 'a player');
+    if (x.kind === 'release') return `Release ${nm(x.player)}`;
+    if (x.kind === 'sign') return `Sign ${nm(x.player)}`;
     const mine = x.from_club === S.my, give = mine ? x.give : x.get, get = mine ? x.get : x.give;
-    return `Trade with ${esc(clubName(mine ? x.to_club : x.from_club))}: ${esc((give || []).map(p => p.name).join(', ') || 'nobody')} for ${esc((get || []).map(p => p.name).join(', ') || 'nobody')}`;
+    return `Trade with ${esc(clubName(mine ? x.to_club : x.from_club))}: ${(give || []).map(nm).join(', ') || 'nobody'} for ${(get || []).map(nm).join(', ') || 'nobody'}`;
   };
   const row = x => `<li class="of-q is-${esc(x.status)}"><span>${what(x)}<small>${x.status === 'queued' ? `Goes through when ${waitsFor(statusOf(x.kind))}` : x.status === 'done' ? 'Went through' : x.status === 'failed' ? `Didn’t go through: ${esc(x.note || '')}` : 'Taken back'}</small></span>
-      ${x.status === 'queued' ? btn('Take back', `data-of="qcancel" data-id="${x.id}"`, { quiet: true, label: `Take back: ${what(x)}` }) : ''}${errAt(`q-${x.id}`)}</li>`;
+      ${x.status === 'queued' ? btn('Take back', `data-of="qcancel" data-id="${x.id}"`, { quiet: true, label: `Take back: ${what(x, (_, t) => t)}` }) : ''}${errAt(`q-${x.id}`)}</li>`;
   const waitingNow = all.filter(x => x.status === 'queued'), recent = all.filter(x => x.status !== 'queued').slice(0, 4);
   return `<section class="lg-card of-queue-card"><div class="lg-card-head"><h2>Waiting moves</h2><span class="of-meta">${waitingNow.length}</span></div>
       <ul class="of-qlist">${waitingNow.map(row).join('') || '<li class="of-none">Nothing waiting.</li>'}</ul>
@@ -310,7 +311,7 @@ function feesCard() {
   if (!list.length) return '';
   const total = list.reduce((t, f) => t + Number(f.fee), 0);
   return `<section class="lg-card of-fees-card"><div class="lg-card-head"><h2>Release fees</h2><span class="of-meta">${money(total)} on your bill</span></div>
-      <ul class="of-fees">${list.map(f => `<li><span><b>${esc(playerById(f.player)?.name || f.player)}</b><small>Released ${esc(when(f.created_at))} · ${FEE_PCT}% of ${money(f.wage)}</small></span><b>${money(f.fee)}</b></li>`).join('')}</ul>
+      <ul class="of-fees">${list.map(f => `<li><span><b>${plink(playerById(f.player)?.id, esc(playerById(f.player)?.name || f.player))}</b><small>Released ${esc(when(f.created_at))} · ${FEE_PCT}% of ${money(f.wage)}</small></span><b>${money(f.fee)}</b></li>`).join('')}</ul>
       <p class="of-hint">${icon('lock')}<span>They stay on your wage bill for the rest of the season. Only the league office can clear them.</span></p></section>`;
 }
 
@@ -357,7 +358,7 @@ function marketTab() {
   const rows = sortRows(list, levelsFor('market'), colsFor('market')).map(p => {
     if (ui.confirm?.kind === 'sign' && ui.confirm.id === p.id) {
       const a = after({ squad: mine, cap: cap(), inn: [p], rec: recOf(S.my) });
-      return { p, on: true, below: confirmBody(`sign-${p.id}`, `Sign ${esc(p.name)}?`,
+      return { p, on: true, below: confirmBody(`sign-${p.id}`, `Sign ${plink(p.id, esc(p.name))}?`,
         `${q ? `${waitsBecause(statusOf('sign'), friendlyOn())}, so this waits and goes through when ${waitsFor(statusOf('sign'), friendlyOn())}, if he is still a free agent then (first come, first served). ` : ''}His wage is ${money(p.value)}. ${q && outs.length + ins.length ? 'Counting your other waiting moves, your' : 'Your'} wage bill goes to <b>${money(a.bill)}</b>, ${a.over ? `<b class="of-over">${money(a.bill - cap())} over the cap</b>` : `<b>${money(a.room)}</b> room left`}. ${penaltyLine(bill(squadOf(S.my)), a.bill)}`,
         q ? 'Queue the signing' : 'Sign player', `data-of="sign" data-id="${esc(p.id)}"`) };
     }
@@ -401,10 +402,10 @@ function marketHint(mine, waitingMoves = 0) {
 }
 
 // ---------------------------------------------------------------- Trade
-const pickRow = (p, side, on) => `<li><button type="button" class="of-pick${on ? ' on' : ''}" data-of="pick" data-side="${side}" data-id="${esc(p.id)}" aria-pressed="${on}">
+const pickRow = (p, side, on) => `<li class="has-ps"><button type="button" class="of-pick${on ? ' on' : ''}" data-of="pick" data-side="${side}" data-id="${esc(p.id)}" aria-pressed="${on}">
     <span class="of-tick">${icon('check')}</span>${face(p, 30)}
     <span class="of-who"><b>${esc(p.name)}</b><small>${pos(p)}<span>OVR ${overall(p).toFixed(1)}</span></small></span>
-    <span class="of-wage">${money(p.value)}</span></button></li>`;
+    <span class="of-wage">${money(p.value)}</span></button>${statsBtn(p.id, p.name)}</li>`;
 const pickList = (list, side, chosen) => `<ul class="of-picks">${POSITIONS.map(ps => {
   const l = list.filter(p => p.position === ps).sort((a, b) => b.value - a.value);
   return l.length ? `<li class="of-strip pos-${ps}"><h4>${POS_NAME[ps]}</h4><span>${l.length}</span></li>${l.map(p => pickRow(p, side, chosen.includes(p.id))).join('')}` : '';
@@ -427,7 +428,7 @@ function meter(tv, other) {
 
 function offerRow(o, dir) {
   const other = dir === 'in' ? o.from_club : o.to_club;
-  const names = list => list.length ? list.map(p => `<span>${esc(p.name)} <small>${money(p.wage)}</small></span>`).join('') : '<small>nobody</small>';
+  const names = list => list.length ? list.map(p => `<span>${plink(p.id, esc(p.name))} <small>${money(p.wage)}</small></span>`).join('') : '<small>nobody</small>';
   const sum = list => list.reduce((t, p) => t + Number(p.wage || 0), 0);
   const youGet = dir === 'in' ? o.give : o.get, youGive = dir === 'in' ? o.get : o.give;
   const w = null, q = waiting('trade'), key = `offer-${o.id}`;   // 0093: offers work any time; an accepted trade waits for the window when it isn't open
@@ -511,7 +512,7 @@ function clubsTab() {
 
 // ---------------------------------------------------------------- History
 function moveRow(m) {
-  const names = ids => (ids || []).map(id => `<b>${esc(playerById(id)?.name || id)}</b>`).join(', ');
+  const names = ids => (ids || []).map(id => `<b>${plink(playerById(id)?.id, esc(playerById(id)?.name || id))}</b>`).join(', ');
   const kind = { release: ['user-minus', 'Released'], sign: ['user-plus', 'Signed'], trade: ['arrow-left-right', 'Trade'] }[m.kind] || ['arrow-left-right', m.kind];
   const club = code => `<span class="of-mclub">${esc(clubName(code))}</span>`;
   const text = m.kind === 'release' ? `${club(m.club)} released ${names(m.players_out)}`

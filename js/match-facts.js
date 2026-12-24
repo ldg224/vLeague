@@ -97,15 +97,15 @@ function events(fx, file, ctx) {
     if (e.type === 'goal') {
       const own = e.own_goal, side = e.team === fx.home ? 'home' : 'away', s = shots.get(e.shot), pen = s?.subtype === 'penalty';
       const assist = !own && e.assist ? `Assist: ${surname(nameOf(file, e.assist))}` : '';
-      list.push({ t: e.t, minute: e.minute, side, icon: own ? 'own' : 'ball', pid: e.scorer, who: nameOf(file, e.scorer), sub: [Array.isArray(e.score) ? `${e.score[0]} – ${e.score[1]}` : '', own ? 'Own goal' : pen ? 'Penalty' : '', assist].filter(Boolean).join(' · '), goal: true });
+      list.push({ t: e.t, minute: e.minute, side, icon: own ? 'own' : 'ball', pid: e.scorer, who: nameOf(file, e.scorer), sub: [Array.isArray(e.score) ? `${e.score[0]} – ${e.score[1]}` : '', own ? 'Own goal' : pen ? 'Penalty' : '', assist].filter(Boolean).join(' · '), goal: true, also: assist ? e.assist : null });
     } else if (e.type === 'shot' && e.subtype === 'penalty' && (e.outcome === 'saved' || e.outcome === 'off_target')) {   // a penalty that did not go in (one that hit the post has its own row)
-      list.push({ t: e.t, minute: e.minute, side: e.team === fx.home ? 'home' : 'away', icon: 'miss', pid: e.player, who: nameOf(file, e.player), sub: e.outcome === 'saved' ? (k => (k ? `Penalty saved by ${surname(nameOf(file, k))}` : 'Penalty saved'))(penaltySaver(file.events, i)) : 'Penalty missed' });
+      list.push({ t: e.t, minute: e.minute, side: e.team === fx.home ? 'home' : 'away', icon: 'miss', pid: e.player, who: nameOf(file, e.player), sub: e.outcome === 'saved' ? (k => (k ? `Penalty saved by ${surname(nameOf(file, k))}` : 'Penalty saved'))(penaltySaver(file.events, i)) : 'Penalty missed', also: e.outcome === 'saved' ? penaltySaver(file.events, i) : null });
     } else if (e.type === 'card') {
       const red = e.card !== 'yellow';
       list.push({ t: e.t, minute: e.minute, side: e.team === fx.home ? 'home' : 'away', icon: red ? 'red' : 'yellow', pid: e.player, who: nameOf(file, e.player), sub: e.card === 'second_yellow' ? 'Second yellow card' : red ? 'Red card' : 'Yellow card' });
     } else if (e.type === 'substitution') {   // the backup keeper on when the keeper is sent off, or fresh legs before extra time (S-52)
       const why = e.reason === 'keeper_sent_off' ? ' (keeper sent off)' : '';
-      list.push({ t: e.t, minute: e.minute, side: e.team === fx.home ? 'home' : 'away', icon: 'sub', pid: e.player, who: nameOf(file, e.player), sub: `On for ${surname(nameOf(file, e.off))}${why}` });
+      list.push({ t: e.t, minute: e.minute, side: e.team === fx.home ? 'home' : 'away', icon: 'sub', pid: e.player, who: nameOf(file, e.player), sub: `On for ${surname(nameOf(file, e.off))}${why}`, also: e.off });
     } else if (e.type === 'var' && e.end_t <= ctx.horizon) {   // a VAR check, once its decision is given (9 Dec 2026)
       const why = { offside: 'possible offside', penalty: 'possible penalty', foul: 'possible foul', handball: 'possible handball' }[e.check] || 'check';
       const said = { goal_stands: 'goal stands', no_goal: 'no goal', penalty: 'penalty given', no_penalty: 'no penalty' }[e.decision] || 'decision made';
@@ -133,9 +133,11 @@ function events(fx, file, ctx) {
   const ic = { ball: goalMark(), own: redBallMark('Own goal'), miss: penMissMark(), yellow: cardMark('yellow'), red: cardMark('red'), wood: icon('map-pin'), sub: subMark(true), var: '<span class="mk mk-var" role="img" aria-label="VAR check">VAR</span>' };
   const byPlayer = new Map((ctx.players || []).map(p => [String(p.id), p]));
   const face = it => { const p = byPlayer.get(String(it.pid)); return p ? `<span class="ev-face">${portrait(p, ctx.club(p.team), undefined, true)}</span>` : ''; };
+  // The second line, with the other player it names (the assist, the keeper, who went off) linked too.
+  const second = it => { const s = esc(it.sub), n = it.also != null ? esc(surname(nameOf(file, it.also))) : ''; return n ? s.replace(n, () => plink(it.also, n)) : s; };
   const row = it => it.divider
     ? `<li class="ev-div${it.strong ? ' is-strong' : ''}"><span>${esc(it.divider)}</span></li>`
-    : `<li class="ev-row is-${it.side}${it.goal ? ' is-goal' : ''}"><div class="ev-text">${face(it)}<span class="ev-tx">${it.who ? `<b>${plink(it.pid, esc(it.who))}</b>` : ''}${it.sub ? `<small>${esc(it.sub)}</small>` : ''}</span></div>`
+    : `<li class="ev-row is-${it.side}${it.goal ? ' is-goal' : ''}"><div class="ev-text">${face(it)}<span class="ev-tx">${it.who ? `<b>${plink(it.pid, esc(it.who))}</b>` : ''}${it.sub ? `<small>${second(it)}</small>` : ''}</span></div>`
       + `<span class="ev-badge">${it.minute === '' ? 'Pen' : `${esc(it.minute)}′`}</span><span class="ev-ic">${ic[it.icon]}</span></li>`;
   return list.length ? `<ol class="ev-list" aria-label="Match events">${list.map(row).join('')}</ol>` : '<p class="ev-none">No goals, cards or other events yet.</p>';
 }

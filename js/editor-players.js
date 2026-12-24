@@ -1,6 +1,7 @@
 // Editor → Players. The league's players: generate a pool, paste a list, edit in place.
 // Generated players are free agents (no club); the office deals them to clubs in the Draft.
 // The database checks everything again (supabase/migrations/0008_players.sql); this page only asks.
+import { statsBtn } from './player-link.js';
 import { generate, namer, rate, playerValue, numbersFor, lookFromName, POSITIONS, MAX_TOTAL } from './names.js';
 import { forgetPlayers } from './players-data.js';
 import { portrait, LOOKS } from './portrait.js';
@@ -94,7 +95,7 @@ export async function mountPlayers(ctx) {
       <td class="pl-value">${money(p.value)}</td>
       <td><select data-f="look" aria-label="Look">${p.look ? '' : '<option value="" selected>Not set</option>'}${lookOpts(p.look)}</select></td>
       <td><select data-f="club" aria-label="Club">${clubOpts(p.club)}</select></td>
-      <td class="pl-row-act"><button class="btn ghost small" type="button" data-act="remove">Remove</button>
+      <td class="pl-row-act">${statsBtn(p.id, p.name)}<button class="btn ghost small" type="button" data-act="remove">Remove</button>
         <span class="ed-confirm" hidden><button class="btn small" type="button" data-act="remove-yes">Remove ${esc(p.name)}</button>
         <button class="btn ghost small" type="button" data-act="remove-no">Keep</button></span></td></tr>`).join('');
     return `<section class="pl-list">

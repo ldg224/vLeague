@@ -6,6 +6,7 @@
 // the round's look (Classic, Finals, Grand Final, Christmas, Derby...) and the two clubs' colours (0.35).
 // Everything shown is cut off at "now" in the match, so a live match never gives away what hasn't happened yet.
 // Works for guests too (the match file is readable by anyone once the match has kicked off).
+import { plink } from './player-link.js';
 import { chrome, esc, clubs } from './member.js';
 import { currentUser, myProfile, db } from './auth.js';
 import { paintClub } from './shell.js';
@@ -134,14 +135,15 @@ async function run() {
   let wear = matchKits(kitsAll, fx.home, fx.away, { [fx.home]: clubColour(fx.home), [fx.away]: clubColour(fx.away) }, kitPicks());
   const kitColour = code => (code === fx.home ? wear.home.field?.main : code === fx.away ? wear.away.field?.main : null) || clubColour(code);
   const sameColour = (x, y) => !!x && !!y && String(x).toLowerCase() === String(y).toLowerCase();
-  const pitchKit = { colour: code => kitColour(code), label: code => fullNameOf(teamOf(season, code)), shirt: id => shirt(id) };
+  const pitchKit = { link: (id, html) => lk(id, html), colour: code => kitColour(code), label: code => fullNameOf(teamOf(season, code)), shirt: id => shirt(id) };
   const sides = () => { const h = kitColour(fx.home), a = kitColour(fx.away); return h ? ` style="--hc:${esc(h)};${a && !sameColour(h, a) ? `--ac:${esc(a)}` : ''}"` : ''; };
+  const lk = (id, html) => (fx.test ? html : plink(id, html));   // a test match has made-up players, with no stats to open
   function head() {
     const now = new Date(), k = kickoff(fx), s = st(), sc = shownScore(fx, season, now), h = home(), a = away(), sd = stadium();
     const state = s === 'live' ? `<span class="live"><span class="dot"></span>${liveMinute(fx, season, now)}'</span>` : { ft: 'Full time', upcoming: 'Upcoming', awaiting: 'Kicking off', postponed: 'Postponed', tba: 'Date to be confirmed' }[s];
     const score = sc ? `<strong class="${s === 'live' ? 'is-live' : ''}">${sc.home}<i>–</i>${sc.away}</strong>` : `<strong class="ko">${k ? esc(fmtTime(k)) : 'TBA'}</strong>`;
     const goals = side => (data ? eventsTo(horizon()).filter(e => e.type === 'goal' && (e.counts_at ?? e.t) <= horizon() && e.team === side   /* B-51: own goals included, their team is the side they count for */) : (fx.result?.goals || []).filter(g => g.team === side &&(s === 'ft' || g.t <= horizon())))
-      .map(g => `<li>${esc(data ? data.byId[g.scorer]?.name || '' : g.scorer_name || '')}${g.own_goal ? ' (og)' : ''} <small>${esc(g.minute)}'</small></li>`).join('');
+      .map(g => `<li>${lk(g.scorer, esc(data ? data.byId[g.scorer]?.name || '' : g.scorer_name || ''))}${g.own_goal ? ' (og)' : ''} <small>${esc(g.minute)}'</small></li>`).join('');
     return `<section class="gc-head"><h1 class="sr-only" tabindex="-1">${esc(fullNameOf(h))} v ${esc(fullNameOf(a))}</h1>${fx.test ? '<div class="gc-test" role="note"><b>TEST MATCH</b><span>Made-up players. Not part of the season.</span></div>' : ''}${scoreboard({ fx, season, look: lookInfo(season, fx), h: fullNameOf(h), a: fullNameOf(a), hColour: kitColour(fx.home), aColour: kitColour(fx.away),
       crests: [crest(h, 64), crest(a, 64)], score, state, goals: [goals(fx.home), goals(fx.away)],
       meta: `${k ? `${esc(day(k, now))}, ${esc(fmtTime(k))}` : ''}${sd ? ` · ${esc(sd)}` : ''}` })}</section>`;
@@ -177,7 +179,7 @@ async function run() {
     const avg = pid => { const a = played[pid]; return a ? { value: (a.sum / a.n).toFixed(1), n: a.n } : null; };
     const avgCls = v => (v >= 7 ? 'r-hi' : v < 6 ? 'r-lo' : 'r-mid');
     const avgChip = pid => { const a = avg(pid); return a ? `<span class="rating ${avgCls(Number(a.value))}" title="Average rating over ${a.n} game${a.n === 1 ? '' : 's'}">${a.value}</span>` : '<span class="rating r-na" title="Hasn’t played yet">N/A</span>'; };
-    const lu = x => (x.items.length ? `<ol class="gc-lu">${x.items.map(p => `<li><span class="pos">${esc(p.position)}</span><span class="nm">${shirtHtml(p.id)}${esc(p.name)}${x.captain === p.id ? ' <small>(c)</small>' : ''}</span>${avgChip(p.id)}</li>`).join('')}</ol>` : '<p class="quiet">Line-up not locked yet.</p>');
+    const lu = x => (x.items.length ? `<ol class="gc-lu">${x.items.map(p => `<li><span class="pos">${esc(p.position)}</span><span class="nm">${shirtHtml(p.id)}${lk(p.id, esc(p.name))}${x.captain === p.id ? ' <small>(c)</small>' : ''}</span>${avgChip(p.id)}</li>`).join('')}</ol>` : '<p class="quiet">Line-up not locked yet.</p>');
     const hx = lineup(fx.home), ax = lineup(fx.away);
     for (const x of [hx, ax]) x.rating = pid => { const a = avg(pid); return a ? { value: a.value, cls: avgCls(Number(a.value)) } : { value: 'N/A', cls: 'r-na' }; };
     return `${chanceSection(w)}
@@ -223,10 +225,10 @@ async function run() {
   function eventLi(e) {
     // Matches played before 0.49.1 saved a hit post or bar with no player or team: take them from the shot that hit it.
     if (e.type === 'woodwork' && !e.player) { const sh = [...data.events].reverse().find(x => x.type === 'shot' && x.t <= e.t && e.t - x.t < 4); if (sh) e = { ...e, player: sh.player, team: sh.team }; }
-    const nm = i => (i ? data.byId[i]?.name || '' : ''), who = nm(e.player || e.scorer);
-    const text = e.type === 'goal' ? `Goal! ${esc(nm(e.scorer))}${e.own_goal ? ' (own goal)' : ''}${e.assist ? ` ${ICONS.assist}${esc(nm(e.assist))}` : ''} <b>${e.score?.[0] ?? ''}–${e.score?.[1] ?? ''}</b>`
-      : e.type === 'card' ? `${e.card === 'yellow' ? 'Yellow card' : e.card === 'red' ? 'Red card' : 'Second yellow, sent off'}, ${esc(who)}`
-      : e.type === 'woodwork' ? `${esc(who)} hits the ${esc(e.part || 'frame')}` : e.type === 'penalty' ? `Penalty, ${esc(who)}` : `Shot on target, ${esc(who)} <small>xG ${(e.xg || 0).toFixed(2)}</small>`;
+    const nm = i => (i ? data.byId[i]?.name || '' : ''), who = lk(e.player || e.scorer, esc(nm(e.player || e.scorer)));
+    const text = e.type === 'goal' ? `Goal! ${lk(e.scorer, esc(nm(e.scorer)))}${e.own_goal ? ' (own goal)' : ''}${e.assist ? ` ${ICONS.assist}${lk(e.assist, esc(nm(e.assist)))}` : ''} <b>${e.score?.[0] ?? ''}–${e.score?.[1] ?? ''}</b>`
+      : e.type === 'card' ? `${e.card === 'yellow' ? 'Yellow card' : e.card === 'red' ? 'Red card' : 'Second yellow, sent off'}, ${who}`
+      : e.type === 'woodwork' ? `${who} hits the ${esc(e.part || 'frame')}` : e.type === 'penalty' ? `Penalty, ${who}` : `Shot on target, ${who} <small>xG ${(e.xg || 0).toFixed(2)}</small>`;
     return `<li class="tl-row ${e.team === fx.home ? 'h' : 'a'}" data-t="${e.t}"${live() ? '' : ' title="Watch this moment"'}><span class="min">${esc(e.minute)}'</span><span class="ic">${icon(e)}</span><span class="tx">${text} <small>${esc(nameOf(teamOf(season, e.team)))}</small></span></li>`;
   }
   function timelineSection() {
@@ -247,7 +249,7 @@ async function run() {
     const bp = full ? bestPlayer() : null, bs = bp ? data.stats.players[bp] : null, bi = bp ? data.byId[bp] : null;
     const motm = bp && bi ? { name: bi.name, team: bi.team, r: bs.rating } : null;
     return `<section class="gc-sec" id="gc-stats"><h2>Match statistics${full ? '' : ' so far'}</h2><div class="gc-statrow head"><b>${esc(nameOf(home()))}</b><b>${esc(nameOf(away()))}</b></div>${R.map(row).join('')}</section>
-      ${motm ? `<section class="gc-sec"><h2>Man of the match</h2><p class="gc-motm"><b>${esc(motm.name)}</b> <span>${esc(nameOf(teamOf(season, motm.team)))}</span> <span class="rating r-motm">${Number(motm.r).toFixed(1)}</span></p></section>` : ''}`;
+      ${motm ? `<section class="gc-sec"><h2>Man of the match</h2><p class="gc-motm"><b>${lk(bp, esc(motm.name))}</b> <span>${esc(nameOf(teamOf(season, motm.team)))}</span> <span class="rating r-motm">${Number(motm.r).toFixed(1)}</span></p></section>` : ''}`;
   }
 
   // ---------------------------------------------------------------- line-ups

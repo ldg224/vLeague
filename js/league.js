@@ -5,6 +5,7 @@
 // Made-up results to look at the stats pages before a match is played: add `&demo` (six rounds) or `&demo=3` (three; 0 for none).
 // Works on localhost and for the office only; it is never real data and the pages say so. `&now=2026-10-16T12:00` picks the moment the demo is viewed at
 // (default: after every demo match), to see upcoming matches.
+import { nameLinker } from './player-link.js';
 import { enterPlace, paintClub } from './shell.js';
 import { mountFrame } from './frame.js';
 import { watchLineupDue } from './lineup-due.js';
@@ -314,7 +315,8 @@ if (ctx) {
   const newsVars = () => ({ team: club?.name || 'your club', manager: club?.manager_name || ctx.me?.profile?.display_name || 'manager' });
   let frameApi = null;
   const newsBadge = () => frameApi?.setBadge('news', nw.items.filter(i => !nw.read.has(i.id)).length);
-  const newsHtmlNow = () => newsHtml(nw, { vars: newsVars() });
+  let linkNames = null;   // players named in a news post open their stats
+  const newsHtmlNow = () => newsHtml(nw, { vars: newsVars(), link: linkNames ||= season?.players && nameLinker(season.players) });
   const loadNews = async () => {
     if (!code) { nw.loading = false; return; }
     try {

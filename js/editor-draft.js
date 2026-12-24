@@ -25,6 +25,7 @@ let selected = null, undoFrom = null, timer = null;
 const QDAYS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']];
 const EVERYDAY = { days: [0, 1, 2, 3, 4, 5, 6], from: '07:00', to: '22:00' };
 
+import { plink } from './player-link.js';
 import { gridOf, renderGrid, moveColumn } from './draft-grid.js';
 import { icon } from './icons.js';
 import { hasUnsavedInput, snapshotInputs, restoreInputs } from './paint.js';
@@ -181,7 +182,7 @@ export async function mountDraft(ctx) {
     const m = made(), map = new Map(S.players.map(p => [p.id, p]));
     return `<p class="dg-hint">${m ? 'Made picks are fixed. The red × takes a pick back so that club picks again.' : 'Drag a column heading to change a club’s draft position.'} Drag any unmade pick onto another to swap them, or press one and then the other.</p>${renderGrid(gridOf(S.order, S.picks), {
       esc, clubName: cname, editable: true, removable: S.d.status !== 'setup', made: m, current: S.d.status === 'done' ? null : S.d.current_pick, selected: gridSel,
-      who: x => { const p = map.get(x.pick?.player); return p ? `${esc(p.name)} <small>${esc(p.position)}</small>` : '<i>skipped</i>'; },
+      who: x => { const p = map.get(x.pick?.player); return p ? `${plink(p.id, esc(p.name))} <small>${esc(p.position)}</small>` : '<i>skipped</i>'; },
     })}`;
   };
 
@@ -253,7 +254,7 @@ export async function mountDraft(ctx) {
     if (preview) return `<section class="ed-invite"><h2>Auto-assign the rest: preview</h2>
       <p class="ed-hint">Best value first, in draft order. Nothing is saved until you confirm. You can undo it afterwards.</p>
       <div class="pl-scroll"><table class="pl-table"><thead><tr><th>Pick</th><th>Club</th><th>Player</th><th>Value</th></tr></thead><tbody>${preview.map(r =>
-        `<tr><td>${r.pick_no}</td><td>${esc(cname(r.club))}</td><td>${r.p ? esc(r.p.name) + ' · ' + esc(r.p.position) : '<i>skipped (nobody left who fits the rules)</i>'}</td><td>${r.p ? money(r.p.value) : ''}</td></tr>`).join('')}</tbody></table></div>
+        `<tr><td>${r.pick_no}</td><td>${esc(cname(r.club))}</td><td>${r.p ? plink(r.p.id, esc(r.p.name)) + ' · ' + esc(r.p.position) : '<i>skipped (nobody left who fits the rules)</i>'}</td><td>${r.p ? money(r.p.value) : ''}</td></tr>`).join('')}</tbody></table></div>
       <div class="ed-actions"><button class="btn" data-act="autofill">Assign ${preview.length} pick${preview.length === 1 ? '' : 's'}</button><button class="btn ghost" data-act="nopreview">Cancel</button></div></section>`;
     return fold('auto', 'Auto-assign the rest', `${rest.length} pick${rest.length === 1 ? '' : 's'} left`, `<p class="ed-hint">Fills the ${rest.length} remaining pick${rest.length === 1 ? '' : 's'} with the best-value free players. ${free().length} free player${free().length === 1 ? '' : 's'} left.</p>
       <div class="ed-actions"><button class="btn ghost" data-act="preview"${rest.length ? '' : ' disabled'}>Preview</button>

@@ -3,6 +3,8 @@
 //   mountAsk(options)   puts the icon on the page; the options go to openAsk
 //   openAsk({ user, club, hidden, send })   user: the account's id, so another account on this browser never sees the chat; club: { code, name } or null;
 //                                           hidden(): fixture ids this account hasn't opened (spoiler-free); send: replaces the real request (tests)
+import { nameLinker } from './player-link.js';
+import { loadPlayers } from './players-data.js';
 import { esc } from './member.js';
 import { icon } from './icons.js';
 import { db } from './auth.js';
@@ -45,7 +47,7 @@ export function mountAsk(options) {
 export function openAsk({ user = '', club = null, hidden = () => [], send = request } = {}) {
   if (document.querySelector('.ask')) return;
   const KEY = `vleague-ask-${user}`;
-  let chat = [], busy = false;
+  let chat = [], busy = false, link = html => html;   // names in an answer open the player's stats, once the players have loaded
   try { chat = JSON.parse(sessionStorage.getItem(KEY)) || []; } catch { /* storage blocked */ }
   const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify(chat.slice(-40))); } catch { /* storage blocked */ } };
 
@@ -60,7 +62,7 @@ export function openAsk({ user = '', club = null, hidden = () => [], send = requ
       <button type="submit" class="ask-send">Ask</button></form>`;
   const log = dlg.querySelector('.ask-log'), form = dlg.querySelector('form'), box = dlg.querySelector('textarea'), go = dlg.querySelector('.ask-send'), fresh = dlg.querySelector('.ask-new'), left = dlg.querySelector('.ask-left');
 
-  const bubble = m => `<div class="ask-m is-${m.role}">${m.role === 'user' ? `<p>${esc(m.text)}</p>` : format(m.text)}</div>`;
+  const bubble = m => `<div class="ask-m is-${m.role}">${m.role === 'user' ? `<p>${esc(m.text)}</p>` : link(format(m.text))}</div>`;
   const draw = () => {
     fresh.hidden = !chat.length;
     log.innerHTML = chat.length ? chat.map(bubble).join('') + (busy ? '<div class="ask-m is-model ask-wait" role="status">Checking the stats…</div>' : '')
@@ -70,6 +72,7 @@ export function openAsk({ user = '', club = null, hidden = () => [], send = requ
     const last = log.lastElementChild;
     if (chat.length) log.scrollTop = last.classList.contains('is-model') && !busy ? (last.previousElementSibling || last).offsetTop - 16 : log.scrollHeight;
   };
+  loadPlayers().then(list => { link = nameLinker(list); if (dlg.isConnected && !busy && chat.length) { const at = log.scrollTop; draw(); log.scrollTop = at; } }).catch(() => {});
   const fit = () => { box.style.height = 'auto'; box.style.height = `${Math.min(box.scrollHeight, 120)}px`; };
 
   async function ask(q) {

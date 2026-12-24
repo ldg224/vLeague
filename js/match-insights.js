@@ -305,13 +305,13 @@ export function insights(season, fx, { club, hide = () => false, now = new Date(
 }
 
 // The card: groups of consecutive facts about one club, the club's crest in the gutter and its colour on each row's edge.
-//   insightsCard(list, ctx) -> html. ctx = { team(code) -> team, crest(team, px) -> html, accent(code) -> '#rrggbb' | '' }
+//   insightsCard(list, ctx) -> html. ctx = { team(code) -> team, crest(team, px) -> html, accent(code) -> '#rrggbb' | '', link(html) -> html with its players linked (optional) }
 export function insightsCard(list, ctx) {
   const groups = [];
   for (const i of list) { const g = groups[groups.length - 1]; if (g && g.code === i.code) g.rows.push(i); else groups.push({ code: i.code, rows: [i] }); }
   const body = groups.length
     ? `<ul class="mi-list">${groups.map(g => `<li class="mi-group${g.code ? '' : ' is-league'}" style="--tag:${esc(g.code ? ctx.accent(g.code) || 'var(--line)' : 'var(--line)')}"><span class="mi-crest">${g.code ? ctx.crest(ctx.team(g.code), 32) : '<img src="assets/brand/crest.svg" alt="" width="28" height="28">'}</span>`
-      + `<ul class="mi-rows">${g.rows.map(r => `<li>${esc(r.text)}</li>`).join('')}</ul></li>`).join('')}</ul>`
+      + `<ul class="mi-rows">${g.rows.map(r => `<li>${ctx.link ? ctx.link(esc(r.text)) : esc(r.text)}</li>`).join('')}</ul></li>`).join('')}</ul>`
     : '<p class="empty">Insights appear after a few matches.</p>';
   return `<section class="lg-card mi" aria-labelledby="mi-h"><div class="mi-head"><h2 id="mi-h">Insights</h2></div>${body}</section>`;
 }

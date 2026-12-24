@@ -75,7 +75,7 @@ export function newsHtml(st, o) {
     const meta = [v.from !== 'vLeague' && esc(v.from), i.at && esc(ago(i.at))].filter(Boolean).join(' · ');
     return `<li>${clearable(i, st) ? `<button type="button" class="nw-del" data-nw="del" data-del="${esc(i.id)}" aria-label="Delete “${esc(v.title)}”" title="Delete">${icon('x')}</button>` : ''}`
       + `<details class="nw-post${isNew ? ' new' : ''}" data-id="${esc(i.id)}"${st.opened?.has(i.id) ? ' open' : ''}><summary><span class="dot" aria-hidden="true"></span><span class="nw-title">${esc(v.title)}</span>`
-      + `<span class="nw-meta">${isNew ? '<span class="sr-only">Unread. </span>' : ''}${i.pinned ? '<span class="nw-pin">Pinned</span>' : ''}${meta}</span></summary><div class="nw-body">${v.body}</div></details></li>`;
+      + `<span class="nw-meta">${isNew ? '<span class="sr-only">Unread. </span>' : ''}${i.pinned ? '<span class="nw-pin">Pinned</span>' : ''}${meta}</span></summary><div class="nw-body">${o.link ? o.link(v.body) : v.body}</div></details></li>`;
   }).join('')}</ul>` : `<div class="sc-empty"><b>${st.loading ? 'Loading…' : 'No messages yet'}</b><span>${st.loading ? 'Getting the latest news.' : 'League news and club decisions land here.'}</span></div>`;
   return `<section class="lg-card nw" aria-label="News">${head}${toast}${list}</section>`;
 }

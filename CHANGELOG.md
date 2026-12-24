@@ -3,6 +3,12 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.79.1 (25 Dec 2026)
+Headlines: tap any player's name to see their stats
+### Fixed
+- Player names now open the stats card in the places that missed out: goal scorers and assists on the match page, the shot map, match insights, Goal of the Week, trade offers, transfer history, waiting moves, release fees, the draft, news posts, live matches, the league bot's answers and the Editor.
+- Where tapping a player picks them or plays a clip (your XI, captain and set-piece takers, items, trades, the Goal of the Week vote), there is a small stats button beside the name.
+
 ## 1.79.0 (25 Dec 2026)
 Headlines: ask the league bot almost anything
 ### Added

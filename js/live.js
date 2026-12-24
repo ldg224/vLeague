@@ -7,6 +7,7 @@
 //   live.html            play Claude FC, open or join a room (and, for the office, any two clubs and how the trials went)
 //   live.html?room=abc   the match
 // On localhost only: ?preview&mine=TUR&office (js/shell.js), which keeps the room inside this browser; add &net to use the real channel.
+import { plink } from './player-link.js';
 import { enterPlace, styleCards } from './shell.js';
 import { esc, safeColour, crestUrl, clubs } from './member.js';
 import { icon } from './icons.js';
@@ -54,6 +55,7 @@ async function start({ me, club, season, main }) {
   const extra = [{ code: CLAUDE_FC, name: 'Claude FC', colour: '#d97757' }];   // clubs that aren't in the league
   const team = code => [...season.teams, ...extra].find(t => t.code === code) || { code, name: code, colour: '#1565c0' };
   const name = id => player.get(String(id))?.name || 'Unknown player';
+  const real = new Set(season.players.map(p => String(p.id))), linked = id => (real.has(String(id)) ? plink(id, esc(name(id))) : esc(name(id)));   // Claude FC's players have no stats to open
   const surname = id => { const w = name(id).trim().split(/\s+/); return w.length > 1 ? w.slice(1).join(' ') : w[0]; };
   const crest = (code, size) => {
     const c = safeColour(team(code).colour), path = crestOf[code];
@@ -354,11 +356,11 @@ async function start({ me, club, season, main }) {
 
     // One event as a line of text, or '' for the ones that aren't told.
     function words(e) {
-      const text = e.type === 'goal' ? `Goal! ${esc(name(e.scorer))}${e.own_goal ? ' (own goal)' : e.assist ? `, assisted by ${esc(name(e.assist))}` : ''}`
-        : e.type === 'card' ? `${e.card === 'yellow' ? 'Yellow card' : e.card === 'red' ? 'Red card' : 'Second yellow, sent off'}: ${esc(name(e.player))}`
-          : e.type === 'substitution' ? `${esc(name(e.player))} on for ${esc(name(e.off))}`
-            : e.type === 'shot' ? `${esc(name(e.player))}’s shot ${({ saved: 'is saved', blocked: 'is blocked', woodwork: 'hits the woodwork' })[e.outcome] || 'goes wide'}`
-              : e.type === 'corner' ? 'Corner' : e.type === 'penalty' ? `Penalty, taken by ${esc(name(e.player))}` : e.type === 'offside' ? `Offside: ${esc(name(e.player))}`
+      const text = e.type === 'goal' ? `Goal! ${linked(e.scorer)}${e.own_goal ? ' (own goal)' : e.assist ? `, assisted by ${linked(e.assist)}` : ''}`
+        : e.type === 'card' ? `${e.card === 'yellow' ? 'Yellow card' : e.card === 'red' ? 'Red card' : 'Second yellow, sent off'}: ${linked(e.player)}`
+          : e.type === 'substitution' ? `${linked(e.player)} on for ${linked(e.off)}`
+            : e.type === 'shot' ? `${linked(e.player)}’s shot ${({ saved: 'is saved', blocked: 'is blocked', woodwork: 'hits the woodwork' })[e.outcome] || 'goes wide'}`
+              : e.type === 'corner' ? 'Corner' : e.type === 'penalty' ? `Penalty, taken by ${linked(e.player)}` : e.type === 'offside' ? `Offside: ${linked(e.player)}`
                 : e.type === 'added_time' ? `${e.minutes} added minute${e.minutes === 1 ? '' : 's'}` : e.type === 'period_end' ? (e.period === 1 ? 'Half-time' : 'Full time') : '';
       return text && `<span class="lv-min">${esc(e.minute)}'</span><span>${e.team ? `<b>${esc(e.team)}</b> ` : ''}${text}</span>`;
     }
@@ -381,7 +383,7 @@ async function start({ me, club, season, main }) {
       const lines = code => {
         const by = new Map();
         for (const g of goals.filter(e => e.team === code)) (by.get(g.scorer) || by.set(g.scorer, []).get(g.scorer)).push(`${g.minute}′${g.own_goal ? ' (og)' : play.get(g.shot)?.subtype === 'penalty' ? ' (p)' : ''}`);
-        return [...by].map(([id, mins]) => `<li>${esc(name(id))} <small>${esc(mins.join(', '))}</small></li>`).join('');
+        return [...by].map(([id, mins]) => `<li>${linked(id)} <small>${esc(mins.join(', '))}</small></li>`).join('');
       };
       const ground = clubRow(info.home)?.stadium;
       return `<section class="lg-card mh-head" data-silk="live-head" aria-label="Match"><div class="mh-band">
@@ -543,7 +545,7 @@ async function start({ me, club, season, main }) {
       const row = (attr, who, slot, title, note = '') => `<button type="button" ${attr}><span class="lv-face">${face(who, p.gk)}</span><span class="lv-slot">${esc(slot)}</span><span class="lv-who"><b>${esc(title)}</b>${note ? `<small>${note}</small>` : ''}</span></button>`;
       const d = document.createElement('dialog');
       d.className = 'lv-dialog'; d.setAttribute('aria-label', name(pid));
-      d.innerHTML = `<header><span class="lv-face">${face(pid, p.gk)}</span><div><h2>${esc(name(pid))}</h2><p>${esc(p.slot)}, ${ability(him).toLowerCase()}, energy ${Math.round(p.e * 100)}%</p></div><button type="button" class="lv-x" aria-label="Close">${icon('x')}</button></header>
+      d.innerHTML = `<header><span class="lv-face">${face(pid, p.gk)}</span><div><h2>${linked(pid)}</h2><p>${esc(p.slot)}, ${ability(him).toLowerCase()}, energy ${Math.round(p.e * 100)}%</p></div><button type="button" class="lv-x" aria-label="Close">${icon('x')}</button></header>
         <div class="lv-sheet">
         ${going ? '<button type="button" class="lv-cancel" data-cancel>Cancel his substitution</button>' : ''}
         <h3>${lobby ? 'Start someone else' : 'Bring on'}</h3>${!lobby && left <= 0 ? `<p class="lv-note">All ${SUBS} substitutions are used.</p>` : bench.length

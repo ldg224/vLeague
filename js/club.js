@@ -1,6 +1,7 @@
 // My club: the club's information (facts, matches, best rated), then the team sheet as a form. Each row opens a menu: the starting XI
 // (formation, pitch, players), captain and set-piece takers, tactics, kit. Saved to Supabase team_sheets; the deadline it counts for
 // comes from deadlines, and Submit stores the sheet for a round. At a deadline the database copies each club's sheet for that week.
+import { plink, statsBtn } from './player-link.js';
 import { enterPlace, styleCards } from './shell.js';
 import { esc, crestUrl } from './member.js';
 import { db } from './auth.js';
@@ -242,7 +243,7 @@ async function teamSheet(box, { club, squad, userId, season }) {
     const games = [...next, ...past].map(f => fixtureRow(f, now)).join('') || '<p class="quiet">No matches yet.</p>';
     const tot = totals(hiddenIds.size ? { ...season, fixtures: season.fixtures.map(f => (hiddenIds.has(f.id) ? { ...f, result: null } : f)) } : season);
     const best = squad.map(p => ({ p, t: tot[String(p.id)] })).filter(x => x.t?.apps).sort((a, b) => b.t.rsum / b.t.apps - a.t.rsum / a.t.apps).slice(0, 3);
-    const top = best.length ? best.map(({ p, t }) => `<div class="ov-row"><span class="ov-pl"><i class="pos-${esc(p.position)}">${esc(p.position)}</i>${esc(p.name)}</span><b>${rating(t.rsum / t.apps)}<small>${t.g} G · ${t.a} A</small></b></div>`).join('') : '<p class="quiet">No matches played yet.</p>';
+    const top = best.length ? best.map(({ p, t }) => `<div class="ov-row"><span class="ov-pl"><i class="pos-${esc(p.position)}">${esc(p.position)}</i>${plink(p.id, esc(p.name))}</span><b>${rating(t.rsum / t.apps)}<small>${t.g} G · ${t.a} A</small></b></div>`).join('') : '<p class="quiet">No matches played yet.</p>';
     $('#ov-cards', box).innerHTML = `<section class="lg-card ov-games" aria-label="Matches"><div class="lg-card-head"><h2>Matches</h2></div>${games}</section>
       <section class="lg-card" aria-label="Best rated"><div class="lg-card-head"><h2>Best rated</h2></div><div class="ov-rows">${top}</div></section>${itemsHtml()}`;
   }
@@ -281,7 +282,7 @@ async function teamSheet(box, { club, squad, userId, season }) {
   }
   // The item for one round (the same round as the Boosted Captain switch): the club's match items, then a player for the two that need one.
   const xiList = () => Object.keys(FORMATIONS[sheet.formation]).map(slot => ({ slot, p: byId.get(String(sheet.lineup[slot])) })).filter(x => x.p);
-  const playerRow = (slot, p, on, attr) => `<li><button type="button" class="pk-row" ${attr}="${esc(p.id)}" aria-pressed="${on}"><span class="pk-pos pos-${esc(p.position)}">${esc(p.position)}</span><span class="pk-name">${esc(p.name)}<small>${esc(slot)}</small></span></button></li>`;
+  const playerRow = (slot, p, on, attr) => `<li class="has-ps"><button type="button" class="pk-row" ${attr}="${esc(p.id)}" aria-pressed="${on}"><span class="pk-pos pos-${esc(p.position)}">${esc(p.position)}</span><span class="pk-name">${esc(p.name)}<small>${esc(slot)}</small></span></button>${statsBtn(p.id, p.name)}</li>`;
   function drawItems() {
     const el = $('#itempick', box); if (!el) return;
     const week = boostWeek();
@@ -298,13 +299,13 @@ async function teamSheet(box, { club, squad, userId, season }) {
       <ul class="pk"><li><button type="button" class="pk-row" data-item="" aria-pressed="${!it}"><span class="pk-name">No item</span></button></li>${owned().map(row).join('')}</ul>`
       + (pick ? `<p class="tac-sub">${it.item === 'golden_boots' ? 'Which forward or midfielder?' : 'Which player?'}</p>
         <ul class="pk">${pick.length ? pick.map(({ slot, p }) => playerRow(slot, p, String(it.target) === String(p.id), 'data-item-player')).join('') : `<li><p class="quiet">${it.item === 'golden_boots' ? 'No forward or midfielder in your XI yet.' : 'Pick your XI first.'}</p></li>`}</ul>` : '')
-      + (it?.item === 'golden_captain' ? `<p class="it-note">${sheet.captain ? `For ${esc(nameOf(sheet.captain))}, your captain. It replaces the Boosted Captain in this round.` : 'Pick a captain first.'}</p>` : '');
+      + (it?.item === 'golden_captain' ? `<p class="it-note">${sheet.captain ? `For ${plink(sheet.captain, esc(nameOf(sheet.captain)))}, your captain. It replaces the Boosted Captain in this round.` : 'Pick a captain first.'}</p>` : '');
   }
   // The item on the submit panel: what's picked for the round, with a way to change it.
   function itemLine() {
     if (!owned().length) return '';
     const week = boostWeek(), it = itemOf(week), ready = itemReady(it);
-    return `<div class="ts-item">${it ? itemSvg(it.item, 'it-pic') : ''}<span class="ts-item-t"><b>Item</b><small>${esc(itemLabel(it))}${ready ? '' : ' · not ready'}</small></span><button type="button" class="link-btn" data-open="items">${it ? 'Change' : 'Add an item'}</button></div>`;
+    return `<div class="ts-item">${it ? itemSvg(it.item, 'it-pic') : ''}<span class="ts-item-t"><b>Item</b><small>${it && nameOf(it.target) && PLAYER_ITEMS.includes(it.item) ? `${esc(ITEMS[it.item].name)}: ${plink(it.target, esc(nameOf(it.target)))}` : esc(itemLabel(it))}${ready ? '' : ' · not ready'}</small></span><button type="button" class="link-btn" data-open="items">${it ? 'Change' : 'Add an item'}</button></div>`;
   }
   function drawItemsCard() { const el = $('#ov-cards .ad-mine', box); if (el) el.outerHTML = itemsHtml(); }
   function drawBoost() { const el = $('#piece-boost', box); if (el) el.innerHTML = pieceKey === 'captain' ? boostSwitch() : ''; }

@@ -5,6 +5,7 @@
 //   ballot(row, mine) the finalists in the order this club sees them (a fixed shuffle per club, so no goal always sits first)
 // d = { row, mine (club code or undefined), myVote (key or null), tally (null until it has ended), now, hidden (Set of fixture ids), label, name(code), crest(code, px), esc,
 //       playing (key) }
+import { plink, statsBtn } from './player-link.js';
 import { icon } from './icons.js';
 import { describe } from './goal-wow.js';
 
@@ -25,7 +26,7 @@ function status({ row, mine, myVote, now, esc }) {
   const clock = row.closes_at ? `<span class="gv-left" data-until="${+ends}">${left(ends - now)} left</span>` : '';
   if (!mine) return `<p class="gv-status info">${icon('vote')}<span>Only club managers vote. Voting closes ${esc(when(row.closes_at))}.</span></p>`;
   const picked = myVote && row.candidates.find(c => c.key === myVote);
-  if (picked) return `<p class="gv-status done">${icon('check')}<span>You voted for <b>${esc(picked.scorerName)}</b>. You can change it until voting closes. ${clock}</span></p>`;
+  if (picked) return `<p class="gv-status done">${icon('check')}<span>You voted for <b>${plink(picked.scorer, esc(picked.scorerName))}</b>. You can change it until voting closes. ${clock}</span></p>`;
   return `<p class="gv-status due"><i class="lg-need" aria-hidden="true"></i><span><b>You haven’t voted yet.</b> Pick the best goal. ${clock}</span></p>`;
 }
 
@@ -37,14 +38,14 @@ export function overviewHtml(d) {
     const picked = myVote && row.candidates.find(c => c.key === myVote), due = mine && !picked;
     return `<section class="lg-card gwc" aria-label="Goal of the week">${head}`
       + `<p class="gwc-line">${fin.length} goals are up for the vote. Voting closes ${esc(when(row.closes_at))}.</p>`
-      + `<p class="gv-status ${!mine ? 'info' : picked ? 'done' : 'due'}">${!mine ? icon('vote') : picked ? icon('check') : '<i class="lg-need" aria-hidden="true"></i>'}<span>${!mine ? 'Only club managers vote.' : picked ? `You voted for <b>${esc(picked.scorerName)}</b>.` : '<b>You haven’t voted yet.</b>'}</span></p>`
+      + `<p class="gv-status ${!mine ? 'info' : picked ? 'done' : 'due'}">${!mine ? icon('vote') : picked ? icon('check') : '<i class="lg-need" aria-hidden="true"></i>'}<span>${!mine ? 'Only club managers vote.' : picked ? `You voted for <b>${plink(picked.scorer, esc(picked.scorerName))}</b>.` : '<b>You haven’t voted yet.</b>'}</span></p>`
       + `<a class="gv-go${due ? ' due' : ''}" href="#vote">${due ? 'Watch and vote' : 'Watch the goals'}${icon('chevron-right')}</a></section>`;
   }
   const votes = k => tally?.find(r => r.pick === k)?.votes || 0, total = (tally || []).reduce((s, r) => s + r.votes, 0);
   const ranked = [...fin].sort((a, b) => votes(b.key) - votes(a.key) || b.wow - a.wow);
   const row1 = (m, i) => {
     const secret = hidden.has(m.fixture), win = i === 0 && votes(m.key) > 0, pct = total ? Math.round(votes(m.key) / total * 100) : 0;
-    return `<li class="gwc-row${win ? ' win' : ''}">${avatar(d, m, 36)}<span class="gwc-t"><b>${esc(m.scorerName)}</b>`
+    return `<li class="gwc-row${win ? ' win' : ''}">${avatar(d, m, 36)}<span class="gwc-t"><b>${plink(m.scorer, esc(m.scorerName))}</b>`
       + `<small>${secret ? 'Result hidden' : `${fixtureLine(m, esc, name)}`}</small><i class="gwc-bar" style="--w:${pct}%"></i></span>`
       + `<span class="gwc-score"><b>${votes(m.key)}</b><small>${pct}%</small></span></li>`;
   };
@@ -71,7 +72,7 @@ export function voteHtml(d) {
     const act = own ? '<span class="gv-tag">Your club</span>'
       : mine ? `<button type="button" class="gv-vote${on ? ' on' : ''}" data-gw-vote="${esc(m.key)}" aria-pressed="${on}">${icon(on ? 'check' : 'thumbs-up')}<span>${on ? 'Your vote' : 'Vote'}</span></button>` : '';
     return `<li class="gv-row${playing === m.key ? ' now' : ''}${on ? ' voted' : ''}"><button type="button" class="gv-watch" data-gw-watch="${esc(m.key)}" ${secret ? 'disabled' : ''} aria-label="Watch ${esc(m.scorerName)}’s goal">`
-      + `${avatar(d, m, 40)}<span class="gv-t"><b>${esc(m.scorerName)}</b><small>${secret ? 'Result hidden' : `${fixtureLine(m, esc, name)}`}</small></span></button>${act}</li>`;
+      + `${avatar(d, m, 40)}<span class="gv-t"><b>${esc(m.scorerName)}</b><small>${secret ? 'Result hidden' : `${fixtureLine(m, esc, name)}`}</small></span></button>${m.scorer != null ? statsBtn(m.scorer, m.scorerName) : ''}${act}</li>`;
   }).join('');
   const hid = list.filter(m => hidden.has(m.fixture)).length;
   const first = list.find(m => m.key === playing) || list[0];
@@ -84,4 +85,4 @@ export function voteHtml(d) {
     + `<ul class="gv-list">${rows}</ul><p class="gwc-note gv-note">${mine ? 'Tap a goal to watch its 5 seconds. You can’t vote for your own club’s goal. The tally shows when voting ends.' : 'Tap a goal to watch its 5 seconds.'}</p></section></aside></div>`;
 }
 
-export const nowLine = (m, esc, name) => `<b>${esc(m.scorerName)}</b><span>${fixtureLine(m, esc, name)}</span><small>${esc(describe(m))}</small>`;
+export const nowLine = (m, esc, name) => `<b>${plink(m.scorer, esc(m.scorerName))}</b><span>${fixtureLine(m, esc, name)}</span><small>${esc(describe(m))}</small>`;

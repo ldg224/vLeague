@@ -3,6 +3,7 @@
 // it shows the weekly cap used. The page shows once the office switches "Make page visible" on (0.32), even before the draft
 // starts: managers can read everything and build their queues, and only picking waits for a live draft. Updates the moment a
 // pick is made (realtime), with a 15 s poll as backup. Tap a player's name for their card; picks are confirmed in a small dialog.
+import { plink } from './player-link.js';
 import { snapshotInputs, restoreInputs } from './paint.js';
 import { esc } from './member.js';
 import { icon } from './icons.js';
@@ -312,7 +313,7 @@ export async function mountDraft(main, { club, season, sub: sub0 = 'board', onGo
     async function confirmPick(p) {
       const mine = players.filter(x => x.team === code), used = mine.reduce((n, x) => n + (x.value || 0), 0), after = used + (p.value || 0);
       const same = mine.filter(x => x.position === p.position).length + 1;
-      return await sheet(`<div class="dr-card-top">${face(p, 72)}<div><h2>Pick ${esc(p.name)}?</h2><p class="dr-sub1">${esc(p.position)}${p.number != null ? ` · #${esc(p.number)}` : ''} for ${esc(nameOf(code))}</p></div></div>${bigRatings(p)}
+      return await sheet(`<div class="dr-card-top">${face(p, 72)}<div><h2>Pick ${plink(p.id, esc(p.name))}?</h2><p class="dr-sub1">${esc(p.position)}${p.number != null ? ` · #${esc(p.number)}` : ''} for ${esc(nameOf(code))}</p></div></div>${bigRatings(p)}
         <p class="dr-line">Squad value <b>${money(used)}</b> → <b class="${after > CAP ? 'over' : ''}">${money(after)}</b> of ${money(CAP)}${after > CAP ? ' <span class="over">(over the cap)</span>' : ''}</p>
         <p class="dr-line">You’d have ${same} ${esc(p.position)}.</p>
         <div class="dr-btns"><button class="dr-b" data-close="">Cancel</button><button class="dr-b pick" data-close="ok">Pick ${esc(p.name)}</button></div>`) === 'ok';
@@ -326,8 +327,8 @@ export async function mountDraft(main, { club, season, sub: sub0 = 'board', onGo
       const worth = !p.team && code ? `<p class="dr-line">Your squad <b>${money(used)}</b> → <b class="${after > CAP ? 'over' : ''}">${money(after)}</b> of ${money(CAP)} with ${esc(p.name)}${after > CAP ? ' <span class="over">(over the cap)</span>' : ` (${afterText(after)})`}</p>` : '';
       const acts = [!p.team && code ? `<button class="dr-b" data-close="queue"${queued ? ' disabled' : ''}>${queued ? 'In your queue' : '+ Queue'}</button>` : '',
         !p.team && myTurn() ? `<button class="dr-b pick" data-close="pick"${why ? ` disabled title="${esc(why)}"` : ''}>Pick</button>` : ''].join('');
-      const r = await sheet(`<div class="dr-card-top">${face(p, 72)}<div><h2>${esc(p.name)}</h2><p class="dr-sub1">${esc(p.position)}${p.number != null ? ` · #${esc(p.number)}` : ''} · ${status}</p></div></div>${bigRatings(p)}
-        ${worth}${why ? `<p class="dr-line over">${esc(why)}</p>` : ''}<div class="dr-btns"><button class="dr-b" data-close="">Close</button>${acts}</div>`);
+      const r = await sheet(`<div class="dr-card-top">${face(p, 72)}<div><h2>${plink(p.id, esc(p.name))}</h2><p class="dr-sub1">${esc(p.position)}${p.number != null ? ` · #${esc(p.number)}` : ''} · ${status}</p></div></div>${bigRatings(p)}
+        ${worth}${why ? `<p class="dr-line over">${esc(why)}</p>` : ''}<div class="dr-btns"><button class="dr-b" data-close="">Close</button><button class="dr-b" type="button" data-pid="${esc(p.id)}">Full stats</button>${acts}</div>`);
       if (r === 'queue') await addToQueue(id); else if (r === 'pick') await pickPlayer(id);
     }
     const csvCell = v => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
