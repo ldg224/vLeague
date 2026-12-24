@@ -1,4 +1,4 @@
-"""Checks the league bot's database side (migrations 0144 to 0149). The migration runs inside the test and everything is rolled back.
+"""Checks the league bot's database side (migrations 0144 to 0150). The migration runs inside the test and everything is rolled back.
 Needs the Management API token in ~/.supabase/token.txt (never commit it).
 
     python supabase/tests/ask/run.py [--facts file.json]     --facts also saves ask_facts() for supabase/tests/ask/function.mjs
@@ -6,7 +6,7 @@ Needs the Management API token in ~/.supabase/token.txt (never commit it).
 import json, sys, urllib.request
 from pathlib import Path
 TOKEN = (Path.home() / '.supabase' / 'token.txt').read_text().strip()
-MIG = '\n'.join((Path(__file__).parents[2] / 'migrations' / f).read_text(encoding='utf-8') for f in ('0144_ask_bot.sql', '0145_ask_transfers.sql', '0146_ask_log.sql', '0147_ask_more.sql', '0148_ask_goals.sql', '0149_ask_anything.sql'))
+MIG = '\n'.join((Path(__file__).parents[2] / 'migrations' / f).read_text(encoding='utf-8') for f in ('0144_ask_bot.sql', '0145_ask_transfers.sql', '0146_ask_log.sql', '0147_ask_more.sql', '0148_ask_goals.sql', '0149_ask_anything.sql', '0150_ask_extra.sql'))
 A, B, FAN, OFF = (f'00000000-0000-4000-8000-00000000b00{i}' for i in (1, 2, 3, 4))
 who = lambda u: f"""select set_config('request.jwt.claims', '{{"sub":"{u}","role":"authenticated"}}', true);"""
 SQL = f"""begin;
