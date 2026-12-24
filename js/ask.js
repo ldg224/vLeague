@@ -1,5 +1,6 @@
-// S-60: the league bot. The header's Ask button opens a chat at the side of the page (the whole screen on a phone). Questions go to the `ask` Edge
+// S-60: the league bot. A round chat icon in the bottom right corner opens a chat at the side of the page (the whole screen on a phone). Questions go to the `ask` Edge
 // Function, which answers from the league's data. The chat stays in this browser tab only (sessionStorage), and is gone when the tab closes.
+//   mountAsk(options)   puts the icon on the page; the options go to openAsk
 //   openAsk({ user, club, hidden, send })   user: the account's id, so another account on this browser never sees the chat; club: { code, name } or null;
 //                                           hidden(): fixture ids this account hasn't opened (spoiler-free); send: replaces the real request (tests)
 import { esc } from './member.js';
@@ -26,6 +27,19 @@ async function request(body) {
     if (!error) return data;
     return (await error.context?.json?.().catch(() => null)) || { error: 'It didn’t send. Try again.' };
   } catch { return { error: 'It didn’t send. Try again.' }; }
+}
+
+export function mountAsk(options) {
+  if (document.querySelector('.ask-open')) return;
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'ask-open';
+  b.title = 'Ask the league';
+  b.setAttribute('aria-label', 'Ask the league');
+  b.setAttribute('aria-haspopup', 'dialog');
+  b.innerHTML = icon('message-circle');
+  b.addEventListener('click', () => openAsk(options));
+  document.body.append(b);
 }
 
 export function openAsk({ user = '', club = null, hidden = () => [], send = request } = {}) {

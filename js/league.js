@@ -45,7 +45,7 @@ import { liveBanner } from './live-banner.js';
 import { registerCard } from './register.js';
 import { portrait } from './portrait.js';
 import { sheen, pinClock } from './silk.js';
-import { openAsk } from './ask.js';
+import { mountAsk } from './ask.js';
 
 const params = new URLSearchParams(location.search);
 const preview = (['localhost', '127.0.0.1'].includes(location.hostname) || /^(192\.168\.\d+|10\.\d+\.\d+)\.\d+$/.test(location.hostname)) && params.has('preview');   // (and a phone on the home network: 192.168.x.x / 10.x.x.x, never the live site)
@@ -500,8 +500,6 @@ if (ctx) {
     advent: adventPreview != null || (!preview && ctx.club?.code || office) && adventShows(new Date(), office),
     draft: Boolean(draftNow), draftLive: Boolean(draftNow) && draftPhase(draftNow) === 'live',
     crest: preview ? params.get('crest') || '' : ctx.club?.crest_path ? crestUrl(ctx.club.crest_path) : '',
-    // S-60: the league bot, for managers and the office (a fan has no Ask button).
-    onAsk: ctx.club?.code || office ? () => openAsk({ user: ctx.me?.user?.id, club: ctx.club, hidden: () => (season?.fixtures || []).filter(f => f.result && spoilerHidden(f, season)).map(f => f.id) }) : null,
     // Each view gets the season picked in the header (WR-05); they all show the current one until a past season exists.
     onTab: (id, picked, sub) => {
       const left = current?.[0];
@@ -514,6 +512,8 @@ if (ctx) {
       main.querySelector('.sp-back')?.addEventListener('click', e => { if (moved) { e.preventDefault(); history.back(); } });
     },
   });
+  // S-60: the league bot's chat icon in the bottom corner, for managers and the office (a fan has none).
+  if (ctx.club?.code || office) mountAsk({ user: ctx.me?.user?.id, club: ctx.club, hidden: () => (season?.fixtures || []).filter(f => f.result && spoilerHidden(f, season)).map(f => f.id) });
   // The Stakes tab: shown when the office has made it visible (Editor > Stakes); the office itself always sees it.
   if (!preview && ctx.me?.user) db().then(c => c.from('stakes_settings').select('visible').eq('id', 1).maybeSingle()).then(r => { if (office || r.data?.visible) frameApi.setStakes(true); }).catch(() => {});
   // The Advent tab's dot (S-53): today's door still shut.

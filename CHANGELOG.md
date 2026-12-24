@@ -3,6 +3,15 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.76.0 (24 Dec 2026)
+Headlines: ask the league bot
+### Added
+- A chat icon in the bottom right corner of the league page opens the league bot (S-60). Ask about stats, form, head to heads, signings or your next line-up. Only you can see your chat, and it clears when you close the tab.
+- It answers from the league's real data and can see your own saved team sheet, never another club's. It waits an hour after kick-off before using a score, and leaves out results you haven't opened in spoiler-free mode.
+- 30 questions a day each. It doesn't know who is suspended, so check that before you lock a line-up. Google Gemini writes the answers.
+
+Database change: `0144_ask_bot.sql`. New Edge Function: `ask`.
+
 ## 1.75.0 (24 Dec 2026)
 Headlines: cap penalties go by your average wage bill
 ### Changed

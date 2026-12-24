@@ -1,5 +1,15 @@
 /* S-60: the league bot's chat (js/ask.js). A panel at the right on wide screens, the whole screen on a phone. */
-button.lg-tool { background: none; cursor: pointer; }
+/* The round icon in the bottom right corner, above the phone's tab bar. The Office notice (css/office-alert.css) uses that corner too, so it sits above the icon. */
+.ask-open { position: fixed; z-index: 44; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: var(--brand-grad, var(--brand)); color: #fff; box-shadow: 0 6px 20px rgba(0, 0, 0, .35); cursor: pointer; }
+.ask-open .ic { width: 24px; height: 24px; }
+.ask-open:focus-visible { outline: 2px solid var(--focus, var(--brand)); outline-offset: 3px; }
+@media (hover: hover) { .ask-open:hover { filter: brightness(1.08); } }
+.lg:has(.ask-open) .lg-foot { padding-bottom: 72px; }   /* room to scroll the last lines clear of the icon */
+.lg:has(.ask-open) .oa { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 767px) {
+  .ask-open { right: 12px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .lg:has(.ask-open) .oa { bottom: calc(140px + env(safe-area-inset-bottom, 0px)); }
+}
 .ask { position: fixed; inset: 0 0 0 auto; width: 420px; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-left: 1px solid var(--line); background: var(--surface); color: var(--text); box-shadow: 0 0 48px rgba(0, 0, 0, .35); font-size: var(--fs-m, 14px); }
 .ask[open] { display: flex; flex-direction: column; }
 .ask::backdrop { background: rgba(0, 0, 0, .45); }

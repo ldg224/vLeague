@@ -105,6 +105,11 @@ website; migration `0035_suggestions.sql`), gives it a reference (B-nn for an is
 two Edge Function secrets, `TRELLO_KEY` and `TRELLO_TOKEN` (never in the repo). Deploy:
 `python supabase/functions/deploy.py suggest`.
 
+**Edge Function `ask`** (`supabase/functions/ask/`, 1.76): the league bot (`js/ask.js`). Managers and the office only. `ask_start()` counts the
+question against the daily limits (30 each, 450 in all) and returns the caller's own club and team sheet; `ask_facts()` gives the league data
+(migration `0144_ask_bot.sql`). Google Gemini writes the answer. Questions and answers are not stored. Secret: `GEMINI_API_KEY`
+(optional: `GEMINI_MODEL`). Deploy: `python supabase/functions/deploy.py ask`. Tests: `supabase/tests/ask/`.
+
 Storage bucket **`crests`**: public to read; PNG or WebP up to 500 KB; a manager can only add new files, and only in
 their own club's folder (`tur/…`); only the office can replace or delete a file (0.4), so a new crest goes live only
 when the office approves it. Crests are 512 px.
