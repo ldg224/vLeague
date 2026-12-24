@@ -1,0 +1,41 @@
+/* S-60: the league bot's chat (js/ask.js). A panel at the right on wide screens, the whole screen on a phone. */
+button.lg-tool { background: none; cursor: pointer; }
+.ask { position: fixed; inset: 0 0 0 auto; width: 420px; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-left: 1px solid var(--line); background: var(--surface); color: var(--text); box-shadow: 0 0 48px rgba(0, 0, 0, .35); font-size: var(--fs-m, 14px); }
+.ask[open] { display: flex; flex-direction: column; }
+.ask::backdrop { background: rgba(0, 0, 0, .45); }
+.ask-head { display: flex; align-items: center; gap: 8px; padding: 12px 8px 12px 16px; border-bottom: 1px solid var(--line); }
+.ask-head div { flex: 1; min-width: 0; }
+.ask-head h2 { margin: 0; font-size: var(--fs-l, 16px); font-weight: 900; font-stretch: 125%; line-height: 1.2; text-transform: uppercase; }
+.ask-left { margin: 2px 0 0; color: var(--muted); font-size: var(--fs-s, 13px); font-variant-numeric: tabular-nums; }
+.ask-x, .ask-new { height: 44px; border: 0; border-radius: 8px; background: none; color: var(--text-soft); font: inherit; font-weight: 600; cursor: pointer; }
+.ask-x { width: 44px; display: grid; place-items: center; }
+.ask-x .ic { width: 20px; height: 20px; }
+.ask-new { padding: 0 12px; color: var(--brand); }
+.ask-log { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px; display: flex; flex-direction: column; gap: 16px; line-height: 1.5; }
+.ask-log:focus { outline: none; }
+.ask-log > * { flex: none; }
+.ask-intro { margin: 0; color: var(--text-soft); }
+.ask-starters { list-style: none; margin: 0 -16px; padding: 0; border-top: 1px solid var(--line); }
+.ask-starters li { border-bottom: 1px solid var(--line); }
+.ask-starters button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px; padding: 8px 16px; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.ask-starters .ic { flex: none; width: 18px; height: 18px; color: var(--brand); }
+.ask-m { overflow-wrap: anywhere; }
+.ask-m p, .ask-m ul { margin: 0; }
+.ask-m > :is(p, ul) + :is(p, ul) { margin-top: 8px; }
+.ask-m ul { padding-left: 18px; }
+.ask-m li + li { margin-top: 4px; }
+.ask-m b { font-weight: 700; }
+.ask-m.is-user { align-self: flex-end; max-width: 85%; padding: 8px 12px; border-radius: 16px; background: color-mix(in oklab, var(--brand) 16%, var(--surface)); white-space: pre-wrap; }
+.ask-wait { color: var(--muted); }
+.ask-err { margin: 0; color: var(--text); font-weight: 600; }
+.ask-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.ask-box textarea { display: block; box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-sunk); color: var(--text); font: inherit; font-size: 16px; line-height: 22px; resize: none; }   /* 16 px: iPhones zoom the page on anything smaller */
+.ask-box textarea::placeholder { color: var(--muted); font-size: var(--fs-m, 14px); }
+.ask-send { height: 44px; padding: 0 20px; border: 0; border-radius: 8px; background: var(--brand-grad, var(--brand)); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.ask-send:disabled { opacity: .5; cursor: default; }
+.ask-note { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: var(--fs-xs, 12px); line-height: 1.4; }
+.ask-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ask :is(button, textarea):focus-visible { outline: 2px solid var(--focus, var(--brand)); outline-offset: 2px; }
+.ask-starters button:focus-visible { outline-offset: -2px; }
+@media (hover: hover) { .ask-starters button:hover, .ask-x:hover, .ask-new:hover { background: var(--surface-hover); } }
+@media (max-width: 767px) { .ask { inset: 0; width: 100%; border-left: 0; } }

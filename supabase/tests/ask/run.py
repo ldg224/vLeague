@@ -1,0 +1,65 @@
+"""Checks the league bot's database side (migration 0144). The migration runs inside the test and everything is rolled back.
+Needs the Management API token in ~/.supabase/token.txt (never commit it).
+
+    python supabase/tests/ask/run.py [--facts file.json]     --facts also saves ask_facts() for supabase/tests/ask/function.mjs
+"""
+import json, sys, urllib.request
+from pathlib import Path
+TOKEN = (Path.home() / '.supabase' / 'token.txt').read_text().strip()
+MIG = (Path(__file__).parents[2] / 'migrations' / '0144_ask_bot.sql').read_text(encoding='utf-8')
+A, B, FAN = (f'00000000-0000-4000-8000-00000000b00{i}' for i in (1, 2, 3))
+who = lambda u: f"""select set_config('request.jwt.claims', '{{"sub":"{u}","role":"authenticated"}}', true);"""
+SQL = f"""begin;
+{MIG}
+{MIG}
+create temp table out (k text, v jsonb) on commit drop;
+grant select, insert on out to authenticated;
+insert into auth.users (id, instance_id, aud, role, email) select x::uuid, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', x || '@example.invalid' from unnest(array['{A}', '{B}', '{FAN}']) x;
+update public.profiles set role = 'manager', club = (select club from public.team_sheets where lineup <> '{{}}' order by club limit 1) where id = '{A}';
+update public.profiles set role = 'manager', club = (select club from public.team_sheets where lineup <> '{{}}' order by club desc limit 1) where id = '{B}';
+insert into out select 'sheet_a', to_jsonb(s.lineup) from public.team_sheets s join public.profiles p on p.club = s.club where p.id = '{A}';
+insert into out select 'fan_role', to_jsonb(role) from public.profiles where id = '{FAN}';
+insert into out values ('facts', public.ask_facts());
+set local role authenticated;
+{who(A)}
+insert into out values ('first', public.ask_start());
+insert into out select 'spend', to_jsonb(count(public.ask_start())) from generate_series(1, 29);
+insert into out values ('over', public.ask_start());
+do $$ begin perform public.ask_facts(); insert into out values ('facts_blocked', 'false'); exception when insufficient_privilege then insert into out values ('facts_blocked', 'true'); end $$;
+do $$ begin perform 1 from public.ask_uses; insert into out values ('uses_blocked', 'false'); exception when insufficient_privilege then insert into out values ('uses_blocked', 'true'); end $$;
+{who(B)}
+insert into out values ('other', public.ask_start());
+{who(FAN)}
+insert into out values ('fan', public.ask_start());
+reset role;
+insert into public.ask_uses (user_id) select '{FAN}' from generate_series(1, 450);
+set local role authenticated;
+{who(B)}
+insert into out values ('total', public.ask_start());
+reset role;
+create temp table keep as select * from out;
+select jsonb_object_agg(k, v) as r from keep;
+rollback;"""
+req = urllib.request.Request('https://api.supabase.com/v1/projects/ywkhjpfzqtfssbxbvnbl/database/query', data=json.dumps({'query': SQL}).encode(),
+                             headers={'Authorization': 'Bearer ' + TOKEN, 'Content-Type': 'application/json', 'User-Agent': 'vleague-tests'})
+try:
+    r = json.loads(urllib.request.urlopen(req, timeout=60).read())[0]['r']
+except urllib.error.HTTPError as e:
+    sys.exit(e.read().decode()[:800])
+facts = r['facts']
+checks = {
+    'first question allowed, 29 left': r['first'].get('left') == 29,
+    'gets their own saved sheet': r['first']['sheet']['lineup'] == r['sheet_a'],
+    'another club gets another club’s sheet': r['other']['club'] != r['first']['club'],
+    '31st question refused': 'error' in r['over'] and r['over']['left'] == 0,
+    'one person’s limit leaves others alone': r['other'].get('left') == 29,
+    'a new account without a club refused': 'error' in r['fan'],
+    'league-wide limit holds': 'error' in r['total'],
+    'managers can’t read ask_facts': r['facts_blocked'] is True or r['facts_blocked'] == 'true',
+    'managers can’t read ask_uses': r['uses_blocked'] is True or r['uses_blocked'] == 'true',
+    'facts complete': len(facts['clubs']) == 11 and len(facts['players']) > 200 and sum(bool(f['result']) for f in facts['fixtures']) > 60,
+}
+for k, ok in checks.items(): print('ok  ' if ok else 'FAIL', k)
+print('fan role:', r['fan_role'], '| facts size:', len(json.dumps(facts)))
+if '--facts' in sys.argv: Path(sys.argv[sys.argv.index('--facts') + 1]).write_text(json.dumps({'facts': facts, 'start': r['first']}), encoding='utf-8')
+sys.exit(not all(checks.values()))

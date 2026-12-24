@@ -1,0 +1,25 @@
+// Runs the ask function in Node with a pretend Supabase and Gemini.  node supabase/tests/ask/function.mjs <file saved by run.py --facts>
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const { facts, start } = JSON.parse(readFileSync(process.argv[2], 'utf8'));
+let handler, env = { SUPABASE_URL: 'http://db', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service' }, calls = [], gemini = () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'thinking', thought: true }, { text: 'Oscar.' }] } }] })), begin = start;
+globalThis.Deno = { env: { get: k => env[k] }, serve: h => { handler = h; } };
+globalThis.fetch = async (url, o) => { calls.push({ url: String(url), ...o }); return url.includes('ask_start') ? new Response(JSON.stringify(begin)) : url.includes('ask_facts') ? new Response(JSON.stringify(facts)) : gemini(); };
+await import('../../functions/ask/index.ts');
+const post = async (b, h = {}) => { const r = await handler(new Request('http://x', { method: 'POST', body: JSON.stringify(b), headers: { Authorization: 'Bearer me', Origin: 'https://evil.example', ...h } })); return { status: r.status, cors: r.headers.get('Access-Control-Allow-Origin'), ...(await r.json()) }; };
+assert.equal((await post({ question: 'q' })).status, 503); assert.equal(calls.length, 0, 'no key: nothing counted');
+env.GEMINI_API_KEY = 'secret';
+let r = await post({ question: 'Who is better?', history: [{ role: 'model', text: 'x' }, { role: 'user', text: 'a' }, { role: 'model', text: 'b' }] });
+assert.equal(r.answer, 'Oscar.'); assert.equal(r.left, 29); assert.equal(r.cors, 'https://ldg224.github.io');
+assert.equal(calls[0].headers.Authorization, 'Bearer me', 'counted as the caller'); assert.equal(calls[0].headers.apikey, 'anon');
+let sent = JSON.parse(calls.at(-1).body); assert.equal(sent.contents.length, 3); assert.equal(sent.contents[0].role, 'user');
+assert.ok(!calls.at(-1).url.includes('secret') && !JSON.stringify(r).includes('secret'));
+const sys = sent.system_instruction.parts[0].text; assert.match(sys, /Their saved team sheet/);
+const n = calls.length; await post({ question: 'q' }); assert.equal(calls.length - n, 2, 'facts kept in memory');
+const last = facts.fixtures.filter(f => f.result).at(-1), line = `${last.home} ${last.result.home}-${last.result.away} ${last.away}`;
+assert.ok(sys.includes(line)); await post({ question: 'q', hidden: [last.id] }); assert.ok(!calls.at(-1).body.includes(line), 'spoiler-free result left out');
+assert.equal((await post({ question: '  ' })).status, 400);
+gemini = () => new Response('{}', { status: 429 }); assert.equal((await post({ question: 'q' })).status, 429);
+gemini = () => new Response('{}', { status: 500 }); assert.equal((await post({ question: 'q' })).status, 502);
+begin = { error: 'no more', left: 0 }; assert.equal((await post({ question: 'q' })).error, 'no more'); assert.ok(calls.at(-1).url.includes('ask_start'), 'Gemini not called');
+console.log(sys.split('LEAGUE TABLE')[1].slice(0, 620)); console.log(sys.split('\n').filter(l => /^(Oscar Thompson|Declan Bishop)\|/.test(l)).join('\n')); console.log(sys.split('THE ASKER')[1]); console.log('length', sys.length, '\nall ok');

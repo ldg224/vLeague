@@ -40,7 +40,7 @@ const NEED = '<i class="lg-need" role="img" aria-label="You haven’t voted yet"
 const DOOR = '<i class="lg-need" role="img" aria-label="Today’s door is waiting" title="Today’s door is waiting"></i>';
 const status = s => s.live ? '<span class="lg-season-live">In progress</span>' : '';
 
-export function mountFrame(el, { office = false, draft = false, draftLive = false, stakes = false, vote = false, voteDue = false, advent = false, crest = '', club = true, onTab } = {}) {   // club: false for an account without a club (a fan): no Club button
+export function mountFrame(el, { office = false, draft = false, draftLive = false, stakes = false, vote = false, voteDue = false, advent = false, crest = '', club = true, onAsk = null, onTab } = {}) {   // club: false for an account without a club (a fan): no Club button
   let on = { draft, vote, stakes, advent }, tabs = TABS.filter(t => !t.when || t.when(on)), live = draftLive, due = voteDue, door = false;   // due: this manager has a ballot to fill in; door: today's Advent door is shut
   // S-53: the Advent tab is a festive pill (red and gold, a snowflake and a dusting of snow), so it stands out through December.
   const topLink = t => `<a href="#${t.id}" data-tab="${t.id}"${t.id === 'advent' ? ' class="lg-tab-xmas"' : ''}>${t.id === 'advent' ? `<span class="lg-xmas">${icon('snowflake')}<span>${esc(t.label)}</span></span>` : esc(t.label)}${t.id === 'draft' && live ? ' <i class="lg-live">Live</i>' : ''}${t.id === 'vote' && due ? NEED : ''}${t.id === 'advent' && door ? DOOR : ''}</a>`;
@@ -62,6 +62,7 @@ export function mountFrame(el, { office = false, draft = false, draftLive = fals
         </div>
       </div>
       <nav class="lg-tools" aria-label="Your club and account">
+        ${onAsk ? `<button type="button" class="lg-tool" data-ask aria-label="Ask the league bot" aria-haspopup="dialog">${icon('message-circle')}<span>Ask</span></button>` : ''}
         ${club ? `<a class="lg-tool is-club" href="club.html" aria-label="Club">${crest ? `<img class="lg-tool-crest" src="${esc(crest)}" alt="" onerror="this.replaceWith(document.createRange().createContextualFragment(this.dataset.alt))" data-alt="${esc(icon('shield'))}">` : icon('shield')}<span>Club</span></a>` : ''}
         <a class="lg-tool" href="office.html" aria-label="Office">${icon('briefcase')}<span>Office</span></a>
         <a class="lg-tool" href="settings.html" aria-label="Settings">${icon('settings-2')}<span>Settings</span></a>
@@ -72,6 +73,7 @@ export function mountFrame(el, { office = false, draft = false, draftLive = fals
       <div class="lg-tabs-in">${tabs.map(topLink).join('')}
         <span class="lg-bar" aria-hidden="true"></span></div>
     </nav>`;
+  el.querySelector('[data-ask]')?.addEventListener('click', onAsk);   // S-60: the league bot (js/ask.js)
   // The phone's tab bar, fixed to the bottom of the screen (css/league-page.css shows it under 768 px and hides the row above).
   // It lives in the body, not the header card, so nothing clips it.
   const bottom = document.createElement('nav');

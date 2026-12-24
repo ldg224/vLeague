@@ -30,6 +30,7 @@ const ICONS = {
   'arrow-right': '<path d="M5 12h14" /><path d="m12 5 7 7-7 7" />',
   'check': '<path d="M20 6 9 17l-5-5" />',
   'grip-vertical': '<circle cx="9" cy="12" r="1" /><circle cx="9" cy="5" r="1" /><circle cx="9" cy="19" r="1" /><circle cx="15" cy="12" r="1" /><circle cx="15" cy="5" r="1" /><circle cx="15" cy="19" r="1" />',
+  'message-circle': '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />',
   'x': '<path d="M18 6 6 18" /><path d="m6 6 12 12" />',
   'play': '<polygon points="6 3 20 12 6 21 6 3" />',
   'zap': '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z" />',
