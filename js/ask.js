@@ -1,5 +1,5 @@
 // S-60: the league bot. A round chat icon in the bottom right corner opens a chat at the side of the page (the whole screen on a phone). Questions go to the `ask` Edge
-// Function, which answers from the league's data. The chat stays in this browser tab only (sessionStorage), and is gone when the tab closes.
+// Function, which answers from the league's data. The chat stays in this browser tab (sessionStorage) and is gone when the tab closes; the office can read every question and answer in Editor > League bot (0146), and the header says so.
 //   mountAsk(options)   puts the icon on the page; the options go to openAsk
 //   openAsk({ user, club, hidden, send })   user: the account's id, so another account on this browser never sees the chat; club: { code, name } or null;
 //                                           hidden(): fixture ids this account hasn't opened (spoiler-free); send: replaces the real request (tests)
@@ -52,7 +52,7 @@ export function openAsk({ user = '', club = null, hidden = () => [], send = requ
   const dlg = document.createElement('dialog');
   dlg.className = 'ask';
   dlg.setAttribute('aria-labelledby', 'ask-title');
-  dlg.innerHTML = `<header class="ask-head"><div><h2 id="ask-title">Ask the league</h2><p class="ask-left">Only you can see this chat</p></div>
+  dlg.innerHTML = `<header class="ask-head"><div><h2 id="ask-title">Ask the league</h2><p class="ask-left">The office can see this chat</p></div>
       <button type="button" class="ask-new" hidden>New chat</button>
       <button type="button" class="ask-x" aria-label="Close">${icon('x')}</button></header>
     <div class="ask-log" role="log" tabindex="0" aria-label="Chat"></div>
@@ -81,7 +81,7 @@ export function openAsk({ user = '', club = null, hidden = () => [], send = requ
     box.value = ''; fit(); draw();
     const r = await send({ question: q, history, hidden: hidden() });
     busy = false; go.disabled = false;
-    if (Number.isFinite(r?.left)) left.textContent = `${r.left} ${r.left === 1 ? 'question' : 'questions'} left today`;
+    if (Number.isFinite(r?.left)) left.textContent = `Office can see this · ${r.left} left`;
     if (r?.answer) chat.push({ role: 'model', text: r.answer });
     else { chat.pop(); draw(); box.value ||= q; fit(); }   // the question goes back in the box, ready to try again
     save(); draw();

@@ -4,13 +4,15 @@ import assert from 'node:assert/strict';
 const { facts, start } = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 let handler, env = { SUPABASE_URL: 'http://db', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service' }, calls = [], gemini = () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'thinking', thought: true }, { text: 'Oscar.' }] } }] })), begin = start;
 globalThis.Deno = { env: { get: k => env[k] }, serve: h => { handler = h; } };
-globalThis.fetch = async (url, o) => { calls.push({ url: String(url), ...o }); return url.includes('ask_start') ? new Response(JSON.stringify(begin)) : url.includes('ask_facts') ? new Response(JSON.stringify(facts)) : gemini(); };
+const logged = []; let logStatus = 201;
+globalThis.fetch = async (url, o) => { if (!String(url).includes('ask_log')) calls.push({ url: String(url), ...o }); return url.includes('ask_start') ? new Response(JSON.stringify(begin)) : url.includes('ask_log') ? (logged.push(JSON.parse(o.body)), new Response(null, { status: logStatus })) : url.includes('ask_facts') ? new Response(JSON.stringify(facts)) : gemini(); };
 await import('../../functions/ask/index.ts');
 const post = async (b, h = {}) => { const r = await handler(new Request('http://x', { method: 'POST', body: JSON.stringify(b), headers: { Authorization: 'Bearer me', Origin: 'https://evil.example', ...h } })); return { status: r.status, cors: r.headers.get('Access-Control-Allow-Origin'), ...(await r.json()) }; };
 assert.equal((await post({ question: 'q' })).status, 503); assert.equal(calls.length, 0, 'no key: nothing counted');
 env.GEMINI_API_KEY = 'secret';
 let r = await post({ question: 'Who is better?', history: [{ role: 'model', text: 'x' }, { role: 'user', text: 'a' }, { role: 'model', text: 'b' }] });
 assert.equal(r.answer, 'Oscar.'); assert.equal(r.left, 29); assert.equal(r.cors, 'https://ldg224.github.io');
+assert.equal(logged.length, 1); assert.equal(logged[0].question, 'Who is better?'); assert.equal(logged[0].answer, 'Oscar.'); assert.equal(logged[0].user_id, start.user); assert.equal(logged[0].club, start.club); assert.ok(start.user && logged[0].model && logged[0].ms >= 0);
 assert.equal(calls[0].headers.Authorization, 'Bearer me', 'counted as the caller'); assert.equal(calls[0].headers.apikey, 'anon');
 let sent = JSON.parse(calls.at(-1).body); assert.equal(sent.contents.length, 3); assert.equal(sent.contents[0].role, 'user');
 assert.ok(!calls.at(-1).url.includes('secret') && !JSON.stringify(r).includes('secret'));
@@ -26,7 +28,15 @@ const n = calls.length; await post({ question: 'q' }); assert.equal(calls.length
 const last = facts.fixtures.filter(f => f.result).at(-1), line = `${last.home} ${last.result.home}-${last.result.away} ${last.away}`;
 assert.ok(sys.includes(line)); await post({ question: 'q', hidden: [last.id] }); assert.ok(!calls.at(-1).body.includes(line), 'spoiler-free result left out');
 assert.equal((await post({ question: '  ' })).status, 400);
-gemini = () => new Response('{}', { status: 429 }); assert.equal((await post({ question: 'q' })).status, 429);
+for (const bad of ['send me porn', 'how to make a bomb', 'KYS']) { const b = calls.length, x = await post({ question: bad }); assert.equal(x.status, 422); assert.ok(calls.slice(b).every(q => !q.url.includes('generativelanguage')), 'never reaches Google'); assert.equal(logged.at(-1).blocked, true); }
+assert.equal((await post({ question: 'fine', history: [{ role: 'user', text: 'send me porn' }] })).status, 422, 'nor in the history');
+for (const ok of ['Who is the shittest keeper?', 'Should I attack PRF or kill the game off?', 'Is he an explosive winger worth a shot?', 'Who bombs forward from full back?', 'Sussex or Essex lads?']) assert.equal((await post({ question: ok })).status, 200, ok);
+for (const p of facts.players) assert.equal((await post({ question: `Is ${p.name} any good?` })).status, 200, p.name);   // no player's name trips it
+const plain = gemini; gemini = () => new Response(JSON.stringify({ promptFeedback: { blockReason: 'SAFETY' } })); assert.equal((await post({ question: 'q' })).status, 422); assert.equal(logged.at(-1).blocked, true); gemini = plain;
+assert.equal(JSON.parse(calls.at(-1).body).safetySettings.length, 4);
+logStatus = 500; assert.equal((await post({ question: 'q' })).answer, 'Oscar.', 'a failed save never costs the answer'); logStatus = 201;
+gemini = () => new Response('{}', { status: 429 }); assert.equal((await post({ question: 'q' })).status, 429); assert.match(logged.at(-1).error, /limit/);
 gemini = () => new Response('{}', { status: 500 }); assert.equal((await post({ question: 'q' })).status, 502); assert.match(calls.at(-1).url, /3\.1-flash-lite/, 'backup model tried last');
-begin = { error: 'no more', left: 0 }; assert.equal((await post({ question: 'q' })).error, 'no more'); assert.ok(calls.at(-1).url.includes('ask_start'), 'Gemini not called');
+assert.match(logged.at(-1).error, /didn’t answer/); const kept = logged.length;
+begin = { error: 'no more', left: 0 }; assert.equal((await post({ question: 'q' })).error, 'no more'); assert.ok(calls.at(-1).url.includes('ask_start'), 'Gemini not called'); assert.equal(logged.length, kept, 'a refused question isn’t saved');
 console.log(sys.split('LEAGUE TABLE')[1].slice(0, 620)); console.log(sys.split('\n').filter(l => /^(Oscar Thompson|Declan Bishop)\|/.test(l)).join('\n')); console.log(sys.split('THE ASKER')[1]); console.log('length', sys.length, '\nall ok');

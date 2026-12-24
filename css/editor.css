@@ -763,6 +763,13 @@ span.ae-crest { display: inline-grid; place-items: center; font-size: 9px; }
 .su-list { list-style: none; margin: 0; padding: 0; }
 .su-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
 .su-row:first-child { border-top: 0; }
+/* League bot: a question and its answer (js/editor-asks.js) */
+.ak-row { padding: 16px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.ak-row:first-child { border-top: 0; }
+.ak-row p, .ak-row ul { margin: 0; }
+.ak-q { margin-top: 4px !important; color: var(--text-strong, var(--text)); font-size: var(--fs-m); font-weight: 600; }
+.ak-a { display: grid; gap: 8px; max-width: 80ch; margin-top: 8px; color: var(--text-soft); font-size: var(--fs-m); line-height: 1.5; }
+.ak-a ul { padding-left: 18px; }
 .su-main p { margin: 0; }
 .su-club { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--fs-m); }
 .su-sub, .su-about { margin-top: 2px !important; font-size: var(--fs-s); color: var(--muted); overflow-wrap: anywhere; }

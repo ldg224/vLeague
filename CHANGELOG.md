@@ -3,6 +3,19 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.77.0 (24 Dec 2026)
+Headlines: better transfer advice from the league bot | the office can now see bot chats
+### Added
+- Editor: a League bot tab with every question and answer, newest first, by club (S-60). Only the office can open it.
+- The league bot names real transfer targets for your club, with form, wages, who they'd replace and what it does to your cap.
+- It knows your next opponent: recent results, who to stop and who is out of form.
+### Changed
+- Questions and answers to the league bot are now saved for the office, so weak answers can be fixed. The chat says so at the top.
+- When Google Gemini is overloaded, the bot tries a second model.
+- Sexual, hateful or dangerous questions are stopped before they reach Google, and three blocked questions in a day pause the bot for that person.
+
+Database changes: `0145_ask_transfers.sql`, `0146_ask_log.sql`.
+
 ## 1.76.0 (24 Dec 2026)
 Headlines: ask the league bot
 ### Added

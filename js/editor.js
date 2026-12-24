@@ -19,6 +19,7 @@ import { gotwView, mountGotw } from './editor-gotw.js';
 import { stakesView, mountStakes } from './editor-stakes.js';
 import { officeView, mountOffice } from './editor-office.js';
 import { signupsView, mountSignups } from './editor-signups.js';
+import { asksView, mountAsks } from './editor-asks.js';
 import { adventEdView, mountAdventEd } from './editor-advent.js';
 import { icon } from './icons.js';
 
@@ -26,7 +27,7 @@ const ctx = await enterPlace('editor', { neutral: true });
 if (!ctx) throw new Error('redirected');   // sent to sign in or to the visitor's own page
 const me = ctx.me, main = ctx.main;
 enableSelectMenus(main);   // every select in the Editor opens the Seasons-toggle style menu
-const TABS = { clubs: 'Clubs', players: 'Players', fixtures: 'Fixtures', news: 'News', goal: 'Goal of the week', draft: 'Draft', stakes: 'Stakes', ...(Date.now() < Date.parse('2027-01-01T00:00:00+11:00') ? { advent: 'Advent' } : {}), office: 'Office', signups: 'Sign-ups', history: 'History', test: 'Test' };   // Advent (S-53) through December 2026
+const TABS = { clubs: 'Clubs', players: 'Players', fixtures: 'Fixtures', news: 'News', goal: 'Goal of the week', draft: 'Draft', stakes: 'Stakes', ...(Date.now() < Date.parse('2027-01-01T00:00:00+11:00') ? { advent: 'Advent' } : {}), office: 'Office', signups: 'Sign-ups', asks: 'League bot', history: 'History', test: 'Test' };   // Advent (S-53) through December 2026
 // `open` is which club panels and submissions are expanded, kept across redraws so nothing snaps shut after an action.
 let state = { clubs: [], requests: [], accounts: [], phones: null, payments: null, fee: null, deadlines: null, locked: [], season: null, digest: true, open: new Set() };
 let firstLoad = true;
@@ -102,7 +103,7 @@ function render() {
   const y = scrollY;
   main.innerHTML = `<header class="sc-head ed-head"><nav class="sc-toggle ed-tabs" aria-label="Editor">${Object.entries(TABS).map(([k, label]) =>
     `<a href="#${k}" ${k === t ? 'aria-current="true"' : ''}>${label}${k === 'clubs' && pending ? ` <span class="ed-count">${pending}</span>` : ''}</a>`).join('')}</nav></header>
-    <section id="view">${{ clubs: clubsView, players: playersView, fixtures: fixturesView, news: newsView, goal: gotwView, draft: draftView, stakes: stakesView, advent: adventEdView, office: officeView, signups: signupsView, history: historyView, test: testView }[t]()}</section>`;
+    <section id="view">${{ clubs: clubsView, players: playersView, fixtures: fixturesView, news: newsView, goal: gotwView, draft: draftView, stakes: stakesView, advent: adventEdView, office: officeView, signups: signupsView, asks: asksView, history: historyView, test: testView }[t]()}</section>`;
   if (y) scrollTo(0, y);   // a redraw after an action keeps your place
   if (t === 'players') mountPlayers({ db, esc, explain, clubs: state.clubs });
   if (t === 'fixtures') mountFixtures({ db, esc, explain, clubs: state.clubs });
@@ -112,6 +113,7 @@ function render() {
   if (t === 'stakes') mountStakes({ db, esc, explain });
   if (t === 'office') mountOffice({ db, esc, explain });
   if (t === 'signups') mountSignups({ db, esc, explain });
+  if (t === 'asks') mountAsks({ db, esc, explain, clubs: state.clubs });
   if (t === 'advent') mountAdventEd({ db, esc, explain, clubs: state.clubs, crest });
   if (t === 'history') mountHistory({ db, esc, explain, clubs: state.clubs, season: state.season });
   if (t === 'news') mountNews({ db, esc, explain, clubs: state.clubs, season: state.season, deadlines: state.deadlines, accounts: state.accounts });
