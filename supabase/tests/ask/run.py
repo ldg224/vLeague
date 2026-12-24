@@ -1,4 +1,4 @@
-"""Checks the league bot's database side (migration 0144). The migration runs inside the test and everything is rolled back.
+"""Checks the league bot's database side (migrations 0144 and 0145). The migration runs inside the test and everything is rolled back.
 Needs the Management API token in ~/.supabase/token.txt (never commit it).
 
     python supabase/tests/ask/run.py [--facts file.json]     --facts also saves ask_facts() for supabase/tests/ask/function.mjs
@@ -6,7 +6,7 @@ Needs the Management API token in ~/.supabase/token.txt (never commit it).
 import json, sys, urllib.request
 from pathlib import Path
 TOKEN = (Path.home() / '.supabase' / 'token.txt').read_text().strip()
-MIG = (Path(__file__).parents[2] / 'migrations' / '0144_ask_bot.sql').read_text(encoding='utf-8')
+MIG = '\n'.join((Path(__file__).parents[2] / 'migrations' / f).read_text(encoding='utf-8') for f in ('0144_ask_bot.sql', '0145_ask_transfers.sql'))
 A, B, FAN = (f'00000000-0000-4000-8000-00000000b00{i}' for i in (1, 2, 3))
 who = lambda u: f"""select set_config('request.jwt.claims', '{{"sub":"{u}","role":"authenticated"}}', true);"""
 SQL = f"""begin;
@@ -57,7 +57,7 @@ checks = {
     'league-wide limit holds': 'error' in r['total'],
     'managers can’t read ask_facts': r['facts_blocked'] is True or r['facts_blocked'] == 'true',
     'managers can’t read ask_uses': r['uses_blocked'] is True or r['uses_blocked'] == 'true',
-    'facts complete': len(facts['clubs']) == 11 and len(facts['players']) > 200 and sum(bool(f['result']) for f in facts['fixtures']) > 60,
+    'facts complete': len(facts['clubs']) == 11 and len(facts['players']) > 200 and sum(bool(f['result']) for f in facts['fixtures']) > 60 and facts['office']['cap'] > 0,
 }
 for k, ok in checks.items(): print('ok  ' if ok else 'FAIL', k)
 print('fan role:', r['fan_role'], '| facts size:', len(json.dumps(facts)))
