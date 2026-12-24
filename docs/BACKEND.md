@@ -107,7 +107,7 @@ two Edge Function secrets, `TRELLO_KEY` and `TRELLO_TOKEN` (never in the repo). 
 
 **Edge Function `ask`** (`supabase/functions/ask/`, 1.76): the league bot (`js/ask.js`). Managers and the office only. `ask_start()` counts the
 question against the daily limits (30 each, 450 in all) and returns the caller's own club and team sheet; `ask_facts()` gives the league data
-(migration `0144_ask_bot.sql`, latest `0147_ask_more.sql`: also the caller's own past line-ups, items and boosts). `more.ts` holds what the bot is told
+(migration `0144_ask_bot.sql`, latest `0148_ask_goals.sql`: also the caller's own past line-ups, items and boosts). `more.ts` holds what the bot is told
 about the engine (`HOW`): change it when the engine changes. Google Gemini writes the answer. Every question and answer is saved in `ask_log` (`0146_ask_log.sql`), which only
 the office can read (Editor > League bot); the chat tells managers so. A word check (`NEVER`) stops nasty questions before
 they reach Google, Google's safety filter covers the rest, and three blocked in a day pause that person. Secret: `GEMINI_API_KEY`

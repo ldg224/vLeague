@@ -30,7 +30,7 @@ HOW THE TACTICS WORK (Office and match engine; each has five steps, named on the
 - Defensive line (very deep, deep, balanced, high, very high): moves the whole team up or down the pitch. Higher squeezes the opponent's space but leaves more room behind; deeper protects that room but lets them come on.
 - Passing (very short, short, balanced, direct, very direct): direct favours passes forward, short favours keeping it square and back.
 - Late in a match a losing side automatically pushes up and speeds up, and a side protecting a lead drops off.
-- Ready-made styles: Balanced, Possession, High press, Counter, Park the bus. You have no results showing which settings win.
+- Ready-made styles: Balanced, Possession, High press, Counter, Park the bus. HINT you may give: in this engine, brave set-ups tend to do better than cautious ones, and sitting deep is rarely the cure for conceding. How set-ups perform is something the office keeps to itself.
 HOW THE LEAGUE WORKS
 - Team sheets are picked and submitted on the Club page, and lock before kick-off (usually an hour). No sheet submitted means a random XI.
 - A red card or two yellows bans a player from his next match, and the ban follows him if he moves. Friendlies give no bans and none are served in them.
@@ -83,6 +83,30 @@ export function bans(d: any): Map<string, { id: string; name: string; why: strin
   return out;
 }
 
+// The Summer Cup groups, by the site's rules (js/summer-cup.js): points, then the matches between the level clubs, goal difference, goals. And past champions.
+export function cupTables(d: any, hidden: Set<string> = new Set()): Record<string, any[]> {
+  const out: Record<string, any[]> = {};
+  for (const g of d.cup_groups || []) (out[g.grp] ||= []).push(g.club);
+  for (const k of Object.keys(out)) {
+    const games = seen(d, hidden).filter((f: any) => f.cup && !f.stage && out[k].includes(f.home) && out[k].includes(f.away));
+    const row = (c: string, only: string[]) => games.filter((f: any) => [f.home, f.away].includes(c) && only.includes(f.home) && only.includes(f.away)).reduce((r: any, f: any) => {
+      const [u, o] = side(f, c), a = f.result[u], b = f.result[o]; return { club: c, p: r.p + 1, pts: r.pts + (a > b ? 3 : a === b ? 1 : 0), gd: r.gd + a - b, gf: r.gf + a };
+    }, { club: c, p: 0, pts: 0, gd: 0, gf: 0 });
+    const rows = out[k].map(c => row(c, out[k]));
+    out[k] = rows.map(r => ({ ...r, h: row(r.club, rows.filter(x => x.pts === r.pts).map(x => x.club)) })).sort((a, b) => b.pts - a.pts || b.h.pts - a.h.pts || b.h.gd - a.h.gd || b.h.gf - a.h.gf || b.gd - a.gd || b.gf - a.gf);
+  }
+  return out;
+}
+export function cupText(d: any, hidden: Set<string> = new Set()): string {
+  const when = (f: any) => day(f), ko = (cup: boolean, s: string) => d.fixtures.filter((f: any) => Boolean(f.cup) === cup && f.stage === s).map(when).join(' and ') || 'date not set';
+  const by: Record<string, string[]> = {};
+  for (const h of d.honours || []) (by[`${h.league} ${h.season}, ${h.comp}`] ||= []).push(`${h.place === 'winner' ? 'won by' : 'runner-up'} ${h.club ? d.clubs.find((c: any) => c.code === h.club)?.name || h.club : `${h.past}${h.manager ? ` (${h.manager})` : ''}`}`);
+  return ['SUMMER CUP GROUPS SO FAR (best first; the three group winners and the best runner-up on points a match go through)', ...Object.entries(cupTables(d, hidden)).map(([g, rows]) => `Group ${g}: ${rows.map((r, i) => `${i + 1} ${r.club} ${r.pts}pts from ${r.p}, goal difference ${r.gd}`).join('; ')}`),
+    `Cup semi-finals: ${ko(true, 'SF')}. Cup final: ${ko(true, 'GF')}. They don't count for the league.`,
+    `LEAGUE FINALS: elimination finals 3rd v 6th and 4th v 5th (${ko(false, 'EF')}); semi-finals 1st and 2nd v the winners (${ko(false, 'SF')}); final (${ko(false, 'GF')}).`,
+    'PAST CHAMPIONS (oldest first; the current season is the first of vLeague)', ...Object.entries(by).map(([k, l]) => `${k}: ${l.join(', ')}`)].join('\n');
+}
+
 // The asker's club against the league, its last matches with the tactics used, its bans, items and Boosted Captains.
 export function reviewText(d: any, start: any, hidden: Set<string> = new Set(), now = new Date()): string {
   const code = start?.club; if (!code) return '';
@@ -120,6 +144,7 @@ export function reviewText(d: any, start: any, hidden: Set<string> = new Set(), 
 
   const have = Object.entries<number>(start.items || {}).filter(([k, n]) => n > 0 && ITEMS[k]);
   out.push(`ITEMS THEY HAVE LEFT (only they see this): ${have.map(([k, n]) => `${ITEMS[k][0]} x${n} (${ITEMS[k][1]})`).join('; ') || 'none'}. Boosted Captains left: ${start.boosts ?? 0}.`);
+  if (start.releases != null) out.push(`Free releases they have left this season: ${start.releases}.`);
   const power = strengths(d).map(s => s.code);
   if (real.length) out.push(`MATCHES WHERE AN ITEM CAN BE USED, next first (friendlies left out), with the opponent’s squad strength rank: ${real.slice(0, 8).map((f: any) => { const o = f.home === code ? f.away : f.home; return `${day(f)} ${f.home === code ? 'home to' : 'away at'} ${o} (${place(power.indexOf(o) + 1)} strongest)`; }).join('; ')}. Their own squad is ${place(power.indexOf(code) + 1)} strongest.`);
   return out.join('\n');

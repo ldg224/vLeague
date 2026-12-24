@@ -1,7 +1,7 @@
 // Turns ask_facts() (migration 0144) into the short text the AI answers from. Every sum is done here, never by the AI.
 // `hidden`: fixture ids the asker hasn't opened yet (spoiler-free); they count as not played, as everywhere on the site.
 // deno-lint-ignore-file no-explicit-any
-import { bans, tacticWords } from './more.ts';
+import { bans, cupText, tacticWords } from './more.ts';
 const SUMS = ['g', 'a', 'sh', 'xg', 'kp', 'tk', 'int', 'sv', 'yc', 'rc'];
 
 export const day = (f: any) => new Date(f.at).toLocaleString('en-AU', { timeZone: 'Australia/Melbourne', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -57,13 +57,15 @@ export function digest(d: any, hidden: Set<string> = new Set(), now = new Date()
     '', 'LEAGUE TABLE (position club played W-D-L goals-for:against points, last five oldest first)',
     ...rows.map((t, i) => `${i + 1} ${t.code} ${t.p} ${t.w}-${t.d}-${t.l} ${t.gf}:${t.ga} ${t.pts}pts ${t.form.slice(-5)}`),
     ...(d.points.length ? ['', 'POINTS ADDED OR TAKEN (already in the table)', ...d.points.map((a: any) => `${a.club} ${a.points}: ${a.reason}`)] : []),
-    '', 'RESULTS (date, type, home score away)', ...played.map((f: any) => `${day(f)} ${type(f)}: ${f.home} ${f.result.home}-${f.result.away} ${f.away} (${f.result.home === f.result.away ? 'draw' : `${f.result.home > f.result.away ? f.home : f.away} won`})`),
+    '', 'RESULTS (date, type, home score away; then goals as minute, scorer, club, assist; then the best player)', ...played.map((f: any) => `${day(f)} ${type(f)}: ${f.home} ${f.result.home}-${f.result.away} ${f.away} (${f.result.home === f.result.away ? 'draw' : `${f.result.home > f.result.away ? f.home : f.away} won`})${goals(f)}`),
     '', 'HEAD TO HEAD THIS SEASON (scores are winner first; same matches as above)', ...meetings(played, d.clubs.map((c: any) => c.code)),
-    '', 'COMING UP', ...d.fixtures.filter((f: any) => new Date(f.at) > now && f.home && f.away).slice(0, 25).map((f: any) => `${day(f)} ${type(f)}: ${f.home} v ${f.away}`),
+    '', cupText(d, hidden), '', 'COMING UP', ...d.fixtures.filter((f: any) => new Date(f.at) > now && f.home && f.away).slice(0, 25).map((f: any) => `${day(f)} ${type(f)}: ${f.home} v ${f.away}`),
     '', 'PLAYERS BY CLUB (name|position|offense|defense|value|apps|goals|assists|average match rating|last 3 ratings|shots|xG|key passes|tackles|interceptions|saves|yellows|reds; no preseason games). Within a club, players are grouped by position with the strongest first.',
     ...[...d.clubs.map((c: any) => c.code), null].flatMap(code => [`[${code || 'FREE AGENTS'}]`, ...d.players.filter((p: any) => (p.club || null) === code).sort(best).map(player)]),
   ].join('\n');
 }
+
+export const goals = (f: any) => { const g = f.result.goals || []; return `${g.length ? `; goals: ${g.map((x: any) => `${x.min}' ${x.who} ${x.og ? 'own goal, for ' : ''}${x.team}${x.pen ? ' penalty' : ''}${x.by ? ` (${x.by})` : ''}`).join(', ')}` : ''}${f.result.players?.[f.result.motm]?.name ? `; best player ${f.result.players[f.result.motm].name}` : ''}`; };
 
 // Who beat whom, said outright from each club's side: left to turn a score or a record round, the AI gets it backwards or invents a match.
 function meetings(played: any[], codes: string[]): string[] {

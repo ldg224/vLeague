@@ -33,6 +33,12 @@ assert.equal(more.tacticWords({ tempo: 0, pressing: 0.25, width: 0.5, line_heigh
 assert.match(sys, /THEIR LEAGUE MATCHES COMPARED/); assert.match(sys, /ITEMS THEY HAVE LEFT/); assert.match(sys, /BEST VALUE FOR MONEY/); assert.ok(!/tactics from 0/.test(sys)); assert.equal(more.reviewText(facts, { club: null }), '');
 const [k1, k2] = facts.players.filter(p => p.pos === 'GK'); assert.match(more.namedText(facts, `is ${k1.name.toLowerCase()} better than ${k2.name}?`), new RegExp(`- ${k1.name}|- ${k2.name}`)); assert.equal(more.namedText(facts, 'who is top?'), '');
 for (const c of facts.clubs) for (const l of transferText(facts, { club: c.code }).matchAll(/\$([\d,]+) OVER the cap(?=[;.])/g)) if (!l.input.slice(0, l.index).endsWith('WAGES')) assert.ok(+l[1].replace(/,/g, '') <= Math.max(facts.office.over_limit, facts.players.filter(p => p.club === c.code).reduce((t, p) => t + p.value, 0) + (facts.fees[c.code] || 0) - facts.office.cap), `${c.code} within the limit`);
+globalThis.location = { hostname: 'localhost', search: '', href: 'http://localhost/', pathname: '/' }; assert.match(sys, /The asker manages .+ \([A-Z]{3}, also called/);
+const { groupTables } = await import('../../../js/summer-cup.js'), cg = {}; for (const g of facts.cup_groups) (cg[g.grp] ??= []).push(g.club);
+const site = groupTables({ ...season, teams: facts.clubs, points: { win: 3, draw: 1, loss: 0 }, adjustments: [] }, { key: 'summer_2026', groups: cg }, { now: new Date() }), code = t => t.code || t;
+for (const [g, l] of Object.entries(more.cupTables(facts))) assert.deepEqual(l.map(x => [x.club, x.p, x.pts, x.gd]), site[g].map(x => [code(x.team), x.p, x.pts, x.gd]), `cup group ${g} as the site`);
+for (const f of facts.fixtures.filter(f => f.result?.goals)) for (const s of ['home', 'away']) assert.equal(f.result.goals.filter(g => g.team === f[s]).length, f.result[s], `${f.id} goals add up`);
+assert.match(sys, /; goals: \d+/); assert.match(sys, /PAST CHAMPIONS/);
 const n = calls.length; await post({ question: 'q' }); assert.equal(calls.length - n, 2, 'facts kept in memory');
 const last = facts.fixtures.filter(f => f.result).at(-1), line = `${last.home} ${last.result.home}-${last.result.away} ${last.away}`;
 assert.ok(sys.includes(line)); await post({ question: 'q', hidden: [last.id] }); assert.ok(!calls.at(-1).body.includes(line), 'spoiler-free result left out');

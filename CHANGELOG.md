@@ -3,6 +3,15 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.78.1 (25 Dec 2026)
+Headlines: the league bot knows who scored, the Summer Cup and past champions
+### Added
+- The league bot can say who scored and when, how the Summer Cup groups stand, who won past seasons and how many free releases you have left (S-60).
+### Fixed
+- The league bot could talk about your own club as if it were another club.
+
+Database change: `0148_ask_goals.sql`. Edge Function `ask` updated.
+
 ## 1.78.0 (25 Dec 2026)
 Headlines: the league bot knows your items, bans and tactics
 ### Added
