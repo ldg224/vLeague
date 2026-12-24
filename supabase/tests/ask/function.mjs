@@ -15,6 +15,11 @@ assert.equal(calls[0].headers.Authorization, 'Bearer me', 'counted as the caller
 let sent = JSON.parse(calls.at(-1).body); assert.equal(sent.contents.length, 3); assert.equal(sent.contents[0].role, 'user');
 assert.ok(!calls.at(-1).url.includes('secret') && !JSON.stringify(r).includes('secret'));
 const sys = sent.system_instruction.parts[0].text; assert.match(sys, /Their saved team sheet/);
+assert.match(sys, /NEXT MATCH: .+ (home to|away at) [A-Z]{3}/); assert.match(sys, /HEAD TO HEAD/);
+const { clubText } = await import('../../functions/ask/facts.ts');
+const tur = clubText(facts, { club: 'TUR' }, 'pick a 3-5-2', new Date('2026-12-24T10:00:00Z')); assert.match(tur, /NEXT MATCH: .*26 Dec.* away at PRF \(friendly\)/);
+assert.match(tur, /in 3-5-2/); assert.deepEqual(tur.split('): ')[1].split('; ').map(l => l.split('), ').length), [1, 3, 5, 2]); assert.match(tur, /DEF: Curtis Nelson/);
+assert.match(clubText(facts, { club: 'TUR' }, 'pick a 9-9-9'), /in 4-3-3/); assert.equal(clubText(facts, { club: null }, 'q'), '');
 const n = calls.length; await post({ question: 'q' }); assert.equal(calls.length - n, 2, 'facts kept in memory');
 const last = facts.fixtures.filter(f => f.result).at(-1), line = `${last.home} ${last.result.home}-${last.result.away} ${last.away}`;
 assert.ok(sys.includes(line)); await post({ question: 'q', hidden: [last.id] }); assert.ok(!calls.at(-1).body.includes(line), 'spoiler-free result left out');

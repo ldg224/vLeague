@@ -3,6 +3,12 @@
 // deno-lint-ignore-file no-explicit-any
 const SUMS = ['g', 'a', 'sh', 'xg', 'kp', 'tk', 'int', 'sv', 'yc', 'rc'];
 
+const day = (f: any) => new Date(f.at).toLocaleString('en-AU', { timeZone: 'Australia/Melbourne', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+// Best first within each position, so a pick from the top of the list is a sound one: keepers and defenders mostly on defense, forwards mostly on offense.
+const ORDER = ['GK', 'DEF', 'MID', 'FWD'], WEIGHT: Record<string, number> = { GK: 0.1, DEF: 0.25, MID: 0.5, FWD: 0.75 };
+const worth = (p: any) => p.off * (WEIGHT[p.pos] ?? 0.5) + p.def * (1 - (WEIGHT[p.pos] ?? 0.5));
+const best = (a: any, b: any) => ORDER.indexOf(a.pos) - ORDER.indexOf(b.pos) || worth(b) - worth(a);
+
 export function digest(d: any, hidden: Set<string> = new Set(), now = new Date()): string {
   const rounds = new Map(d.rounds.map((r: any) => [r.week, r]));
   const kind = (f: any) => { const r: any = rounds.get(f.week); return r?.table && !f.stage ? 'league' : r?.kind || 'other'; };
@@ -27,7 +33,6 @@ export function digest(d: any, hidden: Set<string> = new Set(), now = new Date()
     t.apps++; if (s.r != null) t.r.push(s.r);
     for (const k of SUMS) t[k] += s[k] || 0;
   }
-  const day = (f: any) => new Date(f.at).toLocaleString('en-AU', { timeZone: 'Australia/Melbourne', weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
   const type = (f: any) => kind(f) + (f.cup ? ' + Summer Cup' : '');
   const player = (p: any) => {
     const s = totals[p.id], base = `${p.name}|${p.pos}|${p.off}|${p.def}|${p.value}`;
@@ -41,11 +46,40 @@ export function digest(d: any, hidden: Set<string> = new Set(), now = new Date()
     '', 'LEAGUE TABLE (position club played W-D-L goals-for:against points, last five oldest first)',
     ...rows.map((t, i) => `${i + 1} ${t.code} ${t.p} ${t.w}-${t.d}-${t.l} ${t.gf}:${t.ga} ${t.pts}pts ${t.form.slice(-5)}`),
     ...(d.points.length ? ['', 'POINTS ADDED OR TAKEN (already in the table)', ...d.points.map((a: any) => `${a.club} ${a.points}: ${a.reason}`)] : []),
-    '', 'RESULTS (date, type, home score away)', ...played.map((f: any) => `${day(f)} ${type(f)}: ${f.home} ${f.result.home}-${f.result.away} ${f.away}`),
+    '', 'RESULTS (date, type, home score away)', ...played.map((f: any) => `${day(f)} ${type(f)}: ${f.home} ${f.result.home}-${f.result.away} ${f.away} (${f.result.home === f.result.away ? 'draw' : `${f.result.home > f.result.away ? f.home : f.away} won`})`),
+    '', 'HEAD TO HEAD THIS SEASON (scores are winner first; same matches as above)', ...meetings(played, d.clubs.map((c: any) => c.code)),
     '', 'COMING UP', ...d.fixtures.filter((f: any) => new Date(f.at) > now && f.home && f.away).slice(0, 25).map((f: any) => `${day(f)} ${type(f)}: ${f.home} v ${f.away}`),
-    '', 'PLAYERS BY CLUB (name|position|offense|defense|value|apps|goals|assists|average match rating|last 3 ratings|shots|xG|key passes|tackles|interceptions|saves|yellows|reds; no preseason games)',
-    ...[...d.clubs.map((c: any) => c.code), null].flatMap(code => [`[${code || 'FREE AGENTS'}]`, ...d.players.filter((p: any) => (p.club || null) === code).map(player)]),
+    '', 'PLAYERS BY CLUB (name|position|offense|defense|value|apps|goals|assists|average match rating|last 3 ratings|shots|xG|key passes|tackles|interceptions|saves|yellows|reds; no preseason games). Within a club, players are grouped by position with the strongest first.',
+    ...[...d.clubs.map((c: any) => c.code), null].flatMap(code => [`[${code || 'FREE AGENTS'}]`, ...d.players.filter((p: any) => (p.club || null) === code).sort(best).map(player)]),
   ].join('\n');
+}
+
+// Who beat whom, said outright from each club's side: left to turn a score or a record round, the AI gets it backwards or invents a match.
+function meetings(played: any[], codes: string[]): string[] {
+  return codes.map(me => {
+    const beat: string[] = [], lost: string[] = [], drew: string[] = [], met = new Set([me]);
+    for (const f of played) {
+      if (![f.home, f.away].includes(me)) continue;
+      const [them, us, they] = f.home === me ? [f.away, f.result.home, f.result.away] : [f.home, f.result.away, f.result.home];
+      met.add(them);
+      if (us > they) beat.push(`${them} ${us}-${they}`); else if (us < they) lost.push(`${them} ${they}-${us}`); else drew.push(`${them} ${us}-${they}`);
+    }
+    const say = (l: string[]) => l.join(', ') || 'nobody', not = codes.filter(c => !met.has(c));
+    return `${me}: clubs that beat ${me}: ${say(lost)} | clubs that drew with ${me}: ${say(drew)} | clubs ${me} beat: ${say(beat)} | not played: ${say(not)}`;
+  });
+}
+
+// What line-up help rests on, worked out here because the AI gets it wrong: the club's next matches and its strongest XI on ratings, in the formation
+// named in the question, else the saved sheet's, else 4-3-3.
+export function clubText(d: any, start: any, question: string, now = new Date()): string {
+  const code = start?.club; if (!code) return '';
+  const next = d.fixtures.filter((f: any) => new Date(f.at) > now && f.home && f.away && [f.home, f.away].includes(code)).slice(0, 3)
+    .map((f: any) => `${day(f)} ${f.home === code ? 'home to' : 'away at'} ${f.home === code ? f.away : f.home} (${d.rounds.find((r: any) => r.week === f.week)?.kind === 'friendly' ? 'friendly' : 'competitive'})`);
+  const shape = [question.match(/\b\d(?:-\d){2,4}\b/)?.[0], start.sheet?.formation, '4-3-3'].find(s => /^\d(-\d){2,4}$/.test(s || '') && s.split('-').reduce((n: number, x: string) => n + +x, 0) === 10);
+  const n = shape.split('-').map(Number), want: Record<string, number> = { GK: 1, DEF: n[0], MID: n.slice(1, -1).reduce((a: number, b: number) => a + b, 0), FWD: n.at(-1) };
+  const squad = d.players.filter((p: any) => p.club === code).sort(best);
+  const xi = ORDER.map(pos => `${pos}: ${squad.filter((p: any) => p.pos === pos).slice(0, want[pos]).map((p: any) => `${p.name} (${p.off}/${p.def})`).join(', ')}`);
+  return `NEXT MATCH: ${next[0] || 'none set'}${next[1] ? `. After that: ${next.slice(1).join('; ')}` : ''}.\nSTRONGEST XI ON RATINGS in ${shape} (offense/defense): ${xi.join('; ')}.`;
 }
 
 // The asker's own saved team sheet in words, or ''.
