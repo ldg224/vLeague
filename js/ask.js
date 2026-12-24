@@ -43,8 +43,7 @@ export function openAsk({ user = '', club = null, hidden = () => [], send = requ
       <button type="button" class="ask-x" aria-label="Close">${icon('x')}</button></header>
     <div class="ask-log" role="log" tabindex="0" aria-label="Chat"></div>
     <form class="ask-form"><label class="ask-box"><span class="ask-sr">Your question</span><textarea rows="1" maxlength="500" placeholder="Ask a question" enterkeyhint="send"></textarea></label>
-      <button type="submit" class="ask-send">Ask</button>
-      <p class="ask-note">Written by Google Gemini, so check anything that matters. Google can read what you type: leave out anything personal.</p></form>`;
+      <button type="submit" class="ask-send">Ask</button></form>`;
   const log = dlg.querySelector('.ask-log'), form = dlg.querySelector('form'), box = dlg.querySelector('textarea'), go = dlg.querySelector('.ask-send'), fresh = dlg.querySelector('.ask-new'), left = dlg.querySelector('.ask-left');
 
   const bubble = m => `<div class="ask-m is-${m.role}">${m.role === 'user' ? `<p>${esc(m.text)}</p>` : format(m.text)}</div>`;

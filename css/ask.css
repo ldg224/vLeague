@@ -33,7 +33,6 @@ button.lg-tool { background: none; cursor: pointer; }
 .ask-box textarea::placeholder { color: var(--muted); font-size: var(--fs-m, 14px); }
 .ask-send { height: 44px; padding: 0 20px; border: 0; border-radius: 8px; background: var(--brand-grad, var(--brand)); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 .ask-send:disabled { opacity: .5; cursor: default; }
-.ask-note { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: var(--fs-xs, 12px); line-height: 1.4; }
 .ask-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .ask :is(button, textarea):focus-visible { outline: 2px solid var(--focus, var(--brand)); outline-offset: 2px; }
 .ask-starters button:focus-visible { outline-offset: -2px; }
