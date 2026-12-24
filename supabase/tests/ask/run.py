@@ -1,4 +1,4 @@
-"""Checks the league bot's database side (migrations 0144 to 0148). The migration runs inside the test and everything is rolled back.
+"""Checks the league bot's database side (migrations 0144 to 0149). The migration runs inside the test and everything is rolled back.
 Needs the Management API token in ~/.supabase/token.txt (never commit it).
 
     python supabase/tests/ask/run.py [--facts file.json]     --facts also saves ask_facts() for supabase/tests/ask/function.mjs
@@ -6,7 +6,7 @@ Needs the Management API token in ~/.supabase/token.txt (never commit it).
 import json, sys, urllib.request
 from pathlib import Path
 TOKEN = (Path.home() / '.supabase' / 'token.txt').read_text().strip()
-MIG = '\n'.join((Path(__file__).parents[2] / 'migrations' / f).read_text(encoding='utf-8') for f in ('0144_ask_bot.sql', '0145_ask_transfers.sql', '0146_ask_log.sql', '0147_ask_more.sql', '0148_ask_goals.sql'))
+MIG = '\n'.join((Path(__file__).parents[2] / 'migrations' / f).read_text(encoding='utf-8') for f in ('0144_ask_bot.sql', '0145_ask_transfers.sql', '0146_ask_log.sql', '0147_ask_more.sql', '0148_ask_goals.sql', '0149_ask_anything.sql'))
 A, B, FAN, OFF = (f'00000000-0000-4000-8000-00000000b00{i}' for i in (1, 2, 3, 4))
 who = lambda u: f"""select set_config('request.jwt.claims', '{{"sub":"{u}","role":"authenticated"}}', true);"""
 SQL = f"""begin;
@@ -78,6 +78,9 @@ checks = {
     'a refused account gets none of it': 'items' not in r['fan'],
     'match stats, moves and locks': any((f['result'] or {}).get('stats') for f in facts['fixtures']) and len(facts['moves']) > 10 and any(x['locks'] for x in facts['rounds']),
     'goals, cup groups, honours, free releases': any((f['result'] or {}).get('goals') for f in facts['fixtures']) and len(facts['cup_groups']) == 11 and len(facts['honours']) > 0 and r['first']['releases'] >= 0,
+    'own offers only': all(r['first']['club'] in (o['from'], o['to']) for o in r['first']['own']['offers'] or []) and 'own' not in r['fan'],
+    'nothing private in the shared facts': not any(k in json.dumps([facts['lineups'], facts['submitted']]) for k in ('tactics', 'boost', 'items')) and 'offers' not in facts and 'SKS Tactics' not in json.dumps(facts),
+    'line-ups, news and caps': len(facts['lineups']) >= 22 and len(facts['news']) > 2 and len(facts['caps']) == 11,
     'facts complete': len(facts['clubs']) == 11 and len(facts['players']) > 200 and sum(bool(f['result']) for f in facts['fixtures']) > 60 and facts['office']['cap'] > 0,
 }
 for k, ok in checks.items(): print('ok  ' if ok else 'FAIL', k)

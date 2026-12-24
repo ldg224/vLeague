@@ -39,6 +39,9 @@ const site = groupTables({ ...season, teams: facts.clubs, points: { win: 3, draw
 for (const [g, l] of Object.entries(more.cupTables(facts))) assert.deepEqual(l.map(x => [x.club, x.p, x.pts, x.gd]), site[g].map(x => [code(x.team), x.p, x.pts, x.gd]), `cup group ${g} as the site`);
 for (const f of facts.fixtures.filter(f => f.result?.goals)) for (const s of ['home', 'away']) assert.equal(f.result.goals.filter(g => g.team === f[s]).length, f.result[s], `${f.id} goals add up`);
 assert.match(sys, /; goals: \d+/); assert.match(sys, /PAST CHAMPIONS/);
+const siteT = await import('../../functions/ask/site.ts');
+for (const c of [...facts.clubs, { code: null, name: 'nobody' }]) { const x = [siteT.siteText(facts), siteT.namedDetail(facts, { club: c.code }, `how did ${c.name} do and is ${facts.players[5].name} good`), siteT.ownText(facts, { ...start, club: c.code })].join('\n'); assert.ok(!/undefined|NaN|\[object/.test(x), `${c.code}: ${x.match(/.{60}(undefined|NaN|\[object).{30}/)?.[0]}`); assert.ok(!/tactics:|Tempo /.test(x), 'no tactics of others'); }
+assert.match(sys, /CLUB AVERAGES/); assert.match(sys, /HOW TO DO THINGS/); assert.match(siteT.namedDetail(facts, { club: 'TUR' }, 'how did we do against neegy'), /LAST LINE-UPS OF NGY/);
 const n = calls.length; await post({ question: 'q' }); assert.equal(calls.length - n, 2, 'facts kept in memory');
 const last = facts.fixtures.filter(f => f.result).at(-1), line = `${last.home} ${last.result.home}-${last.result.away} ${last.away}`;
 assert.ok(sys.includes(line)); await post({ question: 'q', hidden: [last.id] }); assert.ok(!calls.at(-1).body.includes(line), 'spoiler-free result left out');
@@ -50,7 +53,7 @@ for (const p of facts.players) assert.equal((await post({ question: `Is ${p.name
 const plain = gemini; gemini = () => new Response(JSON.stringify({ promptFeedback: { blockReason: 'SAFETY' } })); assert.equal((await post({ question: 'q' })).status, 422); assert.equal(logged.at(-1).blocked, true); gemini = plain;
 assert.equal(JSON.parse(calls.at(-1).body).safetySettings.length, 4);
 logStatus = 500; assert.equal((await post({ question: 'q' })).answer, 'Oscar.', 'a failed save never costs the answer'); logStatus = 201;
-gemini = () => new Response('{}', { status: 429 }); assert.equal((await post({ question: 'q' })).status, 429); assert.match(logged.at(-1).error, /limit/);
+gemini = () => new Response('{}', { status: 429 }); assert.equal((await post({ question: 'q' })).status, 429); assert.match(logged.at(-1).error, /limit/); assert.match(calls.at(-1).url, /3\.1-flash-lite/, 'backup tried at the limit'); assert.ok(!calls.at(-3).url.includes('generativelanguage'), 'the full model is not asked twice');
 gemini = () => new Response('{}', { status: 500 }); assert.equal((await post({ question: 'q' })).status, 502); assert.match(calls.at(-1).url, /3\.1-flash-lite/, 'backup model tried last');
 assert.match(logged.at(-1).error, /didn’t answer/); const kept = logged.length;
 begin = { error: 'no more', left: 0 }; assert.equal((await post({ question: 'q' })).error, 'no more'); assert.ok(calls.at(-1).url.includes('ask_start'), 'Gemini not called'); assert.equal(logged.length, kept, 'a refused question isn’t saved');

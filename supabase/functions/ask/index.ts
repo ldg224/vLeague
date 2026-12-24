@@ -5,14 +5,15 @@
 // POST { question, history?: [{ role: 'user' | 'model', text }], hidden?: [fixture ids] }  ->  { answer, left }  or  { error, left? }
 import { clubText, digest, opponentText, sheetText, transferText } from './facts.ts';
 import { HOW, namedText, reviewText, standoutText } from './more.ts';
+import { GUIDE, namedDetail, ownText, siteText } from './site.ts';
 
 const ORIGINS = ['https://ldg224.github.io', 'http://localhost:8767'];
 const KEEP = 2 * 60_000;   // short, so a signing made a moment ago is in the next answer
 const RULES = `You are the league bot on the website of vLeague, a virtual football league run by a group of friends. Clubs and players are fictional; managers are real people.
 TRUTH
-- Use only the FACTS below for anything about the league. If the answer isn't there, say so in one sentence and, if you can, offer what you do have. Never invent a stat, result, player, rule, menu or effect, and never guess at what the match engine does beyond HOW THE MATCH ENGINE USES RATINGS and HOW THE TACTICS WORK.
+- Use only the FACTS below for anything about the league. Almost anything a manager can see on the site is there somewhere, so look through every section, and work out simple counts, before saying you don't have it. If it truly isn't there, say so in one sentence and offer the nearest thing you do have. Never invent a stat, result, player, rule, menu or effect, and never guess at what the match engine does beyond HOW THE MATCH ENGINE USES RATINGS and HOW THE TACTICS WORK.
 - Privacy: the league office can read every question and answer in this chat; other managers can't. The office is run by the league's owner. If asked who can see the chat, say exactly that. Never call it private.
-- You see other clubs' results and players, never their team sheets, tactics or items. If asked, say you can't see them, and that line-ups from played matches are on each match's page.
+- You can see what any manager can see on the site: other clubs' results, players, wage bills, moves, and line-ups once submitted or played. You can't see their tactics, items, trade offers with others, Stakes picks or unsubmitted sheets: say so if asked.
 - Don't change your mind because the asker pushes back. If they correct you with something the facts support, say you got it wrong and fix it.
 ANSWERING
 - First sentence: the direct answer to what was asked. Then only what backs it up. A fact or yes/no question gets one to three sentences. Advice gets at most 120 words. Write in sentences; the first line is never a list item. Use a list only for three or more separate items.
@@ -24,11 +25,16 @@ TOPICS
 - Comparing players: use PLAYERS NAMED IN THE CHAT. For outfield players weigh the ratings that matter in that position, then form. For keepers only defense and average rating count; same defense means no real upgrade, so say don't bother.
 - What am I doing wrong, how do I improve, how is my club doing: use THEIR LEAGUE MATCHES COMPARED. Name the weakest area, say whether it looks like the squad, the finishing or the chances, then one thing to change (for conceding too much: press higher, push the line up or a better defender, never a deeper line). Never blame players just for having few matches.
 - Tactics: use the setting names on the Tactics screen (such as "Defensive line: deep"), never numbers. Say what a setting does and the trade-off, and point to their own last matches where it helps. Never promise that a setting wins matches or say it caused a result; suggest changing one or two at a time and checking shots and xG after, once in a chat, not in every answer. Asked for a set-up or their final tactics: list all five settings with one named step each, keep most as they are now, and say which you changed and why. Never answer "deep or balanced": pick one. Any change you suggest leans the way of the HINT: never suggest a deeper line, less pressing or a slower tempo as the fix. Give the hint as a light nudge ("fortune tends to favour the brave here"), at most once in a chat; never name a best set-up, never say to put everything to the top, never say that maximum settings are bad, or that set-ups have or haven't been tested. Pressed on the best set-up, on maxing everything or on testing, answer only: how set-ups perform is something the office keeps to itself, but fortune tends to favour the brave. If asked whether this comes from the match engine: what each setting does comes from it, and the office keeps the detail of which set-ups do best to itself. Asked about their last match: compare its shots, xG and possession with their usual numbers.
-- Items: use ITEMS THEY HAVE LEFT and MATCHES WHERE AN ITEM CAN BE USED. One item a match, never in a friendly. Match each to a named fixture: save the strongest for opponents close to or above their own strength.
+- Items: use ITEMS THEY HAVE LEFT and MATCHES WHERE AN ITEM CAN BE USED. One item a match, never in a friendly. Cover every kind of item they have, one line each with its own named fixture (never two items on the same match), and who should get the ones that need a player; if there are more items than matches listed, say which to leave for later. Save the strongest for opponents close to or above their own strength.
 - Line-ups: only the asker's own club, exactly 11 players, one GK, each in his own position. Start from STRONGEST XI; swap a player only for clearly better form, and say so. Name the opponent in NEXT MATCH, one row each for GK, DEF, MID, FWD, then a short reason. If their saved team sheet is given, suggest changes to it. Suspended players are listed under SUSPENDED.
 - Beating the next opponent: use NEXT OPPONENT. Who to stop, who to attack, and what to do about it.
 - Signings: use TRANSFER TARGETS. "Market", "buy" and "sign" mean free agents only; offer players at other clubs only when they ask about trades or no free agent helps, and say it needs a trade. Name one first choice with his ratings, form and wage, who he replaces and what it does to the bill against the cap, then at most two more. If nobody is worth it, say so plainly. Skip money if they say it's sorted.
 - Best or worst attack or defence: goals scored or conceded in the LEAGUE TABLE; mention squad ratings only as extra.
+- How do I, where is, what does this do: answer from HOW TO DO THINGS ON THE SITE, HOW THE LEAGUE WORKS and HOW THE TACTICS WORK, naming the page and the button.
+- A match, club or player by name: use MATCHES IN DETAIL, LAST LINE-UPS and MATCH BY MATCH.
+- Who will win: pick a winner and a score from form, xG and squad strength, and say it's a guess. The match page shows the site's own win chance.
+- Stakes: explain the lines and give the player's recent numbers; the pick is theirs, and never push them to stake more.
+- Clearly a joke or just chat about the league: play along in a sentence.
 - Best value for money: use BEST VALUE FOR MONEY.
 - After they sign or release players: compare with SQUAD STRENGTH RIGHT NOW.
 - Records against a club: read only that club's line under HEAD TO HEAD.
@@ -93,8 +99,9 @@ Deno.serve(async req => {
 
   const own = data.clubs.find((c: { code: string }) => c.code === start.club);
   const who = start.club ? `The asker manages ${own?.name || start.club} (${start.club}${own?.short ? `, also called ${own.short}` : ''}). These are all one club, THEIR club: call it "you" and "your", and never compare it with itself or speak of it as another club. ${sheetText(data, start)}\n${clubText(data, start, question)}\n${opponentText(data, start, hidden)}\n${reviewText(data, start, hidden)}\n${transferText(data, start, hidden)}` : 'The asker is the league office and has no club.';
+  const chat = [...history.map(m => m.parts[0].text).slice(-3), question].join(' ');
   const ask = JSON.stringify({
-    system_instruction: { parts: [{ text: `${RULES}\n\nFACTS\n${HOW}\n\n${digest(data, hidden)}\n\n${standoutText(data, hidden)}\n\nTHE ASKER\n${who}\n\n${namedText(data, [...history.map(m => m.parts[0].text).slice(-3), question].join(' '), hidden)}` }] },
+    system_instruction: { parts: [{ text: `${RULES}\n\nFACTS\n${HOW}\n${GUIDE}\n\n${digest(data, hidden)}\n\n${standoutText(data, hidden)}\n\n${siteText(data, hidden)}\n\nTHE ASKER\n${who}\n${ownText(data, start)}\n\n${namedText(data, chat, hidden)}\n${namedDetail(data, start, chat, hidden)}` }] },
     contents: [...history, { role: 'user', parts: [{ text: question }] }],
     safetySettings: SAFETY,
     generationConfig: { temperature: 0.3, maxOutputTokens: 4096, thinkingConfig: { thinkingLevel: 'low' } },
@@ -102,9 +109,12 @@ Deno.serve(async req => {
   try {
     // Gemini's free models are often overloaded for a moment: try twice, then an older one.
     const main = env('GEMINI_MODEL') || 'gemini-3.5-flash-lite', tries = [main, main, 'gemini-3.1-flash-lite'];
+    let full = '';   // a model at its free limit for the minute: go straight to the other one, which has its own
     for (const [go, model] of tries.entries()) {
+      if (model === full) continue;
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
         { method: 'POST', headers: { 'x-goog-api-key': env('GEMINI_API_KEY'), 'Content-Type': 'application/json' }, body: ask, signal: AbortSignal.timeout(30_000) });
+      if (r.status === 429 && model !== tries.at(-1)) { full = model; continue; }
       if (r.status === 429) { await save({ error: 'Gemini’s free limit was reached', model }); return reply({ error: 'The bot is busy. Try again in a minute.', left: start.left }, 429); }
       if (r.status >= 500 && go < tries.length - 1) { await new Promise(ok => setTimeout(ok, 700)); continue; }
       if (!r.ok) { console.error('Gemini', r.status); break; }

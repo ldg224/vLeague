@@ -3,14 +3,17 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
-## 1.78.1 (25 Dec 2026)
-Headlines: the league bot knows who scored, the Summer Cup and past champions
+## 1.79.0 (25 Dec 2026)
+Headlines: ask the league bot almost anything
 ### Added
+- The league bot can answer about almost anything you can see on the site (S-60): line-ups and formations, match and player stats game by game, records, wage bills, signings and trades, news, Goal of the Week, Stakes, and how to do things on the site.
+- It can see your own trade offers, Coins and picks. Other clubs' tactics, items, offers and picks stay private.
 - The league bot can say who scored and when, how the Summer Cup groups stand, who won past seasons and how many free releases you have left (S-60).
 ### Fixed
 - The league bot could talk about your own club as if it were another club.
+- When it is busy it tries a second model instead of asking you to wait.
 
-Database change: `0148_ask_goals.sql`. Edge Function `ask` updated.
+Database changes: `0148_ask_goals.sql`, `0149_ask_anything.sql`. Edge Function `ask` updated.
 
 ## 1.78.0 (25 Dec 2026)
 Headlines: the league bot knows your items, bans and tactics

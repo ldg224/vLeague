@@ -36,7 +36,7 @@ HOW THE LEAGUE WORKS
 - A red card or two yellows bans a player from his next match, and the ban follows him if he moves. Friendlies give no bans and none are served in them.
 - One item per match. Items and Boosted Captains can't be used in friendlies. A Boosted Captain gives the captain +1 offense and defense and teammates -0.5.
 - Signings, releases and trades are made in the Office. The Market there is free agents only; a player at another club needs a trade. Trades go through only while the transfer window is open. Released players can't be signed back. Four releases a season are free, then each costs 10% of the player's wage on the bill.
-- Being over the wage cap on average over league matches from 1 January costs points at the end of the regular season: up to $5,000 over is 1 point, $10,000 is 3, $15,000 is 6, $20,000 is 10, $25,000 is 15, $30,000 is 21. Nobody may go more than $30,000 over.
+- Being over the wage cap on average over league matches from 1 January costs points at the end of the regular season: $1 to $5,000 over is 1 point; $5,001 to $10,000 is 3; $10,001 to $15,000 is 6; $15,001 to $20,000 is 10; $20,001 to $25,000 is 15; $25,001 to $30,000 is 21. Nobody may go more than $30,000 over.
 - The top six reach the finals.`;
 
 const isKind = (d: any, k: string) => { const s = new Set(d.rounds.filter((r: any) => r.kind === k).map((r: any) => r.week)); return (f: any) => s.has(f.week); };
