@@ -1,6 +1,7 @@
 // The Office's localhost preview (office.html?preview): made-up clubs, players, offers and moves, and an api that makes the moves in memory with the
 // same checks as the database, so the page can be looked at and screenshotted without signing in. Nothing here touches the database.
 //   previewOffice({ mine, office, window: 'open' | 'closed' | 'round' | 'finals', anytime (signings any time: 0125), short: 'DEF' | 'none', over: 6200 (your bill that far over the cap), applied,
+//                   played: 4 and avg: 2700 (league matches counted so far, and your average over the cap in them: 0143),
 //                   spent (both free releases used, and one release fee already on your bill: 0096) }) -> { clubs, api }
 import { check, bill, POSITIONS, rosterOf, penaltyPoints, DEFAULT_LIMIT, DEFAULT_RULES, withFees, releaseFee } from './office-model.js';
 
@@ -18,7 +19,7 @@ const FREE = { GK: 3, DEF: 8, MID: 7, FWD: 6 };
 
 function rng(seed) { let s = seed >>> 0; return () => { s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 2 ** 32; }; }
 
-export function previewOffice({ mine = 'TUR', office = false, window = 'open', short = 'DEF', over = null, applied = false, spent = false, anytime = false, waiting } = {}) {
+export function previewOffice({ mine = 'TUR', office = false, window = 'open', short = 'DEF', over = null, applied = false, spent = false, anytime = false, waiting, played = 0, avg = 0 } = {}) {
   const r = rng(35), players = [];
   let n = 0;
   const make = (team, position, lean = 0) => {
@@ -102,6 +103,10 @@ export function previewOffice({ mine = 'TUR', office = false, window = 'open', s
         offers_in: offers.filter(o => o.status === 'pending' && o.to_club === myCode).map(offerJson),
         offers_out: offers.filter(o => o.status === 'pending' && o.from_club === myCode).map(offerJson) });
     },
+    averages: async () => ({ cap: cfg.cap, from: '2026-12-31T13:00:00Z', applied: Boolean(applied), clubs: CLUBS.map(([code, name]) => {
+      const n = Number(played) || 0, o = code === mine ? Number(avg) || 0 : bill(sq(code)) - cfg.cap;
+      return { club: code, name, played: n, left: 10 - n, sum_over: n * o, avg_bill: n ? cfg.cap + o : null, avg_over: n ? o : null, points: n ? penaltyPoints(o) : 0, applied_points: null };
+    }) }),
     settings: async () => ({ ...cfg }),
     players: async () => players.map(p => ({ ...p })),
     moves: async () => moves.map(m => ({ ...m })),

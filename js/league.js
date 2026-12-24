@@ -87,11 +87,11 @@ if (ctx) {
     const active = rows.filter(r => r.status === 'active' && r.colour);
     season = demoSeason({ rounds: demo, clubs: active.length >= 4 ? active : undefined });
     // &pre=N makes the first N demo rounds preseason rounds, to look at the purple preseason table and stats
-    // A made-up wage cap and bills, so the table shows pending cap penalties beside PTS (0092): the second club $6,200 over (3), the fifth $1,800 over (1).
+    // Made-up average wage bills, so the table shows cap penalties so far beside PTS (0143): the second club $6,200 over (3), the fifth $1,800 over (1).
     // &cap=0 for none, &cap=applied to see them counted in PTS instead.
     if (params.get('cap') !== '0') {
       season.cap = { cap: 125000, over_limit: 30000 };
-      season.wage_bills = Object.fromEntries(season.teams.map((t, i) => [t.code, i === 1 ? 131200 : i === 4 ? 126800 : 112000 + i * 1300]));
+      season.cap_avg = { clubs: season.teams.map((t, i) => ({ club: t.code, avg_over: i === 1 ? 6200 : i === 4 ? 1800 : -5000, points: i === 1 ? 3 : i === 4 ? 1 : 0 })) };
       if (params.get('cap') === 'applied') season.adjustments = [{ team: season.teams[1].code, points: -3, reason: 'Cap penalty' }, { team: season.teams[4].code, points: -1, reason: 'Cap penalty' }];
     }
     // &tbc: the last two demo matches become finals before their teams are known (1.57.0): "Game 3" with words for a side, "Game 4" with words for both

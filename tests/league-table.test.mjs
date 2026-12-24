@@ -137,22 +137,17 @@ test('level clubs: fewest reds come first, then fewest yellows', () => {
   assert.equal(codes(one('AAA', 'BBB', [{ team: 'AAA', card: 'yellow' }, { team: 'BBB', card: 'red' }])).slice(0, 2), 'AB');   // reds come before yellows
 });
 
-// Cap penalty points (0092): pending beside PTS from the wage bills; once applied, counted in PTS and no longer shown as pending.
-const pl = (team, value) => ({ id: `${team}${value}`, team, value });
-const capped = extra => ({ ...games, cap: { cap: 125000, over_limit: 30000 }, players: [pl('AAA', 70000), pl('AAA', 61200), pl('BBB', 120000), pl('CCC', 125001), pl('', 90000)], ...extra });
+// Cap penalty points (0092, 0143): beside PTS from each club's average wage bill so far; once applied, counted in PTS and no longer shown.
+const avg = (club, avg_over, points) => ({ club, avg_over, points });
+const capped = extra => ({ ...games, cap: { cap: 125000, over_limit: 30000 }, cap_avg: { clubs: [avg('AAA', 6200, 3), avg('BBB', -5000, 0), avg('CCC', 1, 1), avg('DDD', null, 0)] }, ...extra });
 
-test('cap penalties: pending from the players’ wages, not counted in PTS', () => {
+test('cap penalties: from the averages, not counted in PTS', () => {
   const pen = capPenalties(capped());
-  assert.deepEqual(pen.get('AAA'), { over: 6200, points: 3 });
-  assert.deepEqual(pen.get('CCC'), { over: 1, points: 1 });
-  assert.ok(!pen.has('BBB') && !pen.has(''));   // under the cap; free agents are nobody's bill
-  const rows = tableRows(capped(), { now: NOW });
-  const a = rows.find(r => r.team.code === 'AAA');
+  assert.deepEqual([...pen], [['AAA', { over: 6200, points: 3 }], ['CCC', { over: 1, points: 1 }]]);
+  const a = tableRows(capped(), { now: NOW }).find(r => r.team.code === 'AAA');
   assert.equal(a.pts, 4); assert.deepEqual(a.pen, { over: 6200, points: 3 });
-  assert.equal(capPenalties(capped({ wage_bills: { DDD: 131000 } })).get('DDD').points, 3);   // given bills win over the players
-  assert.equal(capPenalties({ ...games, players: [pl('AAA', 200000)] }).size, 0);   // no cap known: nothing pending
-  // 0096: release fees still standing are on the wage bill: BBB (120,000 of players) plus a 5,500 fee is 500 over
-  assert.deepEqual(capPenalties(capped({ release_fees: { BBB: 5500 } })).get('BBB'), { over: 500, points: 1 });
+  // no averages (not loaded): nothing shown, however big today's bills are
+  assert.equal(capPenalties(capped({ cap_avg: null, players: [{ id: 'x', team: 'AAA', value: 200000 }] })).size, 0);
 });
 
 test('cap penalties: once applied, counted in PTS and not pending', () => {
@@ -166,8 +161,8 @@ test('cap penalties: once applied, counted in PTS and not pending', () => {
 
 test('cap penalties: grey −n beside PTS and a line under the table', () => {
   const html = tableCard(tableRows(capped(), { now: NOW }), ctx);
-  assert.match(html, /<td class="tb-pts"><span class="tb-ptsn">4<\/span><small class="tb-pen" title="Cap penalty: −3 at the end of the regular season \(\$6,200 over the cap\)"><span aria-hidden="true">−3<\/span>/);
-  assert.match(html, /class="tb-pennote".*Cap penalty: points a club over the wage cap loses, taken off at the end of the regular season/);
+  assert.match(html, /<td class="tb-pts"><span class="tb-ptsn">4<\/span><small class="tb-pen" title="Cap penalty so far: −3 \(average wage bill \$6,200 over the cap\)"><span aria-hidden="true">−3<\/span>/);
+  assert.match(html, /class="tb-pennote".*Cap penalty so far, from each club’s average wage bill since 1 January\. Taken off at the end of the regular season/);
   const none = tableCard(tableRows(games, { now: NOW }), ctx);
   assert.doesNotMatch(none, /tb-pen/);
 });

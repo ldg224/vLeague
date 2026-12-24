@@ -7,7 +7,8 @@
 //   check({ squad, cap, limit, rules, out, in, code }) -> null when the move is allowed, else a plain sentence why not
 //   after({ squad, cap, out, in }) -> { bill, room, over, by, points }
 //   penaltyPoints(over) -> the cap penalty ladder (0092_cap_penalties.sql, office_penalty_points); LADDER its steps
-//   penaltyChange(b0, b1, cap) -> "Your cap penalty goes from 0 to 3 points." or '' when it stays at 0
+//   projectedPoints(rec, bill, cap) -> the points a club ends on if its bill stays there, counting the matches already played (0143)
+//   penaltyChange(b0, b1, cap, who, rec) -> "Your cap penalty goes from 0 to 3 points." or '' when it stays at 0
 //   windowText(window, now) -> "Window open, closes Fri 5:30 pm" / "Window closed" ...
 //   windowFromSettings(settings row, now) -> { status, ... } for pages with no office_state()
 //   keepPicks(ids, squad) -> the trade builder's picks still at that club
@@ -15,7 +16,7 @@
 //   need(position, roster) -> 2 the club is short there, 1 it has room, 0 the position is full (the Market's smart order)
 
 // Cap penalty points (Admin Explains Ep. 02): a club may go over the cap up to the limit (office_settings.over_limit, $30,000), and gets points by how far
-// over it is. They are shown as pending through the season and taken off at the end of the regular season (Editor > Office, Apply cap penalties).
+// over it is, on average (0143). They are shown as pending through the season and taken off at the end of the regular season (Editor > Office, Apply cap penalties).
 // [the most over, in $, points]; past the last step the ladder stays at its top (as office_penalty_points).
 export const LADDER = [[0, 0], [5000, 1], [10000, 3], [15000, 6], [20000, 10], [25000, 15], [30000, 21]];
 export const DEFAULT_LIMIT = 30000;
@@ -24,6 +25,12 @@ export function penaltyPoints(over) {
   if (o <= 0) return 0;
   const step = LADDER.find(([top]) => o <= top);
   return step ? step[1] : LADDER[LADDER.length - 1][1];
+}
+// 0143: the points come from a club's average over its league matches since 1 January, not from its bill on the last day. rec (office_cap_averages) is
+// { played, left, sum_over }: matches counted, matches to come, and the sum of (bill - cap) so far. This is what the club ends on if its bill stays at b.
+export function projectedPoints(rec, b, cap) {
+  const played = Number(rec?.played) || 0, left = Number(rec?.left) || 0, now = b - cap;
+  return penaltyPoints(played + left ? Math.round(((Number(rec.sum_over) || 0) + left * now) / (played + left)) : now);
 }
 export const pts = n => `${n} point${n === 1 ? '' : 's'}`;
 
@@ -78,9 +85,9 @@ const ids = list => new Set((list || []).map(p => (typeof p === 'object' ? p.id 
 // The fees go with it; `fee` adds one (a release past the limit).
 export const squadAfter = (squad, out = [], inn = [], fee = 0) => { const gone = ids(out); return withFees([...(squad || []).filter(p => !gone.has(p.id)), ...inn], (Number(squad?.fees) || 0) + fee); };
 
-export function after({ squad, cap, out = [], inn = [], fee = 0 }) {
+export function after({ squad, cap, out = [], inn = [], fee = 0, rec = null }) {
   const b = bill(squadAfter(squad, out, inn, fee));
-  return { bill: b, room: cap - b, over: b > cap, by: Math.max(0, b - cap), points: penaltyPoints(b - cap) };
+  return { bill: b, room: cap - b, over: b > cap, by: Math.max(0, b - cap), points: projectedPoints(rec, b, cap) };
 }
 
 // Why a club may not make this move, in a plain sentence, or null if it may. `name` is how the club is called in the sentence ("You", "CCF").
@@ -150,23 +157,23 @@ export function windowReason(w) {
 }
 
 // How a move changes a club's cap penalty, as a sentence for the confirm steps ('' when the club stays on or under the cap).
-export function penaltyChange(b0, b1, cap, who = 'Your') {
-  const p0 = penaltyPoints(b0 - cap), p1 = penaltyPoints(b1 - cap);
+export function penaltyChange(b0, b1, cap, who = 'Your', rec = null) {
+  const p0 = projectedPoints(rec, b0, cap), p1 = projectedPoints(rec, b1, cap);
   if (!p0 && !p1) return '';
   if (p0 === p1) return `${who} cap penalty stays at ${pts(p1)}.`;
   return `${who} cap penalty goes from ${p0} to ${pts(p1)}.`;
 }
 
 // The value meter: what each side puts in, the difference, and how both wage bills move, with each club's check.
-export function tradeView({ mine, theirs, give = [], get = [], cap, limit = 0, rules = DEFAULT_RULES, them = 'They' }) {
+export function tradeView({ mine, theirs, give = [], get = [], cap, limit = 0, rules = DEFAULT_RULES, them = 'They', rec = null, theirRec = null }) {
   const g = (mine || []).filter(p => give.includes(p.id)), t = (theirs || []).filter(p => get.includes(p.id));
   const giveTotal = bill(g), getTotal = bill(t);
-  const me = after({ squad: mine, cap, out: g, inn: t }), other = after({ squad: theirs, cap, out: t, inn: g });
+  const me = after({ squad: mine, cap, out: g, inn: t, rec }), other = after({ squad: theirs, cap, out: t, inn: g, rec: theirRec });
   const empty = !g.length && !t.length;
   return {
     give: g, get: t, giveTotal, getTotal, diff: getTotal - giveTotal, empty,
-    me: { before: bill(mine), pointsBefore: penaltyPoints(bill(mine) - cap), ...me, why: empty ? null : check({ squad: mine, cap, limit, rules, out: g, inn: t, name: 'You' }) },
-    them: { before: bill(theirs), pointsBefore: penaltyPoints(bill(theirs) - cap), ...other, why: empty ? null : check({ squad: theirs, cap, limit, rules, out: t, inn: g, name: them }) },
+    me: { before: bill(mine), pointsBefore: projectedPoints(rec, bill(mine), cap), ...me, why: empty ? null : check({ squad: mine, cap, limit, rules, out: g, inn: t, name: 'You' }) },
+    them: { before: bill(theirs), pointsBefore: projectedPoints(theirRec, bill(theirs), cap), ...other, why: empty ? null : check({ squad: theirs, cap, limit, rules, out: t, inn: g, name: them }) },
   };
 }
 // How even a deal is, for the meter's needle: -1 (you give far more) to 1 (you get far more); 0 is even.

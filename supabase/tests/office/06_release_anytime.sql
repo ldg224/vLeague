@@ -2,6 +2,11 @@
 do $$
 declare t1 text; t2 text; t3 text; l1 text; fa text; fb text; st jsonb; mv bigint; q bigint; o bigint; w int;
 begin
+  -- a club with more than 16 players on the live project gives up its cheapest spare ones (rolled back), as the tests set a most of 16
+  while exists (select 1 from public.players where club = 'SKS' having count(*) > 16) loop
+    update public.players set club = null where id = (select p.id from public.players p where p.club = 'SKS'
+      and (select count(*) from public.players o where o.club = 'SKS' and o.position = p.position) > 4 order by p.value, p.id limit 1);
+  end loop;
   update public.office_settings set cap = 10000000, squad_min = 11, window_open = false;
   t1 := pg_temp.pl('TUR', 'MID', 1); t2 := pg_temp.pl('TUR', 'DEF', 1); t3 := pg_temp.pl('TUR', 'MID', 2); l1 := pg_temp.pl('LAU', 'MID', 1);
   fa := pg_temp.pl(null, 'MID', 1); fb := pg_temp.pl(null, 'MID', 2);

@@ -1,7 +1,7 @@
 // The Office's sums (S-35, js/office-model.js) and the Editor's settings form (js/editor-office.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { money, short, bill, need, NEED, rosterOf, check, after, windowText, windowReason, windowFromSettings, moveStatus, waitsFor, keepPicks, tradeView, fairness, rulesFrom, penaltyPoints, penaltyChange, LADDER } from '../js/office-model.js';
+import { money, short, bill, need, NEED, rosterOf, check, after, windowText, windowReason, windowFromSettings, moveStatus, waitsFor, keepPicks, tradeView, fairness, rulesFrom, penaltyPoints, projectedPoints, penaltyChange, LADDER } from '../js/office-model.js';
 import { readOffice, localInput, fromLocal } from '../js/editor-office.js';
 
 const P = (id, position, value) => ({ id, position, value, name: id });
@@ -188,4 +188,16 @@ test('release fees: on the bill, kept through moves, counted by the cap and the 
   const tv = tradeView({ mine: s, theirs: squad(), give: ['p5'], get: [], cap: 125000, rules: { ...rulesFrom(null), squad: { min: 15, max: 17 } } });
   assert.equal(tv.giveTotal, 7000);   // the players given, never the fees
   assert.equal(tv.me.before, 113400);
+});
+
+test('projectedPoints: the average over all the league matches if the bill stays here (0143)', () => {
+  const cap = 125000, rec = (played, left, sum_over) => ({ played, left, sum_over });
+  assert.equal(projectedPoints(null, 152000, cap), 21);                       // nothing known: as if every match were at this bill
+  assert.equal(projectedPoints(rec(0, 10, 0), 152000, cap), 21);              // all ten at $27,000 over
+  assert.equal(projectedPoints(rec(1, 9, 27000), 125000, cap), 1);            // one match over, then on the cap: $2,700
+  assert.equal(projectedPoints(rec(1, 9, 27000), 122000, cap), 0);            // one match over, then $3,000 under: level
+  assert.equal(projectedPoints(rec(5, 5, 135000), 125000, cap), 6);           // five over: $13,500
+  assert.equal(projectedPoints(rec(10, 0, 270000), 100000, cap), 21);         // all played: releasing players now changes nothing
+  assert.equal(after({ squad: [{ id: 'a', value: 152000 }], cap, rec: rec(9, 1, 0) }).points, 1);
+  assert.equal(penaltyChange(125000, 152000, cap, 'Your', rec(9, 1, 0)), 'Your cap penalty goes from 0 to 1 point.');
 });

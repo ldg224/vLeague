@@ -1,6 +1,6 @@
 // Editor -> Office (S-35): the wage cap, free releases per season, signings any time and New season (0125), the transfer window (a switch and optional dates), every move with Undo, and who is
 // short of the squad rules (office_squad_report). Settings are one row in office_settings, saved through office_save_settings; Undo is office_undo (supabase/migrations/0091_office.sql).
-// Cap penalties (0092_cap_penalties.sql): the over-cap limit, every club's pending points (office_cap_report), and at the end of the regular season
+// Cap penalties (0092_cap_penalties.sql): the over-cap limit, every club's pending points so far (office_cap_averages, 0143), and at the end of the regular season
 // "Apply cap penalties" (office_apply_cap_penalties, a confirm listing each club's points) with Undo (office_undo_cap_penalties).
 //   officeView() -> the tab's shell;  mountOffice({ db, esc, explain }) -> fills it in
 //   localInput(iso) / fromLocal(value) -> a date for <input type="datetime-local"> and back (exported for the tests)
@@ -42,11 +42,11 @@ export async function mountOffice({ db, esc, explain }) {
       c.from('office_moves').select('*').order('made_at', { ascending: false }).limit(100),
       c.from('players').select('id, name').range(0, 1999),
       c.rpc('office_squad_report'),
-      c.rpc('office_cap_report'),
+      c.rpc('office_cap_averages'),
       c.from('office_release_fees').select('id, club, player, wage, fee, created_at').is('cleared_at', null).order('club').order('created_at'),
     ]);
     fees = f.error ? null : f.data || [];   // null until 0096_release_fees.sql is in
-    caps = k.error ? null : k.data;   // null until 0092_cap_penalties.sql is in
+    caps = k.error ? null : k.data;   // null until 0143_cap_average.sql is in
     report = r.error ? null : r.data || [];
     if (a.error || !a.data) { msg = a.error ? explain(a.error) : 'Office settings are missing. Run the database update 0091_office.sql once.'; bad = true; S = null; } else S = a.data;
     moves = b.data || [];
@@ -80,17 +80,17 @@ export async function mountOffice({ db, esc, explain }) {
   // Cap penalties: every club over the cap with its pending points; Apply (with a confirm listing them) at the end of the regular season, and Undo.
   const capsHtml = () => {
     if (!caps) return '';
-    const over = (caps.clubs || []).filter(x => Number(x.over) > 0);
-    const list = over.map(x => `<li class="ed-ofmove"><span><b>${esc(x.name || x.club)}</b><small>${money(x.wage_bill)} · ${money(x.over)} over${caps.applied ? ` · ${x.applied_points ? `${x.applied_points} taken off` : 'nothing taken off'}` : ''}</small></span><b>${caps.applied ? '' : `−${Number(x.points)}`}</b></li>`).join('');
+    const over = (caps.clubs || []).filter(x => Number(x.points) > 0 || x.applied_points), togo = Math.max(0, ...(caps.clubs || []).map(x => Number(x.left) || 0));
+    const list = over.map(x => `<li class="ed-ofmove"><span><b>${esc(x.name || x.club)}</b><small>Average ${money(x.avg_bill)} · ${money(x.avg_over)} over, ${x.played} of ${x.played + x.left} matches${caps.applied ? ` · ${x.applied_points ? `${x.applied_points} taken off` : 'nothing taken off'}` : ''}</small></span><b>${caps.applied ? '' : `−${Number(x.points)}`}</b></li>`).join('');
     const act = caps.applied
       ? (ask === 'unpen' ? `<p class="ed-ofask">Put the points back on the table?<button type="button" data-of-unpen class="danger">Undo cap penalties</button><button type="button" data-of-cancel>Keep</button></p>`
         : '<button type="button" data-of-askunpen>Undo cap penalties</button>')
-      : (ask === 'pen' ? `<div class="ed-ofask"><p>Take these points off the table now? ${over.length ? over.map(x => `${esc(x.club)} ${pts(Number(x.points))}`).join(', ') : 'No club is over the cap, so nothing is taken off'}. They are worked out from the wage bills right now.</p><button type="button" data-of-pen class="danger">Apply cap penalties</button><button type="button" data-of-cancel>Keep</button></div>`
+      : (ask === 'pen' ? `<div class="ed-ofask"><p>Take these points off the table now? ${over.length ? over.map(x => `${esc(x.club)} ${pts(Number(x.points))}`).join(', ') : 'No club’s average is over the cap, so nothing is taken off'}. ${togo ? `<b>The regular season isn’t over: clubs still have up to ${togo} league match${togo === 1 ? '' : 'es'} to come, and those won’t count.</b>` : 'They come from each club’s average wage bill since 1 January.'}</p><button type="button" data-of-pen class="danger">Apply cap penalties</button><button type="button" data-of-cancel>Keep</button></div>`
         : '<button type="button" data-of-askpen class="primary">Apply cap penalties</button>');
     return `<section class="ed-invite"><h2>Cap penalties</h2><p class="ed-hint">${caps.applied
       ? 'Applied: the league table counts them. Undo puts the points back (the record is kept).'
-      : `Pending: shown on the league table, not counted yet. At the end of the regular season, apply them: each club over the ${money(caps.cap)} cap loses points by how far over it is right then.`}</p>
-      <ul class="ed-ofmoves">${list || '<li class="quiet">No club is over the cap.</li>'}</ul>${act}</section>`;
+      : `Pending: shown on the league table, not counted yet. At the end of the regular season, apply them: each club loses points by how far its average wage bill, over its league matches since 1 January, is above the ${money(caps.cap)} cap.`}</p>
+      <ul class="ed-ofmoves">${list || '<li class="quiet">No club’s average is over the cap so far.</li>'}</ul>${act}</section>`;
   };
 
   // Release fees (0096): a release past the window's limit costs the club 10% of the player's wage, on its bill until cleared here.

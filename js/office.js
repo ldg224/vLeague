@@ -17,7 +17,7 @@ import { icon } from './icons.js';
 import { portrait } from './portrait.js';
 import { plink } from './player-link.js';
 import { loadPlayers, forgetPlayers } from './players-data.js';
-import { moveStatus, waitsFor, waitsBecause, FINALS, POSITIONS, POS_NAME, NEED, money, bill, rulesFrom, rosterOf, check, after, need, windowText, windowReason, windowFromSettings, keepPicks, tradeView, fairness, when, penaltyPoints, penaltyChange, LADDER, pts, DEFAULT_LIMIT, squadAfter, withFees, releaseFee, FEE_PCT } from './office-model.js';
+import { moveStatus, waitsFor, waitsBecause, FINALS, POSITIONS, POS_NAME, NEED, money, bill, rulesFrom, rosterOf, check, after, need, windowText, windowReason, windowFromSettings, keepPicks, tradeView, fairness, when, projectedPoints, penaltyChange, LADDER, pts, DEFAULT_LIMIT, squadAfter, withFees, releaseFee, FEE_PCT } from './office-model.js';
 import { sortRows, clickSort, sortHead, sortBar } from './sort-table.js';
 import { overall } from './names.js';
 import { accentFor, onColour, isHex } from './club-colour.js';
@@ -72,6 +72,7 @@ function liveApi() {
     moves: async () => { const { data, error } = await (await db()).from('office_moves').select('*').order('made_at', { ascending: false }).limit(200); if (error) throw new Error(explain(error)); return data; },
     // 0096: release fees still standing, every club's (an error, such as the table missing before the update, reads as none)
     fees: async () => { const { data, error } = await (await db()).from('office_release_fees').select('id, club, player, wage, fee, created_at').is('cleared_at', null).order('created_at'); return error ? [] : data; },
+    averages: () => rpc('office_cap_averages'),   // 0143: each club's average bill over the league matches counted so far
     release: id => rpc('office_release', { p_player: id }),
     sign: id => rpc('office_sign', { p_player: id }),
     offer: (to, give, get) => rpc('office_offer', { p_to: to, p_give: give, p_get: get }),
@@ -83,9 +84,9 @@ function liveApi() {
 }
 
 async function load() {
-  const [st, players, moves, fees] = await Promise.all([api.state().catch(e => ({ error: explain(e) })), api.players(), api.moves().catch(() => []),
-    api.fees ? api.fees().catch(() => []) : []]);
-  S.players = players; S.moves = moves || []; S.fees = fees || [];
+  const [st, players, moves, fees, avg] = await Promise.all([api.state().catch(e => ({ error: explain(e) })), api.players(), api.moves().catch(() => []),
+    api.fees ? api.fees().catch(() => []) : [], api.averages ? api.averages().catch(() => null) : null]);
+  S.players = players; S.moves = moves || []; S.fees = fees || []; S.avg = avg;
   if (st?.error) {
     S.readOnly = st.error;
     const set = await api.settings?.().catch(() => null);
@@ -140,12 +141,17 @@ function budgetBar(b, nextBill = null) {
     ${lim > c ? `<i class="of-bar-cap of-bar-lim" style="left:${pct(lim)}"><span>Limit<small> ${money(lim)}</small></span></i>` : ''}
   </div>`;
 }
-// "Over by $6,200 · 3 penalty points at the end of the regular season" (or, once the office has applied them, that they are taken off).
+// Cap penalties go by the average wage bill over the league matches since 1 January (0143). recOf: a club's matches so far; finalPts: the points it
+// ends on if its bill stays at b. penaltyNote says both, or '' when there is nothing to say (or, once applied, that they are taken off).
+const recOf = code => S.avg?.clubs?.find(x => x.club === code) || null;
+const finalPts = (code, b) => projectedPoints(recOf(code), b, cap());
 function penaltyNote(b) {
-  const over = b - cap(), p = penaltyPoints(over);
-  if (over <= 0) return '';
-  if (S.st?.penalties_applied) return `Over by ${money(over)} · cap penalties have been taken off the table`;
-  return `Over by ${money(over)} · <b>${p} penalty point${p === 1 ? '' : 's'}</b> at the end of the regular season`;
+  const over = b - cap(), p = finalPts(S.my, b), x = recOf(S.my), n = x?.played || 0, all = n + (x?.left || 0);
+  if (over <= 0 && !p && !(x?.points > 0)) return '';
+  const lead = over > 0 ? `Over by ${money(over)} · ` : '';
+  if (S.st?.penalties_applied) return `${lead}cap penalties have been taken off the table`;
+  const avg = n ? `. Your average so far is ${x.avg_over > 0 ? `${money(x.avg_over)} over the cap` : x.avg_over < 0 ? `${money(-x.avg_over)} under the cap` : 'on the cap'}, after ${n} of ${all} league matches` : '';
+  return `${lead}<b>${pts(p).replace(' point', ' penalty point')}</b> if your wage bill stays here for ${n ? 'the rest of' : 'all of'} your league matches from 1 January${avg}`;
 }
 
 // What a pending confirm would do to the bill (for the header bar).
@@ -181,20 +187,20 @@ function headCard() {
       <div class="of-figs">
         <p><span>Wage bill</span><b>${money(b)}</b>${moved ? `<em class="${nb > b ? 'up' : 'down'}">${icon('arrow-right')}${money(nb)}</em>` : ''}</p>
         <p class="${b > c ? 'over' : ''}"><span>${b > c ? 'Over the cap by' : 'Room left'}</span><b>${money(Math.abs(c - b))}</b>${moved ? `<em class="${nb > c ? 'up' : 'down'}">${icon('arrow-right')}${nb > c ? `${money(nb - c)} over` : money(c - nb)}</em>` : ''}</p>
-        ${b > c || (moved && nb > c) ? `<p class="${b > c ? 'over' : ''}"><span>Penalty</span><b>${penaltyPoints(b - c)}<small> ${penaltyPoints(b - c) === 1 ? 'point' : 'points'}</small></b>${moved && penaltyPoints(nb - c) !== penaltyPoints(b - c) ? `<em class="${nb > b ? 'up' : 'down'}">${icon('arrow-right')}${pts(penaltyPoints(nb - c))}</em>` : ''}</p>` : ''}
+        ${b > c || finalPts(S.my, b) || (moved && finalPts(S.my, nb)) ? `<p class="${finalPts(S.my, b) ? 'over' : ''}"><span>Penalty</span><b>${finalPts(S.my, b)}<small> ${finalPts(S.my, b) === 1 ? 'point' : 'points'}</small></b>${moved && finalPts(S.my, nb) !== finalPts(S.my, b) ? `<em class="${nb > b ? 'up' : 'down'}">${icon('arrow-right')}${pts(finalPts(S.my, nb))}</em>` : ''}</p>` : ''}
         <p><span>Releases left</span><b>${releasesLeft()}<small> of ${r.limit}</small></b></p>
         ${mine.fees ? `<p class="over"><span>Release fees</span><b>${money(mine.fees)}</b></p>` : ''}
         <p class="of-figs-sq"><span>Squad · ${mine.length}</span>${rosterChips(rosterOf(mine, rules()))}</p>
       </div>
       ${budgetBar(b, nb)}
-      ${b > c && nb == null ? `<p class="of-hero-note">${icon('triangle-alert')}<span>${penaltyNote(b)}.${b > c + limit() ? ` You are past the ${money(limit())} limit: you can only make moves that lower your wage bill.` : ''}</span></p>` : ''}
+      ${penaltyNote(b) && nb == null ? `<p class="of-hero-note">${icon('triangle-alert')}<span>${penaltyNote(b)}.${b > c + limit() ? ` You are past the ${money(limit())} limit: you can only make moves that lower your wage bill.` : ''}</span></p>` : ''}
     </div>
     ${tabs}
   </section>`;
 }
 
 // The confirm steps' penalty sentence, with a space after it ('' when the move leaves you on or under the cap).
-const penaltyLine = (b0, b1) => { const t = penaltyChange(b0, b1, cap()); return t ? `<span class="of-pen">${esc(t)}</span> ` : ''; };
+const penaltyLine = (b0, b1) => { const t = penaltyChange(b0, b1, cap(), 'Your', recOf(S.my)); return t ? `<span class="of-pen">${esc(t)}</span> ` : ''; };
 
 const confirmInner = (key, title, lines, yes, data) => `<div><p><b>${title}</b></p><p>${lines}</p>${errAt(key)}</div>
     <div class="of-acts">${btn('Cancel', 'data-of="cancel"', { quiet: true })}${btn(yes, `${data} data-confirm`, { primary: true })}</div>`;
@@ -231,7 +237,7 @@ const CELL = {
   defense: p => `<td class="c-defense">${chip(p.defense)}</td>`,
   overall: p => `<td class="c-overall">${chip(overall(p), 1)}</td>`,
   value: p => `<td class="c-value">${money(p.value)}</td>`,
-  room: p => { const a = after({ squad: squadOf(S.my), cap: cap(), inn: [p] }); return `<td class="c-room${a.over ? ' over' : ''}">${a.over ? `−${money(a.bill - cap())}<small>${pts(a.points)}</small>` : money(a.room)}</td>`; },
+  room: p => { const a = after({ squad: squadOf(S.my), cap: cap(), inn: [p], rec: recOf(S.my) }); return `<td class="c-room${a.over ? ' over' : ''}">${a.over ? `−${money(a.bill - cap())}<small>${pts(a.points)}</small>` : money(a.room)}</td>`; },
 };
 // rows: [{ p, act, why, on, below }]; below is a full-width row under it (a confirm step or an error).
 function playerTable(t, rows, empty, withAct = true) {
@@ -253,7 +259,7 @@ function squadTab() {
   const why = p => (queuedOut.has(p.id) ? 'His release is already waiting for the round to end.' : locked() || check({ squad: mine, cap: cap(), limit: limit(), rules: rules(), out: [p] }));
   const rows = sortRows(mine, levelsFor('squad'), colsFor('squad')).map(p => {
     if (ui.confirm?.kind === 'release' && ui.confirm.id === p.id) {
-      const fee = over ? releaseFee(p) : 0, a = after({ squad: mine, cap: cap(), out: [p], fee });
+      const fee = over ? releaseFee(p) : 0, a = after({ squad: mine, cap: cap(), out: [p], fee, rec: recOf(S.my) });
       const feeLine = over ? `<span class="of-pen">You have no free releases left this season, so this one costs a release fee of ${money(fee)} (${FEE_PCT}% of his ${money(p.value)} wage). It stays on your wage bill for the rest of the season, and only the league office can clear it.</span> ` : '';
       return { p, on: true, below: confirmBody(`rel-${p.id}`, `Release ${esc(p.name)}?`,
         `${q ? 'A round is being played, so this waits and goes through when it ends (checked again then). After that he' : 'He'} becomes a free agent, and you can’t sign him back this season. ${feeLine}Your wage bill goes to <b>${money(a.bill)}</b>, ${a.over ? `<b class="of-over">${money(a.bill - cap())} over the cap</b>` : `<b>${money(a.room)}</b> room`}. ${penaltyLine(bill(mine), a.bill)}${over ? '' : `${r.left - 1} free release${r.left - 1 === 1 ? '' : 's'} left this season after this.`}`,
@@ -322,14 +328,15 @@ function sideCard() {
     <section class="lg-card"><div class="lg-card-head"><h2>How it works</h2></div>
       <ul class="of-how">
         <li>A player’s wage is his value. Your wage bill is your squad’s wages, against the ${money(cap())} cap.</li>
-        <li>You may go up to ${money(limit())} over the cap, for penalty points taken off at the end of the regular season. Past that, you can only make moves that bring your bill down.</li>
+        <li>You may go up to ${money(limit())} over the cap, for penalty points. Past that, you can only make moves that bring your bill down.</li>
+        <li>Penalty points go by your average wage bill, not your last one. It’s recorded when line-ups lock for each league match from 1 January, and matches under the cap bring the average down. Friendlies and cup-only matches don’t count. The points come off at the end of the regular season.</li>
         <li>You can release a player at any time, and he leaves straight away. You can’t sign him back this season.</li>
         <li>${S.st?.signings_anytime ? 'You can sign free agents at any time. A player another club has just released can be signed straight away while the transfer window is open, or once the next round has been played while it isn’t. Trades happen' : 'Signings and trades happen'} while the transfer window is open. ${S.st?.signings_anytime ? 'A trade you accept' : 'Ones you make'} while it isn’t open ${S.st?.signings_anytime ? 'waits and goes' : 'wait and go'} through when it opens.</li>
         <li>Nothing moves during a round: moves made then go through when it ends. Squads lock for the finals once the last regular round’s line-ups lock.</li>
         <li>You get ${S.st?.releases?.limit ?? 2} free releases a season. Past that, a release costs a fee of ${FEE_PCT}% of the player’s wage, on your wage bill for the rest of the season. Only the league office can clear it.</li>
         <li>A squad has ${rules().squad.min} to ${rules().squad.max} players, with at least ${POSITIONS.map(p => `${rules()[p].min} ${p}`).join(', ')}. There is no most for any position.</li>
       </ul>
-      <table class="of-ladder"><caption>Penalty points</caption><thead><tr><th scope="col">Over the cap by</th><th scope="col">Points</th></tr></thead><tbody>${LADDER.slice(1).map(([top, p], i) => `<tr${S.my && penaltyPoints(bill(squadOf(S.my)) - cap()) === p ? ' class="on"' : ''}><td>${money(LADDER[i][0] + 1)} to ${money(top)}</td><td>${p}</td></tr>`).join('')}<tr><td>More than ${money(limit())}</td><td>Not allowed</td></tr></tbody></table></section>
+      <table class="of-ladder"><caption>Penalty points</caption><thead><tr><th scope="col">Average over the cap</th><th scope="col">Points</th></tr></thead><tbody>${LADDER.slice(1).map(([top, p], i) => `<tr${S.my && finalPts(S.my, bill(squadOf(S.my))) === p ? ' class="on"' : ''}><td>${money(LADDER[i][0] + 1)} to ${money(top)}</td><td>${p}</td></tr>`).join('')}<tr><td>More than ${money(limit())}</td><td>Not allowed</td></tr></tbody></table></section>
   </aside>`;
 }
 
@@ -349,7 +356,7 @@ function marketTab() {
   const blanket = !S.my || w || bill(mine) > cap() + limit() || rosterOf(mine, rules()).total >= rules().squad.max;   // one reason for every row: said once above the table
   const rows = sortRows(list, levelsFor('market'), colsFor('market')).map(p => {
     if (ui.confirm?.kind === 'sign' && ui.confirm.id === p.id) {
-      const a = after({ squad: mine, cap: cap(), inn: [p] });
+      const a = after({ squad: mine, cap: cap(), inn: [p], rec: recOf(S.my) });
       return { p, on: true, below: confirmBody(`sign-${p.id}`, `Sign ${esc(p.name)}?`,
         `${q ? `${waitsBecause(statusOf('sign'), friendlyOn())}, so this waits and goes through when ${waitsFor(statusOf('sign'), friendlyOn())}, if he is still a free agent then (first come, first served). ` : ''}His wage is ${money(p.value)}. ${q && outs.length + ins.length ? 'Counting your other waiting moves, your' : 'Your'} wage bill goes to <b>${money(a.bill)}</b>, ${a.over ? `<b class="of-over">${money(a.bill - cap())} over the cap</b>` : `<b>${money(a.room)}</b> room left`}. ${penaltyLine(bill(squadOf(S.my)), a.bill)}`,
         q ? 'Queue the signing' : 'Sign player', `data-of="sign" data-id="${esc(p.id)}"`) };
@@ -380,10 +387,10 @@ function marketTab() {
 function marketHint(mine, waitingMoves = 0) {
   const ro = rosterOf(mine, rules()), full = POSITIONS.filter(p => ro.positions[p].count >= ro.positions[p].max), shortAt = POSITIONS.filter(p => ro.positions[p].count < ro.positions[p].min);
   if (waitingMoves) {
-    const b = bill(mine), now = penaltyPoints(bill(squadOf(S.my)) - cap()), them = waitingMoves === 1 ? 'If your waiting move goes through' : `If your ${waitingMoves} waiting moves all go through`;
-    const has = `You have ${now ? pts(now) : 'no penalty points'} now.`;
+    const b = bill(mine), now = finalPts(S.my, bill(squadOf(S.my))), them = waitingMoves === 1 ? 'If your waiting move goes through' : `If your ${waitingMoves} waiting moves all go through`;
+    const has = `With your squad now it’s ${now ? pts(now) : 'no penalty points'}.`;
     if (b > cap() + limit()) return hint('triangle-alert', `${them}, you will be more than ${money(limit())} over the cap, so you can’t queue another signing. ${has}`);
-    if (b > cap()) return hint('triangle-alert', `${them}, you will be ${money(b - cap())} over the cap: <b>${pts(penaltyPoints(b - cap()))}</b> off at the end of the regular season if you stay there. ${has}`);
+    if (b > cap()) return hint('triangle-alert', `${them}, you will be ${money(b - cap())} over the cap: <b>${pts(finalPts(S.my, b))}</b> off at the end of the regular season if you stay there. ${has}`);
     if (ro.total >= ro.squadMax) return hint('triangle-alert', `${them}, your squad will be full (${ro.squadMax} players). Release a player or take back a signing first.`);
   }
   if (bill(mine) > cap() + limit()) return hint('triangle-alert', `You are more than ${money(limit())} over the cap, so you can’t sign anyone until your wage bill is under ${money(cap() + limit())}.`);
@@ -430,7 +437,7 @@ function offerRow(o, dir) {
     : btn('Withdraw', `data-of="withdraw" data-id="${o.id}"`, { quiet: true });
   let confirm = '';
   if (asked === 'accept') {
-    const mine = squadOf(S.my), a = after({ squad: mine, cap: cap(), out: youGive, inn: youGet });
+    const mine = squadOf(S.my), a = after({ squad: mine, cap: cap(), out: youGive, inn: youGet, rec: recOf(S.my) });
     confirm = confirmBody(key, `Accept ${esc(clubName(other))}’s offer?`,
       `${q ? `${waitsBecause(statusOf('trade'), friendlyOn())}, so the trade waits and goes through when ${waitsFor(statusOf('trade'), friendlyOn())} (checked again then). After that your` : 'The players move now. Your'} wage bill goes from ${money(bill(mine))} to <b>${money(a.bill)}</b>, ${a.over ? `<b class="of-over">${money(a.bill - cap())} over the cap</b>` : `<b>${money(a.room)}</b> room`}. ${penaltyLine(bill(mine), a.bill)}`,
       q ? `Accept (waits until ${waitsFor(statusOf('trade'), friendlyOn())})` : 'Accept trade', `data-of="accept" data-id="${o.id}"`);
@@ -459,7 +466,7 @@ function tradeTab() {
   const picker = `<div class="of-clubpick" role="group" aria-label="Trade with">${others.map(c => `<button type="button" class="of-clubbtn of-k" data-of="trade-with" data-v="${esc(c.code)}" aria-pressed="${t.other === c.code}"${kStyle(c.code)}>${crestOf(c.code, 20)}<span>${esc(c.short_name || c.code)}</span></button>`).join('')}</div>`;
   if (!t.other) return `<section class="lg-card"><div class="lg-card-head"><h2>New trade</h2><span class="of-meta">Players only, no cash</span></div><p class="of-lead">Pick a club to trade with.</p>${picker}</section>${offersCard()}`;
   const mine = squadOf(S.my), theirs = squadOf(t.other);
-  const tv = tradeView({ mine, theirs, give: t.give, get: t.get, cap: cap(), limit: limit(), rules: rules(), them: clubName(t.other) });
+  const tv = tradeView({ mine, theirs, give: t.give, get: t.get, cap: cap(), limit: limit(), rules: rules(), them: clubName(t.other), rec: recOf(S.my), theirRec: recOf(t.other) });
   const w = null, plain = w || (tv.empty ? 'Put at least one player in the deal.' : ''), off = plain || tv.me.why || tv.them.why;
   const counterOf = t.counter ? (S.st.offers_in || []).find(o => o.id === t.counter) : null;
   if (t.counter && !counterOf) t.counter = null;   // the offer it answered has closed: this is a new trade now
@@ -489,10 +496,10 @@ function clubsTab() {
   const top = Math.max(c + limit(), ...list.map(x => x.b)) * 1.02;
   const rows = list.map(({ r, b, n }) => `<li><a class="of-clubrow of-k${r.code === sel ? ' on' : ''}${r.code === S.my ? ' mine' : ''}${b > c ? ' over' : ''}" href="#clubs/${esc(r.code)}"${kStyle(r.code)}${r.code === sel ? ' aria-current="true"' : ''}>
       ${crestOf(r.code, 28)}<span class="of-who"><b>${esc(r.name)}</b><span class="of-minibar"><i style="width:${(b / top * 100).toFixed(1)}%"></i><s style="left:${(c / top * 100).toFixed(1)}%"></s></span></span>
-      <span class="of-cb"><b>${money(b)}</b><small class="${b > c ? 'over' : ''}">${b > c ? `${money(b - c)} over · ${pts(penaltyPoints(b - c))}` : `${money(c - b)} room · ${n}`}</small></span></a></li>`).join('');
+      <span class="of-cb"><b>${money(b)}</b><small class="${b > c ? 'over' : ''}">${b > c ? `${money(b - c)} over${recOf(r.code)?.points ? ` · ${pts(recOf(r.code).points)} so far` : ''}` : `${money(c - b)} room · ${n}`}</small></span></a></li>`).join('');
   const sq = squadOf(sel), b = bill(sq);
   const detail = sel ? `<section class="lg-card of-list-card of-club of-k"${kStyle(sel)}>
-      <div class="of-clubhead">${crestOf(sel, 44)}<div><h2>${esc(clubRow(sel)?.name || sel)}</h2><p>${b > c ? `<b class="of-over">${money(b - c)} over the cap · ${pts(penaltyPoints(b - c))}</b>` : `<b>${money(c - b)}</b> room`} · wage bill <b>${money(b)}</b>${sq.fees ? ` (${money(sq.fees)} in release fees)` : ''} · ${sq.length} players</p></div>
+      <div class="of-clubhead">${crestOf(sel, 44)}<div><h2>${esc(clubRow(sel)?.name || sel)}</h2><p>${b > c ? `<b class="of-over">${money(b - c)} over the cap</b>` : `<b>${money(c - b)}</b> room`} · wage bill <b>${money(b)}</b>${sq.fees ? ` (${money(sq.fees)} in release fees)` : ''} · ${sq.length} players</p></div>
         ${S.my && sel !== S.my ? `<a class="of-btn primary of-k" href="#trade/${esc(sel)}"${kStyle(S.my)}>${icon('arrow-left-right')}<span>Make an offer</span></a>` : ''}</div>
       ${budgetBar(b)}
       ${rosterChips(rosterOf(sq, rules()))}
@@ -655,7 +662,7 @@ try {
   if (preview && q.get('theme')) document.documentElement.dataset.theme = q.get('theme');
   let prof = me.profile;
   if (preview) {
-    const demo = previewOffice({ mine: q.get('mine') || 'TUR', office: q.has('office'), window: q.get('window') || 'open', anytime: q.has('anytime'), short: q.get('short') || 'DEF', over: q.get('over'), applied: q.has('applied'), spent: q.has('spent'), waiting: q.get('waiting') });
+    const demo = previewOffice({ mine: q.get('mine') || 'TUR', office: q.has('office'), window: q.get('window') || 'open', anytime: q.has('anytime'), short: q.get('short') || 'DEF', over: q.get('over'), applied: q.has('applied'), spent: q.has('spent'), waiting: q.get('waiting'), played: q.get('played'), avg: q.get('avg') });
     S.clubs = demo.clubs; api = demo.api; prof = { role: q.has('office') ? 'office' : 'manager', club: q.has('office') ? null : (q.get('mine') || 'TUR') };
   } else {
     S.clubs = await loadClubs().catch(() => []);

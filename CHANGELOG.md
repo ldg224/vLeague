@@ -3,6 +3,16 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.75.0 (24 Dec 2026)
+Headlines: cap penalties go by your average wage bill
+### Changed
+- Penalty points for going over the wage cap now come from a club's average wage bill over its league matches from 1 January, not from its bill at the end of the regular season. The bill is recorded when line-ups lock for each league match. Matches under the cap bring the average down. Friendlies and cup-only matches don't count.
+- The points for each amount over the cap, the $30,000 limit and taking the points off at the end of the regular season all stay the same.
+- Office: shows your average so far, and the points you'd end on if your wage bill stays where it is. Signings, releases and trades show the same before you confirm.
+- Table: the grey number beside PTS is the penalty a club's average has earned so far. It starts with the first league match on 1 January.
+
+Database change: `0143_cap_average.sql`.
+
 ## 1.74.2 (22 Dec 2026)
 Headlines: match videos open first time
 ### Fixed

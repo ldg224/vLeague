@@ -70,6 +70,10 @@ begin
   perform pg_temp.act('su');
   update public.office_settings set cap = least(public.office_bill('TUR'), public.office_bill('SKS')) - 7000;   -- TUR and SKS at least $7,000 over
   b := public.office_bill('TUR'); capv := (select cap from public.office_settings);
+  -- 0143: the points come from the bills recorded at line-up locks. Two weeks at today's bills, so every club (one has a week off in each) averages its bill.
+  update public.office_settings set cap_avg_from = now() - interval '1 minute';
+  insert into public.office_cap_bills (week, club, bill, cap) select w, code, public.office_bill(code), capv from public.clubs, unnest(array[16, 17]) w
+    on conflict (week, club) do update set bill = excluded.bill, cap = excluded.cap, recorded_at = excluded.recorded_at;
   perform pg_temp.act('office');
   res := public.office_apply_cap_penalties('End of the regular season');
   perform pg_temp.act('su');

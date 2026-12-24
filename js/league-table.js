@@ -6,8 +6,8 @@
 //   shield(season, { now, hidden })               { winner } (club code) once every league match is played: the club top of the table wins the vLeague Shield (S-26); null while any is still to come
 //                                                  or hidden by the viewer (so the winner is never given away)
 //   FILTERS                                       [['all', 'All'], ['home', 'Home'], ['away', 'Away'], ['last5', 'Last 5']]
-//   capPenalties(season)                          Map code -> { over, points } of the pending cap penalties (0092): from each club's wage bill now
-//                                                  (season.wage_bills, else its players' values plus season.release_fees, 0096) against season.cap; empty once the office has applied them
+//   capPenalties(season)                          Map code -> { over, points } of the cap penalties so far (0143): from season.cap_avg (office_cap_averages),
+//                                                  each club's average wage bill over its league matches since 1 January; empty once the office has applied them
 //                                                  (a 'Cap penalty' adjustment stands), as the table then counts them in PTS
 //
 // Points adjustments (season.adjustments, from points_adjustments) count in PTS in the full season table (not the Home / Away / Last 5 views).
@@ -18,7 +18,6 @@
 // ctx = { club(code) -> { name, short_name, colour }, crest(code, px) -> html, mine?: code }
 import { status, kickoff, byKickoff } from './dashboard-data.js';
 import { counts } from './scope.js';
-import { penaltyPoints } from './office-model.js';
 
 export const FILTERS = [['all', 'All'], ['home', 'Home'], ['away', 'Away'], ['last5', 'Last 5']];
 
@@ -35,14 +34,9 @@ export function zonesFor(n) {
 }
 
 export function capPenalties(season) {
-  const out = new Map(), cap = Number(season?.cap?.cap);
-  if (!season?.cap || !Number.isFinite(cap) || (season.adjustments || []).some(a => a.reason === 'Cap penalty')) return out;
-  const bills = season.wage_bills || {};
-  if (!season.wage_bills) {
-    for (const p of season.players || []) if (p.team) bills[p.team] = (bills[p.team] || 0) + (Number(p.value) || 0);
-    for (const [code, fee] of Object.entries(season.release_fees || {})) bills[code] = (bills[code] || 0) + (Number(fee) || 0);   // 0096
-  }
-  for (const [code, b] of Object.entries(bills)) { const points = penaltyPoints(b - cap); if (points) out.set(code, { over: b - cap, points }); }
+  const out = new Map();
+  if (!season?.cap_avg || (season.adjustments || []).some(a => a.reason === 'Cap penalty')) return out;
+  for (const x of season.cap_avg.clubs || []) if (Number(x.points) > 0) out.set(x.club, { over: Number(x.avg_over), points: Number(x.points) });
   return out;
 }
 
@@ -139,7 +133,7 @@ const signed = n => (n > 0 ? `+${n}` : String(n));
 const clubName = c => c?.short_name || c?.name || '';
 const money = n => `$${Math.round(n).toLocaleString('en-AU')}`;
 // A pending cap penalty beside PTS: grey, with what it is in its title (and for a screen reader).
-const penMark = x => `<small class="tb-pen" title="Cap penalty: −${x.points} at the end of the regular season (${money(x.over)} over the cap)"><span aria-hidden="true">−${x.points}</span><span class="sr-only">, cap penalty of ${x.points} point${x.points === 1 ? '' : 's'} at the end of the regular season</span></small>`;
+const penMark = x => `<small class="tb-pen" title="Cap penalty so far: −${x.points} (average wage bill ${money(x.over)} over the cap)"><span aria-hidden="true">−${x.points}</span><span class="sr-only">, cap penalty of ${x.points} point${x.points === 1 ? '' : 's'} so far</span></small>`;
 
 function chips(form) {
   if (!form.length) return '<span class="tb-none">–</span>';
@@ -168,7 +162,7 @@ export function tableCard(rows, ctx, { filter = 'all', filters = true, hiddenCou
       + `<td class="tb-formcell">${chips(r.form)}</td><td class="t-next">${next}</td></tr>`;
   }).join('');
   const pending = rows.some(r => r.pen)
-    ? `<p class="tb-pennote"><span class="tb-pen" aria-hidden="true">−${rows.find(r => r.pen).pen.points}</span>Cap penalty: points a club over the wage cap loses, taken off at the end of the regular season</p>` : '';
+    ? `<p class="tb-pennote"><span class="tb-pen" aria-hidden="true">−${rows.find(r => r.pen).pen.points}</span>Cap penalty so far, from each club’s average wage bill since 1 January. Taken off at the end of the regular season</p>` : '';
   const key = rows.length && (zones.shield || zones.finals || zones.spoon)
     ? `<ul class="tb-key">${zones.shield ? '<li data-zone="shield">vLeague Shield</li>' : ''}${zones.finals ? '<li data-zone="finals">Finals</li>' : ''}${zones.spoon ? '<li data-zone="spoon">Wooden spoon</li>' : ''}</ul>`
     : '';
