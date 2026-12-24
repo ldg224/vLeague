@@ -3,6 +3,23 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.78.0 (25 Dec 2026)
+Headlines: the league bot knows your items, bans and tactics
+### Added
+- The league bot knows which match items and Boosted Captains your club has left, and which matches suit them (S-60). Only your own club's.
+- It knows who is suspended, for you and your next opponent, and leaves them out of the line-up it suggests.
+- It compares your club with the league on goals, shots and xG, and can look back at your last matches with the tactics you used.
+- It answers best value for money, and how strong each squad is after the latest signings.
+### Changed
+- Tactics answers use the names on the Tactics screen and what each setting really does in the match engine. It says when it has no results to back a setting.
+- Goalkeepers are compared on defense only, because a keeper's offense doesn't help him save shots.
+- Signing advice sticks to free agents unless you ask about trades, and never goes past the $30,000 limit over the cap.
+- Answers are shorter, get to the point first and repeat themselves less.
+### Fixed
+- The league bot told a manager their chat was private. The office can read it, and the bot now says so.
+
+Database change: `0147_ask_more.sql`. Edge Function `ask` updated.
+
 ## 1.77.0 (24 Dec 2026)
 Headlines: better transfer advice from the league bot | the office can now see bot chats
 ### Added

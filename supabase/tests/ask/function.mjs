@@ -24,6 +24,15 @@ assert.match(tur, /in 3-5-2/); assert.deepEqual(tur.split('): ')[1].split('; ').
 assert.match(clubText(facts, { club: 'TUR' }, 'pick a 9-9-9'), /in 4-3-3/); assert.equal(clubText(facts, { club: null }, 'q'), '');
 const { transferText } = await import('../../functions/ask/facts.ts'), deal = transferText(facts, { club: 'TUR' }), bill = facts.players.filter(p => p.club === 'TUR').reduce((t, p) => t + p.value, 0) + (facts.fees.TUR || 0);
 assert.ok(deal.includes(`bill $${bill.toLocaleString('en-AU')}`)); for (const p of ['GK', 'DEF', 'MID', 'FWD']) assert.match(deal, new RegExp(`^${p}: `, 'm')); assert.equal(transferText(facts, { club: null }), ''); console.log(deal);
+// 0147: bans agree with the site's own sums, tactics are in the Tactics screen's words, items and past line-ups are the asker's own.
+const more = await import('../../functions/ask/more.ts'), { suspensions } = await import('../../../js/simulate.js'), kindOf = Object.fromEntries(facts.rounds.map(x => [x.week, x.kind]));
+const iso = x => new Date(x).toISOString(), season = { players: facts.players.map(p => ({ id: p.id, team: p.club })), moves: facts.moves.map(m => ({ at: iso(m.at).replace('Z', ''), player: String(m.player), to: m.to })),
+  fixtures: facts.fixtures.map(f => ({ ...f, date: iso(f.at).slice(0, 10), time: iso(f.at).slice(11, 23), preseason: kindOf[f.week] === 'preseason', friendly: kindOf[f.week] === 'friendly' })) };
+const flat = m => [...m].flatMap(([k, l]) => l.map(b => `${k} ${b.id || b.player}`)).sort(); assert.deepEqual(flat(more.bans(facts)), flat(suspensions(season))); assert.ok(more.bans(facts).size > 3);
+assert.equal(more.tacticWords({ tempo: 0, pressing: 0.25, width: 0.5, line_height: 0.75, directness: 1 }), 'Tempo very slow, Pressing low, Width balanced, Defensive line high, Passing very direct');
+assert.match(sys, /THEIR LEAGUE MATCHES COMPARED/); assert.match(sys, /ITEMS THEY HAVE LEFT/); assert.match(sys, /BEST VALUE FOR MONEY/); assert.ok(!/tactics from 0/.test(sys)); assert.equal(more.reviewText(facts, { club: null }), '');
+const [k1, k2] = facts.players.filter(p => p.pos === 'GK'); assert.match(more.namedText(facts, `is ${k1.name.toLowerCase()} better than ${k2.name}?`), new RegExp(`- ${k1.name}|- ${k2.name}`)); assert.equal(more.namedText(facts, 'who is top?'), '');
+for (const c of facts.clubs) for (const l of transferText(facts, { club: c.code }).matchAll(/\$([\d,]+) OVER the cap(?=[;.])/g)) if (!l.input.slice(0, l.index).endsWith('WAGES')) assert.ok(+l[1].replace(/,/g, '') <= Math.max(facts.office.over_limit, facts.players.filter(p => p.club === c.code).reduce((t, p) => t + p.value, 0) + (facts.fees[c.code] || 0) - facts.office.cap), `${c.code} within the limit`);
 const n = calls.length; await post({ question: 'q' }); assert.equal(calls.length - n, 2, 'facts kept in memory');
 const last = facts.fixtures.filter(f => f.result).at(-1), line = `${last.home} ${last.result.home}-${last.result.away} ${last.away}`;
 assert.ok(sys.includes(line)); await post({ question: 'q', hidden: [last.id] }); assert.ok(!calls.at(-1).body.includes(line), 'spoiler-free result left out');
