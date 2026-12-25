@@ -139,6 +139,7 @@ canvas.lg-prop { filter: none; }
 .mh-scorers .is-home { text-align: right; padding-right: 76px; }
 .mh-scorers .is-away { padding-left: 76px; }
 .mh-scorers small { color: var(--muted); font: 600 var(--fs-s) var(--font); font-variant-numeric: tabular-nums; }
+.mh-rc { display: inline-block; width: 9px; height: 12px; margin-right: 6px; border-radius: 2px; background: var(--res-l); vertical-align: -1px; }
 .mh-ball { display: grid; place-items: start center; }
 .mh-ball .ic { width: 18px; height: 18px; color: var(--faint); }
 

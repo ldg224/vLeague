@@ -385,13 +385,15 @@ async function start({ me, club, season, main }) {
         for (const g of goals.filter(e => e.team === code)) (by.get(g.scorer) || by.set(g.scorer, []).get(g.scorer)).push(`${g.minute}′${g.own_goal ? ' (og)' : play.get(g.shot)?.subtype === 'penalty' ? ' (p)' : ''}`);
         return [...by].map(([id, mins]) => `<li>${linked(id)} <small>${esc(mins.join(', '))}</small></li>`).join('');
       };
+      const sentOff = seen.filter(e => e.type === 'card' && e.card !== 'yellow');
+      const off = code => sentOff.filter(e => e.team === code).map(e => `<li class="is-red"><i class="mh-rc" role="img" aria-label="Red card"></i>${linked(e.player)} <small>${esc(e.minute)}′</small></li>`).join('');   // S-62, as on the match page (js/match.js)
       const ground = clubRow(info.home)?.stadium;
       return `<section class="lg-card mh-head" data-silk="live-head" aria-label="Match"><div class="mh-band">
           <p class="mh-round">Friendly</p><p class="mh-info"><span>${icon('clock')}${Math.round(90 / state.speed)} minute match</span>${ground ? `<span>${icon('map-pin')}${esc(ground)}</span>` : ''}</p>
           <div class="mh-teams">${ghost(info.home, 'is-home')}${ghost(info.away, 'is-away')}${clubHtml(info.home, 0, 'is-home')}
             <div class="mh-mid">${reds[0] || reds[1] ? `<span class="mh-redrow">${reds.map(mark).join('')}</span>` : ''}<strong class="mh-score lv-goals">${codes.map(c => `<b>${goals.filter(e => e.team === c).length}</b>`).join('<i>–</i>')}</strong>
               <span class="mh-sub lv-clock${live ? ' is-live' : ''}"></span></div>${clubHtml(info.away, 1, 'is-away')}</div>
-          ${goals.length ? `<div class="mh-scorers"><ul class="is-home">${lines(info.home)}</ul><span class="mh-ball">${goalMark()}</span><ul class="is-away">${lines(info.away)}</ul></div>` : ''}</div>
+          ${goals.length || sentOff.length ? `<div class="mh-scorers"><ul class="is-home">${lines(info.home)}${off(info.home)}</ul><span class="mh-ball">${goals.length ? goalMark() : ''}</span><ul class="is-away">${lines(info.away)}${off(info.away)}</ul></div>` : ''}</div>
         <nav class="mh-tabs" aria-label="Match">${tabs().map(([k, l]) => `<a href="#${k}"${k === cur ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav></section>`;
     }
     function paintHead() {

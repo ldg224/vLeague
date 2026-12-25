@@ -3,6 +3,11 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.80.1 (25 Dec 2026)
+Headlines: red cards are listed under the score
+### Added
+- Red cards are listed under the score on the match page, below the goals, with the player and the minute. They show in league matches and in live friendlies (S-62).
+
 ## 1.80.0 (25 Dec 2026)
 Headlines: matches kick off at the published time, and short line-ups play short
 ### Changed

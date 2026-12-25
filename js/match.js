@@ -185,11 +185,14 @@ function start() {
     return `<strong class="mh-ko">${esc(time(k))}</strong><span class="mh-sub mh-count" data-until="${+k}">${st === 'awaiting' ? 'Kicking off' : ''}</span>`;
   };
 
-  // ---- scorers under each club, with a ball in the middle
+  // ---- scorers under each club, with a ball in the middle, then the players sent off
+  const RED_CARD = '<i class="mh-rc" role="img" aria-label="Red card"></i>';
   const scorers = ({ now, played, hid }) => {
     if (!played || hid) return '';
-    const goals = shownGoals(fx, season, now);
-    if (!goals.length) return '';
+    const goals = shownGoals(fx, season, now), at = status(fx, season, now) === 'live' ? liveSimTime(fx, season, now) : Infinity;
+    const reds = (fx.result.cards || []).filter(c => (c.card === 'red' || c.card === 'second_yellow') && c.t <= at).sort((x, y) => x.t - y.t);   // S-62: listed under the goals once shown, as in the live match (js/live.js)
+    if (!goals.length && !reds.length) return '';
+    const off = code => reds.filter(c => c.team === code).map(c => `<li class="is-red">${RED_CARD}${plink(c.player, esc(c.name || 'Sent off'))} <small>${esc(c.minute)}′</small></li>`).join('');
     const side = code => goals.filter(g => g.team === code)   // B-51: an own goal's team is the side it counts for
       .sort((a, b) => a.t - b.t);
     // One line per scorer with every minute after the name (Grimaldo 53′ (p), 71′), as FotMob does.
@@ -198,7 +201,7 @@ function start() {
       for (const g of list) { const k = g.scorer_name || 'Goal'; (by.get(k) || by.set(k, []).get(k)).push(`${g.minute}′${g.own_goal ? ' (og)' : g.pen ? ' (p)' : ''}`); }
       return [...by].map(([name, mins]) => `<li>${plink(ids.get(name), esc(name))} <small>${esc(mins.join(', '))}</small></li>`).join('');
     };
-    return `<div class="mh-scorers"><ul class="is-home">${lines(side(fx.home))}</ul><span class="mh-ball">${goalMark()}</span><ul class="is-away">${lines(side(fx.away))}</ul></div>`;
+    return `<div class="mh-scorers"><ul class="is-home">${lines(side(fx.home))}${off(fx.home)}</ul><span class="mh-ball">${goals.length ? goalMark() : ''}</span><ul class="is-away">${lines(side(fx.away))}${off(fx.away)}</ul></div>`;
   };
 
   const header = s => {
