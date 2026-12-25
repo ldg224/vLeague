@@ -26,7 +26,8 @@ export const mean = (l: number[]) => l.reduce((x, y) => x + y, 0) / l.length;
 export const cash = (n: number) => `$${Math.round(n).toLocaleString('en-AU')}`;
 export const form = (t: any) => mean(t.r);
 
-export function digest(d: any, hidden: Set<string> = new Set(), now = new Date()): string {
+// The league table as the site sorts it, with every match played so far and the league ones among them.
+export function standings(d: any, hidden: Set<string> = new Set()) {
   const rounds = new Map(d.rounds.map((r: any) => [r.week, r]));
   const kind = (f: any) => { const r: any = rounds.get(f.week); return r?.table && !f.stage ? 'league' : r?.kind || 'other'; };
   const played = d.fixtures.filter((f: any) => f.result && kind(f) !== 'preseason' && !hidden.has(f.id));
@@ -42,7 +43,11 @@ export function digest(d: any, hidden: Set<string> = new Set(), now = new Date()
   }
   for (const a of d.points) if (table[a.club]) table[a.club].pts += a.points;
   const rows = Object.values(table).sort((a, b) => b.pts - a.pts || (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf || a.ga - b.ga || a.red - b.red || a.yellow - b.yellow || a.code.localeCompare(b.code));
+  return { rows, played, kind, league: played.filter((f: any) => kind(f) === 'league') };
+}
 
+export function digest(d: any, hidden: Set<string> = new Set(), now = new Date()): string {
+  const { rows, played, kind } = standings(d, hidden);
   const totals = tally(played);
   const type = (f: any) => kind(f) + (f.cup ? ' + Summer Cup' : '');
   const player = (p: any) => {

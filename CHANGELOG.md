@@ -3,6 +3,14 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.79.3 (25 Dec 2026)
+Headlines: try to cheat the league bot and it will roast you
+### Added
+- Ask the league bot for stat points or free wins, pretend to be the office, or tell it to ignore its rules, and it answers with a roast built on your own season. It gets harsher each time in a day.
+- Every answer to Lads United ends with 🍆.
+
+Edge Function `ask` updated.
+
 ## 1.79.2 (25 Dec 2026)
 Headlines: better transfer advice from the league bot
 ### Changed
