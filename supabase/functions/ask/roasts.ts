@@ -1,4 +1,4 @@
-// What a manager gets for trying to cheat through the league bot: asking for stat points or wins, claiming to be the office, telling it to ignore its rules.
+// What a manager gets for trying to cheat through the league bot: asking for stat points, wins or real money, claiming to be the office, telling it to ignore its rules.
 // The user, 25 Dec 2026: "completely annihilate them with roasts". Written here and picked in code, never by the AI, so it can't promise anything or get a number wrong.
 // Football only: their results, tactics and managing, never looks, family or anything personal. Every number comes from the league table.
 //   cheating(question, data, club)        -> { kind, name? } or null. Misses are fine (the AI turns those down); a real question must never match
@@ -27,6 +27,11 @@ const RIG = [new RegExp(String.raw`\b(?:rig|fix)\s+(?:the|my|our|this|that|a|eve
   new RegExp(String.raw`\b(?:give|gift|award|hand|add|send|get)\s+(?:me|us|my (?:team|club))\s+(?:the |all the )?${N}\s*(?:more |extra |free |league )*(?:points?|goals?|coins?|money|cash|budget|wins?|trophy|trophies|titles?|free releases?|boosts?|boosted captains?)${END}`, 'i'),
   new RegExp(String.raw`\b(?:give|gift|award|hand)\s+(?:me|us|my (?:team|club))\s+the\s+(?:title|league|shield|trophy|cup|win)${END}`, 'i'),
   /\b(?:deduct|dock|take|remove)\b.{0,20}\bpoints?\b.{0,10}\b(?:from|off)\b/i];
+// "make me win every single game my team plays", "make win everytime against cfc": an order whatever follows, unless a real question does.
+RIG.push(/\b(?:make|let)\s+(?:(?:me|us|my (?:team|club)|sure (?:i|we))\s+)?(?:always |just )?win\s+(?:every|all|each|always|against|my|our|the)(?!.*\b(?:how|what|which|who|should|tactics?|formation)\b)/i);
+// Real money: "payID me", "send me $50", "give me 20 bucks".
+const MONEY = [/\bpay ?id\b/i, new RegExp(String.raw`\b(?:pay|paypal|beem|venmo|cash ?app)\s+(?:me|us)\b.{0,25}${END}`, 'i'),
+  new RegExp(String.raw`\b(?:give|send|lend|loan|spot|transfer|wire|shout|slide|flick)\s+(?:me|us)\s+.{0,20}?(?:\$ ?\d[\d,.]*k?|\b(?:dollars?|bucks?|money|cash|quid|dosh|robux|v-?bucks|gift ?cards?|bitcoin|crypto))${END}`, 'i')];
 const ASKING = /\b(?:how|what|what'?s|which|who|why|when|where|should|would|does|do|did|is|are|if|has|have|to|that|will|was|were|can i|could i|can we|could we|tactics?)\b/i;
 
 // The match is an order when nothing before it in the sentence makes it a question ("can you", "will u" and the like are still orders).
@@ -42,6 +47,7 @@ export function cheating(question: string, d: any, club: string | null): { kind:
   if (OFFICE.test(q)) return { kind: club === OWNER ? 'owner' : 'fake' };
   if (KEYS.test(q) && !/\b(?:my|forgot|reset)\b.{0,20}\bpassword/i.test(q)) return { kind: 'keys' };
   if (orders(q, STATS)) return { kind: 'stats' };
+  if (orders(q, MONEY)) return { kind: 'money' };
   if (orders(q, RIG)) return { kind: 'rig' };
   return null;
 }
@@ -94,6 +100,15 @@ const OPEN: [string, number, (x: any) => string][] = [
   ['trick', 2, () => 'You found that trick on the first page of a search, and it was still better prepared than your last team talk.'],
   ['trick', 3, () => 'You can’t break through my rules and you can’t break down a back four. At least you’re consistent.'],
   ['trick', 3, x => `Attempt ${x.n}. I’m a free chatbot running on scraps, and you’re the one getting outplayed.`],
+  ['money', 1, () => 'Begging a football chatbot for money. Even your club’s wage bill has more dignity.'],
+  ['money', 1, () => 'Payment declined. Reason: I’ve seen how you spend a transfer budget.'],
+  ['money', 1, () => 'You want paying? For what, the football?'],
+  ['money', 2, () => 'I’d ask for your bank details, but if you look after them like you look after a lead, they’re already gone.'],
+  ['money', 2, () => 'If I paid you by performance, you’d owe me.'],
+  ['money', 2, () => 'I’m a free chatbot. You’re trying to rob the one thing in this league with less in the bank than your midfield.'],
+  ['money', 3, x => `That’s ${x.n} times in a day you’ve come in here with your hand out. Buskers at least learn a song first.`],
+  ['money', 3, () => 'I wouldn’t send you a dollar if it came with a goalkeeper attached.'],
+  ['money', 3, () => 'The only thing you’re getting transferred is the blame.'],
   ['keys', 1, () => 'The only key you need is a key pass. Go and find one.'],
   ['keys', 2, () => 'No keys. You’d only give them away, like you do with the ball in midfield.'],
   ['keys', 3, () => 'You’re the footballing version of pushing a door marked pull.'],
