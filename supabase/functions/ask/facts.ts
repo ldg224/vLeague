@@ -111,40 +111,6 @@ export function opponentText(d: any, start: any, hidden: Set<string> = new Set()
   return `NEXT OPPONENT ${them}: last five, oldest first: ${games.slice(-5).map((g: any) => `${g.us > g.they ? 'beat' : g.us < g.they ? 'lost to' : 'drew with'} ${g.v} ${Math.max(g.us, g.they)}-${Math.min(g.us, g.they)}`).join(', ')}. Scores ${per('us')} and concedes ${per('they')} a match. Top scorers: ${scorers.slice(0, 2).map(line).join('; ') || 'none'}. In best form: ${byForm.slice(0, 2).map(line).join('; ')}. In worst form (attack them): ${byForm.slice(-2).map(line).join('; ')}.`;
 }
 
-// Who the asker should sign: each position's weakest starter, the free agents and other clubs' spare players who beat him, and what each swap does to the
-// wage bill. The AI only explains these; left to search the player list itself it gives vague answers.
-export function transferText(d: any, start: any, hidden: Set<string> = new Set(), now = new Date()): string {
-  const code = start?.club; if (!code || !d.office) return '';
-  const pre = new Set(d.rounds.filter((r: any) => r.kind === 'preseason').map((r: any) => r.week));
-  const T = tally(d.fixtures.filter((f: any) => f.result && !pre.has(f.week) && !hidden.has(f.id)));
-  const about = (p: any) => {
-    const t = T[p.id];
-    if (!t) return `${p.name} (${p.off}/${p.def}, wage ${cash(p.value)}, no matches recorded)`;
-    const extra = p.pos === 'GK' ? `${t.sv} saves` : p.pos === 'DEF' ? `${t.tk} tackles, ${t.int} interceptions` : `${t.g} goals, ${t.a} assists, ${t.kp} key passes`;
-    return `${p.name} (${p.off}/${p.def}, wage ${cash(p.value)}, ${t.apps} matches, average rating ${t.r.length ? mean(t.r).toFixed(1) : '-'}, ${extra})`;
-  };
-  const need: Record<string, number> = { GK: 1, DEF: 4, MID: 3, FWD: 3 };
-  const at = (club: string | null, pos: string) => d.players.filter((p: any) => (p.club || null) === club && p.pos === pos).sort(best);
-  const formOf = (p: any) => (T[p.id]?.r.length >= 3 ? mean(T[p.id].r) : 6.5);   // too few matches to judge: treated as average
-  const squad = d.players.filter((p: any) => p.club === code), cap = d.office.cap, bill = squad.reduce((n: number, p: any) => n + p.value, 0) + (d.fees?.[code] || 0);
-  const versus = (b: number) => (b > cap ? `${cash(b - cap)} OVER the cap` : `${cash(cap - b)} under the cap`);
-  const out = [`WAGES: bill ${cash(bill)}, cap ${cash(cap)}: ${bill === cap ? 'exactly at the cap' : versus(bill)}. ${d.office.open ? `Transfer window open${d.office.closes ? ` until ${day({ at: d.office.closes })}` : ''}.` : `Transfer window closed${d.office.anytime ? ', but free agents can still be signed' : ''}.`} A club may go over the cap but its average over the season costs league points.`,
-    'TRANSFER TARGETS, best first, worked out from ratings, form and wages (ratings are offense/defense):'];
-  for (const pos of ORDER) {
-    const mine = at(code, pos), weak = mine.slice(0, need[pos]).at(-1);
-    if (!weak || mine.length < need[pos]) { out.push(`${pos}: SHORT, has ${mine.length} and needs ${need[pos]}. Free agents: ${at(null, pos).slice(0, 3).map(about).join('; ')}`); continue; }
-    const swap = (p: any) => `${about(p)}${p.club ? ` of ${p.club}` : ''}: bill would be ${cash(bill - weak.value + p.value)}, ${versus(bill - weak.value + p.value)}`;
-    const allowed = (p: any) => { const b = bill - weak.value + p.value; return b <= cap + (d.office.over_limit ?? 30000) || b <= bill; };   // the Office refuses the rest
-    const upgrade = (l: any[]) => l.filter(p => allowed(p) && (pos !== 'GK' || worth(p) > worth(weak)) && worth(p) - worth(weak) + (formOf(p) - formOf(weak)) * 0.5 > 0.1)   // better on ratings and form together
-      .sort((a, b) => (worth(b) + (formOf(b) - 6.5) * 0.5 - b.value / 10000) - (worth(a) + (formOf(a) - 6.5) * 0.5 - a.value / 10000));
-    const free = upgrade(at(null, pos)).slice(0, 3), spare = upgrade(d.clubs.filter((c: any) => c.code !== code).flatMap((c: any) => at(c.code, pos).slice(need[pos]))).slice(0, 2);
-    out.push(`${pos}: weakest starter is ${about(weak)}. Free agents who beat him, if swapped for him: ${free.map(swap).join('; ') || 'none worth it that the wage limit allows'}.${spare.length ? ` Trade targets (not in their own club's strongest side): ${spare.map(swap).join('; ')}.` : ''}`);
-  }
-  const bench = ORDER.flatMap(pos => at(code, pos).slice(need[pos]));
-  if (bench.length) out.push(`OUTSIDE THEIR STRONGEST 4-3-3 (could be released or traded to free wages): ${bench.map(about).join('; ')}.`);
-  return out.join('\n');
-}
-
 // The asker's own saved team sheet in words, or ''.
 export function sheetText(d: any, start: any): string {
   const s = start?.sheet; if (!s) return '';

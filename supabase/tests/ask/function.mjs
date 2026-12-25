@@ -22,7 +22,7 @@ const { clubText } = await import('../../functions/ask/facts.ts');
 const tur = clubText(facts, { club: 'TUR' }, 'pick a 3-5-2', new Date('2026-12-24T10:00:00Z')); assert.match(tur, /NEXT MATCH: .*26 Dec.* away at PRF \(friendly\)/);
 assert.match(tur, /in 3-5-2/); assert.deepEqual(tur.split('): ')[1].split('; ').map(l => l.split('), ').length), [1, 3, 5, 2]); assert.match(tur, /DEF: Curtis Nelson/);
 assert.match(clubText(facts, { club: 'TUR' }, 'pick a 9-9-9'), /in 4-3-3/); assert.equal(clubText(facts, { club: null }, 'q'), '');
-const { transferText } = await import('../../functions/ask/facts.ts'), deal = transferText(facts, { club: 'TUR' }), bill = facts.players.filter(p => p.club === 'TUR').reduce((t, p) => t + p.value, 0) + (facts.fees.TUR || 0);
+const { transferText, dealText } = await import('../../functions/ask/signings.ts'), deal = transferText(facts, { club: 'TUR' }), bill = facts.players.filter(p => p.club === 'TUR').reduce((t, p) => t + p.value, 0) + (facts.fees.TUR || 0);
 assert.ok(deal.includes(`bill $${bill.toLocaleString('en-AU')}`)); for (const p of ['GK', 'DEF', 'MID', 'FWD']) assert.match(deal, new RegExp(`^${p}: `, 'm')); assert.equal(transferText(facts, { club: null }), ''); console.log(deal);
 // 0147: bans agree with the site's own sums, tactics are in the Tactics screen's words, items and past line-ups are the asker's own.
 const more = await import('../../functions/ask/more.ts'), { suspensions } = await import('../../../js/simulate.js'), kindOf = Object.fromEntries(facts.rounds.map(x => [x.week, x.kind]));
@@ -32,7 +32,22 @@ const flat = m => [...m].flatMap(([k, l]) => l.map(b => `${k} ${b.id || b.player
 assert.equal(more.tacticWords({ tempo: 0, pressing: 0.25, width: 0.5, line_height: 0.75, directness: 1 }), 'Tempo very slow, Pressing low, Width balanced, Defensive line high, Passing very direct');
 assert.match(sys, /THEIR LEAGUE MATCHES COMPARED/); assert.match(sys, /ITEMS THEY HAVE LEFT/); assert.match(sys, /BEST VALUE FOR MONEY/); assert.ok(!/tactics from 0/.test(sys)); assert.equal(more.reviewText(facts, { club: null }), '');
 const [k1, k2] = facts.players.filter(p => p.pos === 'GK'); assert.match(more.namedText(facts, `is ${k1.name.toLowerCase()} better than ${k2.name}?`), new RegExp(`- ${k1.name}|- ${k2.name}`)); assert.equal(more.namedText(facts, 'who is top?'), '');
-for (const c of facts.clubs) for (const l of transferText(facts, { club: c.code }).matchAll(/\$([\d,]+) OVER the cap(?=[;.])/g)) if (!l.input.slice(0, l.index).endsWith('WAGES')) assert.ok(+l[1].replace(/,/g, '') <= Math.max(facts.office.over_limit, facts.players.filter(p => p.club === c.code).reduce((t, p) => t + p.value, 0) + (facts.fees[c.code] || 0) - facts.office.cap), `${c.code} within the limit`);
+for (const c of facts.clubs) {   // signing advice (rebuilt 25 Dec 2026): true for every club, whatever its squad
+  const t = transferText(facts, { club: c.code }), mine = facts.players.filter(p => p.club === c.code), wage = mine.reduce((n, p) => n + p.value, 0) + (facts.fees[c.code] || 0);
+  assert.match(t, /VERDICT ON SIGNINGS: /); assert.match(t, /VERDICT ON WEAK SPOTS: /); assert.ok(!/undefined|NaN|Infinity/.test(t), `${c.code} reads clean`);
+  for (const [, b] of t.matchAll(/bill \$([\d,]+), \$[\d,]+ OVER the cap \(/g)) assert.ok(+b.replace(/,/g, '') <= Math.max(facts.office.cap + facts.office.over_limit, wage), `${c.code} within the limit`);
+  const gone = facts.moves.filter(m => m.kind === 'release' && m.from === c.code).map(m => facts.players.find(p => String(p.id) === String(m.player))).filter(p => p && !p.club);
+  for (const l of t.split('\n').filter(l => l.startsWith('  Free agents'))) for (const p of gone) assert.ok(!l.includes(p.name), `${c.code} can't sign ${p.name} back`);
+  for (const pos of ['GK', 'DEF', 'MID', 'FWD']) for (const p of mine.filter(p => p.pos === pos)) assert.ok(t.split('\n').find(l => l.startsWith(`${pos}: `)).includes(p.name), `${p.name} is weighed`);
+}
+{ // a swap for a better player reads stronger, the same swap the other way weaker, and losing the only keeper leaves a club short
+  const P = (id, pos, off, def, club) => ({ id, name: id, pos, off, def, club, value: 1000 }), squad = c => [P(`${c}G`, 'GK', 5, 5, c), ...[1, 2, 3, 4].map(i => P(`${c}D${i}`, 'DEF', 5, 5, c)), ...[1, 2, 3].flatMap(i => [P(`${c}M${i}`, 'MID', 5, 5, c), P(`${c}F${i}`, 'FWD', 5, 5, c)])];
+  const d = { rounds: [], fixtures: [], moves: [], lineups: [], clubs: [{ code: 'A', name: 'A' }, { code: 'B', name: 'B' }], office: { cap: 20000, over_limit: 1000 }, fees: {}, players: [...squad('A'), ...squad('B'), P('star', 'MID', 9, 9, 'B'), P('fa', 'DEF', 9, 9, null), P('same', 'FWD', 5, 5, null)] };
+  const o = (give, get) => ({ from: 'A', to: 'B', give, get });
+  assert.match(dealText(d, { club: 'A' }, o(['AM1'], ['star'])), /best XI: clearly stronger/); assert.match(dealText(d, { club: 'B' }, o(['AM1'], ['star'])), /best XI: clearly weaker/); assert.match(dealText(d, { club: 'A' }, o(['AG'], ['star'])), /short of goalkeepers/);
+  const t = transferText(d, { club: 'A' }); assert.match(t, /worth doing: 1\. sign free agent fa \(DEF\), a clear upgrade/); assert.ok(!/sign free agent same/.test(t));
+  assert.match(transferText({ ...d, players: d.players.filter(p => p.id !== 'fa' && p.id !== 'star') }, { club: 'A' }), /nobody available is a clear upgrade/);
+}
 globalThis.location = { hostname: 'localhost', search: '', href: 'http://localhost/', pathname: '/' }; assert.match(sys, /The asker manages .+ \([A-Z]{3}, also called/);
 const { groupTables } = await import('../../../js/summer-cup.js'), cg = {}; for (const g of facts.cup_groups) (cg[g.grp] ??= []).push(g.club);
 const site = groupTables({ ...season, teams: facts.clubs, points: { win: 3, draw: 1, loss: 0 }, adjustments: [] }, { key: 'summer_2026', groups: cg }, { now: new Date() }), code = t => t.code || t;

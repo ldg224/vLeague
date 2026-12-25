@@ -3,6 +3,16 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.79.2 (25 Dec 2026)
+Headlines: better transfer advice from the league bot
+### Changed
+- The league bot's signing advice is rebuilt. It looks at who really plays for you, your formation, ratings and form, and says when you don't need anyone.
+- It ranks each part of your team against the other clubs, spots regulars who are out of form, and suggests free changes from your own squad first.
+- Each suggestion says if the gain is clear or small, who makes way, and whether the wage bill would cost you league points. It never suggests signing back a player you released.
+- For a trade offer, it works out whether your best XI gets stronger or weaker.
+
+Edge Function `ask` updated.
+
 ## 1.79.1 (25 Dec 2026)
 Headlines: tap any player's name to see their stats
 ### Fixed
