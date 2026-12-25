@@ -132,6 +132,13 @@ export function reviewText(d: any, start: any, hidden: Set<string> = new Set(), 
     const [u, o] = side(f, code), s = sheets.get(f.week), a = f.result.stats?.[u], b = f.result.stats?.[o], gf = f.result[u], ga = f.result[o], item = Object.keys(s?.items || {})[0];
     return `- ${day(f)}${fr(f) ? ' friendly' : ''} ${gf > ga ? 'beat' : gf < ga ? 'lost to' : 'drew with'} ${f[o]} ${Math.max(gf, ga)}-${Math.min(gf, ga)}${a && b ? `; shots ${a.shots} for, ${b.shots} against; xG ${Number(a.xg).toFixed(1)} for, ${Number(b.xg).toFixed(1)} against; possession ${Math.round(a.possession)}%` : ''}${s ? `; ${s.random ? 'random XI (no sheet submitted)' : `${s.formation}: ${tacticWords(s.tactics)}`}${s.boost ? '; Boosted Captain' : ''}${ITEMS[item] ? `; ${ITEMS[item][0]}` : ''}` : ''}`;
   }));
+  // The same matches sorted by setting, so a match is never quoted as proof of a setting it wasn't played with.
+  const by = (k: string, label: string, lo: string, hi: string) => {
+    const at = (ok: (v: number) => boolean) => last.filter((f: any) => { const s = sheets.get(f.week); return s && !s.random && typeof s.tactics?.[k] === 'number' && ok(s.tactics[k]); })
+      .map((f: any) => { const [u, o] = side(f, code), gf = f.result[u], ga = f.result[o]; return `${day(f)} ${gf > ga ? 'beat' : gf < ga ? 'lost to' : 'drew with'} ${f[o]} ${Math.max(gf, ga)}-${Math.min(gf, ga)}`; }).join(', ') || 'none';
+    return `- ${label} ${hi} or very ${hi}: ${at(v => v > 0.5)}. Balanced: ${at(v => v === 0.5)}. ${lo[0].toUpperCase()}${lo.slice(1)} or very ${lo}: ${at(v => v < 0.5)}.`;
+  };
+  if (last.some((f: any) => sheets.get(f.week))) out.push('THEIR MATCHES BY SETTING (the same matches)', ...DIALS.map(([k, label, lo, hi]) => by(k, label, lo, hi)));
 
   const B = bans(d), ahead = d.fixtures.filter((f: any) => new Date(f.at) > now && f.home && f.away && [f.home, f.away].includes(code)), real = ahead.filter((f: any) => !fr(f));
   const say = (f: any, club: string) => (B.get(f.id) || []).filter(b => d.players.find((p: any) => String(p.id) === b.id)?.club === club).map(b => `${b.name} (${b.why})`).join(', ') || 'nobody';

@@ -68,13 +68,22 @@ export function siteText(d: any, hidden: Set<string> = new Set(), now = new Date
   return out.join('\n');
 }
 
+// A waiting offer in full: every player each way with ratings, form and wage, and the bill after it.
+function deal(d: any, code: string, x: any, hidden: Set<string>): string {
+  const T = tally(d.fixtures.filter((f: any) => f.result && !hidden.has(f.id) && !weeks(d, 'preseason').has(f.week))), mine = x.from === code;
+  const list = (l: any[]) => (l || []).map(id => pick(d, id)).filter(Boolean) as any[], out = list(mine ? x.give : x.get), into = list(mine ? x.get : x.give);
+  const say = (l: any[]) => l.map(p => { const r = T[p.id]?.r || []; return `${p.name} (${p.pos}, ${p.off} offense, ${p.def} defense, wage ${cash(p.value)}, average rating ${r.length ? mean(r).toFixed(1) : 'none yet'})`; }).join(' and ') || 'nobody';
+  const sum = (l: any[]) => l.reduce((n, p) => n + p.value, 0), bill = sum(d.players.filter((p: any) => p.club === code)) + (d.fees?.[code] || 0), after = bill - sum(out) + sum(into), cap = d.office?.cap;
+  return `going out, ${out.length}: ${say(out)}; coming in, ${into.length}: ${say(into)}; your wage bill goes from ${cash(bill)} to ${cash(after)}${cap ? `, ${after > cap ? `${cash(after - cap)} over` : `${cash(cap - after)} under`} the cap` : ''}`;
+}
+
 // The asker's own Stakes, offers, waiting moves and private posts. Only ever their own (ask_start).
-export function ownText(d: any, start: any): string {
+export function ownText(d: any, start: any, hidden: Set<string> = new Set()): string {
   const o = start?.own; if (!o) return '';
   const names = (l: any[]) => (l || []).map(id => nm(d, id)).join(', ') || 'nobody', out: string[] = [];
   out.push(`THEIR STAKES: ${o.coins ?? d.stakes?.start ?? 0} Coins. Latest picks: ${(o.picks || []).map((p: any) => `${p.player && p.stat ? `${nm(d, p.player)} ${p.side} ${Number(p.line)} ${STAT[p.stat] || p.stat}` : `${p.side === 'home' ? p.home : p.side === 'away' ? p.away : p.side} in ${p.home} v ${p.away}`}, stake ${p.stake}, ${p.status}${p.status === 'won' ? ` (paid ${p.payout})` : ''}`).join('; ') || 'none'}.`);
   if (o.board?.length) out.push(`STAKES LEADERBOARD: ${o.board.map((b: any) => `${b.rank} ${b.name} ${b.coins} (${b.won} of ${b.settled} right)`).join('; ')}`);
-  if (start.club) out.push(`THEIR TRADE OFFERS (private to the two clubs): ${(o.offers || []).map((x: any) => `${day({ at: x.at })} ${x.from === start.club ? `to ${club(d, x.to)}: you give ${names(x.give)}, you get ${names(x.get)}` : `from ${club(d, x.from)}: you get ${names(x.give)}, you give ${names(x.get)}`}, ${x.status}`).join('; ') || 'none'}.`,
+  if (start.club) out.push(`THEIR TRADE OFFERS (private to the two clubs): ${(o.offers || []).map((x: any) => `${day({ at: x.at })} ${x.from === start.club ? `to ${club(d, x.to)}: you give ${names(x.give)}, you get ${names(x.get)}` : `from ${club(d, x.from)}: you get ${names(x.give)}, you give ${names(x.get)}`}, ${x.status}${x.status === 'pending' ? ` (${deal(d, start.club, x, hidden)})` : ''}`).join('; ') || 'none'}.`,
     `THEIR MOVES WAITING: ${(o.queue || []).map((q: any) => `${q.kind}${q.player ? ` ${nm(d, q.player)}` : ''}`).join('; ') || 'none'}.`);
   if (o.posts?.length) out.push(`POSTS SENT ONLY TO THEIR CLUB (you can't see what they say; they read them in News): ${o.posts.map((p: any) => `${p.title}, ${day({ at: p.at })}`).join('; ')}`);
   return out.join('\n');

@@ -78,7 +78,7 @@ export function openAsk({ user = '', club = null, hidden = () => [], send = requ
   async function ask(q) {
     q = q.trim();
     if (!q || busy) return;
-    const history = chat.filter(m => m.role !== 'error').slice(-6);
+    const history = chat.filter(m => m.role !== 'error').slice(-12);
     busy = true; go.disabled = true;
     chat.push({ role: 'user', text: q });
     box.value = ''; fit(); draw();

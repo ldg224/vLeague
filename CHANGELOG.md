@@ -8,6 +8,9 @@ Headlines: tap any player's name to see their stats
 ### Fixed
 - Player names now open the stats card in the places that missed out: goal scorers and assists on the match page, the shot map, match insights, Goal of the Week, trade offers, transfer history, waiting moves, release fees, the draft, news posts, live matches, the league bot's answers and the Editor.
 - Where tapping a player picks them or plays a clip (your XI, captain and set-piece takers, items, trades, the Goal of the Week vote), there is a small stats button beside the name.
+- The league bot names every player in a trade offer and shows your wage bill after it, only quotes a match that was played with the setting it is talking about, and remembers more of the chat, such as items you are saving.
+
+Database change: `0150_ask_extra.sql` (the office can give a club extra questions for a while). Edge Function `ask` updated.
 
 ## 1.79.0 (25 Dec 2026)
 Headlines: ask the league bot almost anything
