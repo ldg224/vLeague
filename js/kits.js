@@ -564,7 +564,7 @@ async function run(init) {
   // ------------------------------------------------------------ the first-time tour (js/tour.js)
   const STEPS = () => [
     { title: 'Design your kits', text: 'This is where you make your club’s shirts. It takes about a minute to see everything.', tip: 'Use Next or your arrow keys. Press Esc to leave.' },
-    { target: '#kt-chips', title: 'Your kits', text: 'Every club can have a <b>Home</b>, <b>Away</b>, <b>Goalkeeper</b> and <b>Special</b> kit, and up to two more special kits once the first is made (three with the +1 kit unlock from the Advent calendar). Tap one to work on it. The little picture shows how it looks now.' },
+    { target: '#kt-chips', title: 'Your kits', text: 'Every club can have a <b>Home</b>, <b>Away</b>, <b>Goalkeeper</b> and <b>Special</b> kit, and up to two more special kits once the first is made (three with the +1 kit unlock). Tap one to work on it. The little picture shows how it looks now.' },
     { target: '.kt-stage', title: 'Your player', text: 'This is your kit on a player. <b>Drag</b> to turn the player round, <b>pinch</b> or scroll to zoom, or use Front and Back.' },
     { target: '.kt-tabs', tab: 'style', title: 'Four tabs', text: '<b>Style</b> picks the pattern, <b>Colours</b> changes the colours, <b>Text</b> names your kit and sets the back print, and <b>Logo</b> adds a picture. Everything changes the player straight away.' },
     { target: ['.kt-tile:nth-child(1)', '.kt-tile:nth-child(2)', '.kt-tile:nth-child(3)'], tab: 'style', title: 'Pick a look', text: 'Tap any pattern. The little pictures use your colours. Not sure? Press <b>Surprise me</b>.' },

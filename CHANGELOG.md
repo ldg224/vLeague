@@ -3,6 +3,14 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.81.0 (25 Dec 2026)
+Headlines: the Advent calendar and live match trial have finished
+### Removed
+- The Advent calendar: its tab on the league page and its page in the Editor. Items you won stay on your club page and still work on your team sheet all season.
+- The live match trial: the banner on the Overview and the page itself. Old links go to the league page.
+
+No database change. Edge Function `ask` updated.
+
 ## 1.80.1 (25 Dec 2026)
 Headlines: red cards are listed under the score
 ### Added

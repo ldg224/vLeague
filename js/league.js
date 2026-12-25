@@ -34,7 +34,6 @@ import { loadReactions, setReaction } from './news-reactions.js';
 import { loadHistory, trophyUrl } from './history-data.js';
 import { mountDraft } from './draft.js';
 import { mountStakes } from './stakes.js';
-import { mountAdvent, adventShows, showTeaser } from './advent.js';
 import { accentFor, isHex } from './club-colour.js';
 import { openDraft, phase as draftPhase } from './draft-data.js';
 import { db } from './auth.js';
@@ -42,7 +41,6 @@ import { loadChanceSheets, chanceOf } from './win-chance.js';
 import { VERSION } from './version.js';
 import { mountOfficeAlert } from './office-alert.js';
 import { friendlies } from './friendlies.js';
-import { liveBanner } from './live-banner.js';
 import { registerCard } from './register.js';
 import { portrait } from './portrait.js';
 import { sheen, pinClock } from './silk.js';
@@ -274,7 +272,7 @@ if (ctx) {
   const breakGames = season && (preview || office || ctx.club?.code) ? friendlies({ club: ctx.club?.code ? ctx.club : null, teams: season.teams.filter(t => !t.withdrawn), crest: sctx.crest, demo: preview }) : null;
   // Season registrations (js/register.js): for an account without a club, while registrations are open or once they've sent one.
   const joinCard = preview ? (params.has('fan') ? registerCard({ demo: true }) : null) : !office && !ctx.club?.code ? registerCard({ name: ctx.me?.profile?.display_name || '' }) : null;
-  const SKELETON = `<div class="lg-slot" data-register></div><div class="lg-slot" data-livetrial></div><div class="lg-slot" data-friendlies></div><div class="lg-cols" data-view="overview"><div class="lg-main"><div class="lg-slot" data-slot="table"></div><div class="lg-slot" data-slot="trio"></div></div>`
+  const SKELETON = `<div class="lg-slot" data-register></div><div class="lg-slot" data-friendlies></div><div class="lg-cols" data-view="overview"><div class="lg-main"><div class="lg-slot" data-slot="table"></div><div class="lg-slot" data-slot="trio"></div></div>`
     + '<aside class="lg-side"><div class="lg-slot" data-slot="round"></div><div class="lg-slot" data-slot="tw"></div></aside></div>';
   const overviewParts = () => ({ table: tableHtml(), trio: `${hiddenLine(visible().hiddenCount)}<div class="lg-trio">${leaders()}</div>`, round: roundWidget(inView(season, tableNow()), fixturesCtx(), widgetWeek), tw: teamHtml() });
   const fillSlot = (el, html, timed) => {
@@ -292,8 +290,8 @@ if (ctx) {
     if (did) { sheen(main); scrollTo(0, y); }
     return did;
   };
-  const showOverview = () => { paint(main, SKELETON); if (preview || office || ctx.club?.code) liveBanner(main.querySelector('[data-livetrial]')); breakGames?.show(main.querySelector('[data-friendlies]')); joinCard?.show(main.querySelector('[data-register]')); patchOverview(false); };
-  const rerender = (timed = false) => (!current || ['draft', 'stakes', 'advent'].includes(current[0]) ? false : current[0] === 'overview' ? patchOverview(timed) : draw(VIEWS[current[0]](current[2], current[1]), timed));
+  const showOverview = () => { paint(main, SKELETON); breakGames?.show(main.querySelector('[data-friendlies]')); joinCard?.show(main.querySelector('[data-register]')); patchOverview(false); };
+  const rerender = (timed = false) => (!current || ['draft', 'stakes'].includes(current[0]) ? false : current[0] === 'overview' ? patchOverview(timed) : draw(VIEWS[current[0]](current[2], current[1]), timed));
   // The Seasons tab (WR-24): this season's card from the league page, the others from History (read once, a moment after the page).
   let honours = null, clubRows = null;   // (not `history`: that is the browser's)
   // The player popup (js/player-overlay.js, loaded only when a name is first clicked) reads the season from here instead of loading it again.
@@ -356,14 +354,6 @@ if (ctx) {
     paint(main, '<div class="lg-stakes"></div>');
     stakesApi = mountStakes(main.querySelector('.lg-stakes'), { crest: (c, px) => sctx.crest(c, px), name: c => { const t = sctx.club(c); return t.short_name || t.name || c; }, club: c => { const t = sctx.club(c); return { colour: t.colour, colour2: t.colour2 }; }, round: w => { const r = season.rounds?.[w]; return !r ? '' : r.code && !/^(SF|GF)$/.test(r.code) ? `Round ${r.code}` : r.label; },
       cup: id => cupInfo(season.fixtures.find(f => f.id === id), season) });   // a Summer Cup match's stakes wear the cup badge (S-51)
-  };
-  // The Advent tab (S-53): mounted like Stakes. ?preview&advent=7 (localhost) shows made-up doors as on 7 December.
-  let adventApi = null;
-  const adventPreview = preview && params.has('advent') ? Number(params.get('advent') || 1) : null;
-  const adventDue = due => frameApi?.setAdvent({ visible: true, due });
-  const showAdvent = () => {
-    paint(main, '<div class="lg-advent"></div>');
-    adventApi = mountAdvent(main.querySelector('.lg-advent'), { preview: adventPreview, onDue: adventDue });
   };
   let draftApi = null;
   const showDraft = sub => {
@@ -487,7 +477,6 @@ if (ctx) {
     news: newsHtmlNow,
     draft: () => '',   // mounted by showDraft
     stakes: () => '',  // mounted by showStakes
-    advent: () => '',  // mounted by showAdvent
   };
 
   wireStatPage(main, { go });
@@ -499,7 +488,6 @@ if (ctx) {
   frameApi = mountFrame(document.getElementById('frame'), {
     office, stakes: false,   // switched on below once the office's setting is read
     club: preview ? !params.has('fan') : Boolean(ctx.club?.code),   // a fan (no club) has no Club button
-    advent: adventPreview != null || (!preview && ctx.club?.code || office) && adventShows(new Date(), office),
     draft: Boolean(draftNow), draftLive: Boolean(draftNow) && draftPhase(draftNow) === 'live',
     crest: preview ? params.get('crest') || '' : ctx.club?.crest_path ? crestUrl(ctx.club.crest_path) : '',
     // Each view gets the season picked in the header (WR-05); they all show the current one until a past season exists.
@@ -508,8 +496,7 @@ if (ctx) {
       current = [id, picked, sub];
       if (left === 'draft' && id !== 'draft') { draftApi?.unmount(); draftApi = null; }
       if (left === 'stakes' && id !== 'stakes') { stakesApi?.unmount(); stakesApi = null; }
-      if (left === 'advent' && id !== 'advent') { adventApi?.unmount(); adventApi = null; }
-      if (id === 'overview') showOverview(); else if (id === 'draft') showDraft(sub); else if (id === 'stakes') showStakes(); else if (id === 'advent') showAdvent(); else draw(VIEWS[id](sub, picked));
+      if (id === 'overview') showOverview(); else if (id === 'draft') showDraft(sub); else if (id === 'stakes') showStakes(); else draw(VIEWS[id](sub, picked));
       // "Back" on a full list returns to the tab it was opened from (Overview or Stats), else to the Stats tab.
       main.querySelector('.sp-back')?.addEventListener('click', e => { if (moved) { e.preventDefault(); history.back(); } });
     },
@@ -518,10 +505,5 @@ if (ctx) {
   if (ctx.club?.code || office) mountAsk({ user: ctx.me?.user?.id, club: ctx.club, hidden: () => (season?.fixtures || []).filter(f => f.result && spoilerHidden(f, season)).map(f => f.id) });
   // The Stakes tab: shown when the office has made it visible (Editor > Stakes); the office itself always sees it.
   if (!preview && ctx.me?.user) db().then(c => c.from('stakes_settings').select('visible').eq('id', 1).maybeSingle()).then(r => { if (office || r.data?.visible) frameApi.setStakes(true); }).catch(() => {});
-  // The Advent tab's dot (S-53): today's door still shut.
-  if (!preview && ctx.club?.code && adventShows(new Date(), office)) db().then(c => c.rpc('advent_state')).then(r => { const t = r.data?.[0]?.today; if (t >= 1 && t <= 24 && current?.[0] !== 'advent') frameApi.setAdvent({ visible: true, due: !r.data.find(d => d.day === t)?.opened_at }); }).catch(() => {});
-  // The Advent teaser (29 and 30 November): a popup on each visit pointing to the tab. ?preview&teaser=30 (localhost) shows Monday's.
-  if (preview && params.has('teaser')) showTeaser({ day: Number(params.get('teaser')) || 29, force: true });
-  else if (!preview && (ctx.club?.code || office)) showTeaser();
   if (!preview) watchLineupDue(ctx.club?.code);
 }

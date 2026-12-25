@@ -15,7 +15,7 @@ import { prefsNow, spoilerHidden } from './prefs.js';
 import { kitSprite, kitChest, cleanDesign, kitName, kitUnlocked, FIELD_SLOTS } from './kit.js';
 import { FORMATIONS, TACTICS, STEPS, PRESETS, POS_ORDER, normaliseSheet, benchOf, copySheet, leftEmpty, ENOUGH } from './pitch.js';
 import { mountXI } from './xi-builder.js';
-import { itemsCardHtml, adventShows, previewState, myItems, itemSvg, ITEMS } from './advent.js';
+import { itemsCardHtml, myItems, itemSvg, ITEMS } from './advent.js';
 
 
 const PIECES = [['captain', 'Captain'], ['penalties', 'Penalties'], ['freekicks', 'Free kicks'], ['corners', 'Corners']];
@@ -148,11 +148,9 @@ async function teamSheet(box, { club, squad, userId, season }) {
   let sheet = normaliseSheet(rowRes.data, squad, { pool: fitFor(upcoming()[0]?.week) });
   if (!rowRes.data && !rowRes.error) suggestPieces(sheet, byId);
   let saved = rowRes.data ? JSON.stringify(sheet) : null;   // what the database has; null = never saved
-  // Items from the Advent calendar: the card shows once the club has some, or while the calendar is on (to point to it).
-  // (localhost preview only: club.html?advent=12 shows the items a club would have by 12 December)
-  const adv = (['localhost', '127.0.0.1'].includes(location.hostname) || /^(192\.168\.\d+|10\.\d+\.\d+)\.\d+$/.test(location.hostname)) ? Number(new URLSearchParams(location.search).get('advent')) || 0 : 0;
-  const clubItems = adv ? previewState(adv).items : itemRes.error ? [] : itemRes.data || [], calendarOn = adv ? true : adventShows(new Date(), false);
-  const itemsHtml = () => (clubItems.length || calendarOn ? itemsCardHtml(clubItems, { calendarLink: calendarOn, uses: itemUses }) : '');
+  // Items won in the Advent calendar (over since Christmas 2026): the card shows while the club has some.
+  const clubItems = itemRes.error ? [] : itemRes.data || [];
+  const itemsHtml = () => (clubItems.length ? itemsCardHtml(clubItems, { uses: itemUses }) : '');
   let state = rowRes.error ? 'error-load' : rowRes.data ? 'saved' : 'new';   // 'new' saves at once (below)
   let savedAt = rowRes.data?.updated_at ? new Date(rowRes.data.updated_at) : null;
   let timer = null, saving = false, again = false;

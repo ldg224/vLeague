@@ -1,4 +1,0 @@
-/* The live match trial's banner (js/live-banner.js): the friendlies banner's shape and neon ring (css/friendlies.css) in vLeague blue. */
-.fr-banner.lt-banner { padding: 20px; background: radial-gradient(120% 200% at 100% 0%, var(--blue-700) 0%, var(--blue-900) 42%, var(--navy) 100%); }
-.lt-open.fr-open { display: inline-flex; align-items: center; justify-content: center; background: #fff; color: var(--blue-900); text-decoration: none; }
-@media (max-width: 639px) { .fr-banner.lt-banner { padding: 16px; } }

@@ -7,7 +7,7 @@ import { dealText } from './signings.ts';
 
 // Checked against the pages themselves (js/frame.js TABS, js/settings.js, js/office.js, js/club.js, js/kits.js, js/stakes.js). Change it when they change.
 export const GUIDE = `HOW TO DO THINGS ON THE SITE
-- League page tabs: Overview, Table, Fixtures, Stats, Seasons (past champions), News. Advent shows until 25 December, Stakes while it is on, Vote while Goal of the Week voting is open, Draft while a draft is on. The buttons at the top right open Club, Office and Settings.
+- League page tabs: Overview, Table, Fixtures, Stats, Seasons (past champions), News. Stakes while it is on, Vote while Goal of the Week voting is open, Draft while a draft is on. The buttons at the top right open Club, Office and Settings.
 - Pick a team: Club page. Set the starting XI, captain, penalty, free-kick and corner takers, tactics, kit and an item, then submit it for the round. It saves as you go, but a saved sheet that isn't submitted doesn't count: a random XI plays. You can submit again until the lock. Other managers can see a submitted XI and formation on the match page, but not its tactics.
 - Move a player on the pitch: open Starting XI on the Club page and drag him. Any formation of ten outfield players works.
 - Sign: Office, Market tab. Release: Office, Squad tab. Trade: Office, Trade tab: pick a club, choose players both ways, send the offer; offers to you are there to accept, reject or counter. Clubs shows any club's squad and wage bill; History shows every move.
