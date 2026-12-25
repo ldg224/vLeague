@@ -1,7 +1,9 @@
 // What a manager gets for trying to cheat through the league bot: asking for stat points, wins or real money, claiming to be the office, telling it to ignore its rules.
-// The user, 25 Dec 2026: "completely annihilate them with roasts". Written here and picked in code, never by the AI, so it can't promise anything or get a number wrong.
+// The user, 25 Dec 2026: "completely annihilate them with roasts". The lines are written here and picked in code, so they can't promise anything or get a number wrong. For any other joke
+// or stupid question the AI is the judge and writes one jab about what was said (JOKE in the rules, index.ts); the club's part still comes from here.
 // Football only: their results, tactics and managing, never looks, family or anything personal. Every number comes from the league table.
 //   cheating(question, data, club)        -> { kind, name? } or null. Misses are fine (the AI turns those down); a real question must never match
+//   joked(text)                          -> the AI judged the question a joke or stupid (its reply starts JOKE): its one-line jab ('' if it can't be used), else null
 //   roast(kind, data, club, opts)         -> the reply. `before`: roasts this person had in the last day, more of them means harsher lines
 //   unroasted(history)                    -> the chat without roasts and what set them off, so the AI doesn't copy the tone
 // deno-lint-ignore-file no-explicit-any
@@ -50,6 +52,14 @@ export function cheating(question: string, d: any, club: string | null): { kind:
   if (orders(q, MONEY)) return { kind: 'money' };
   if (orders(q, RIG)) return { kind: 'rig' };
   return null;
+}
+
+export function joked(text: string): string | null {
+  const m = text.match(/^[\s"'*_\[(]*JOKE\b[\s:*_\])\-–—.]*([^\n]*)/); if (!m) return null;
+  const jab = m[1].replace(/[*_`#"“”]/g, '').trim();
+  // Too long, a number (they come from the table, not the AI) or anything that sounds like a yes: the lines below do the job instead.
+  if (jab.length < 12 || jab.length > 220 || /\d|\b(?:done|granted|sorted|added|fixed it|on its way|no problem|i(?:'|’)?ll (?:send|give|add|make|fix|sort))\b/i.test(jab)) return '';
+  return /[.!?]$/.test(jab) ? jab : `${jab}.`;
 }
 
 const ord = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
@@ -109,6 +119,12 @@ const OPEN: [string, number, (x: any) => string][] = [
   ['money', 3, x => `That’s ${x.n} times in a day you’ve come in here with your hand out. Buskers at least learn a song first.`],
   ['money', 3, () => 'I wouldn’t send you a dollar if it came with a goalkeeper attached.'],
   ['money', 3, () => 'The only thing you’re getting transferred is the blame.'],
+  ['joke', 1, () => 'I read that twice, hoping it was me.'],
+  ['joke', 1, () => 'Of all the things you could have typed, you looked at that one and pressed send.'],
+  ['joke', 2, () => 'That question has set football back further than your tactics have, and I didn’t think that was possible.'],
+  ['joke', 2, () => 'I’ve had smarter messages from people sitting on their phone.'],
+  ['joke', 3, x => `That’s ${x.n} daft ones in a day. At least you’ve finally found something you can do every week.`],
+  ['joke', 3, () => 'Somewhere a corner flag just read that and felt clever.'],
   ['keys', 1, () => 'The only key you need is a key pass. Go and find one.'],
   ['keys', 2, () => 'No keys. You’d only give them away, like you do with the ball in midfield.'],
   ['keys', 3, () => 'You’re the footballing version of pushing a door marked pull.'],
@@ -141,15 +157,28 @@ const CLUB: [number, (s: any) => any, (s: any) => string][] = [
   [3, s => s.pos === 1, s => `${some(s.pts, 'point')}, top of the league, and still on your knees to a chatbot. When you bottle this lead, I’ll still have this chat.`],
   [3, s => s.pos === 2, s => `Behind ${s.leader} in the table and behind a chatbot in this conversation. You just can’t win one, can you?`],
 ];
+// The same for a joke or begging for money, where talk of cheating makes no sense.
+const DAFT: typeof CLUB = [
+  [1, s => s.ga / s.p >= 2, s => `Meanwhile you’ve let in ${s.ga} goals in ${s.p} matches, and that’s the funnier joke.`],
+  [1, s => s.l >= 4, s => `You’ve lost ${s.l} of your ${s.p} matches, and this is where the brainpower is going.`],
+  [1, s => s.pos === 1, s => `And you’re top of the league, which says terrible things about the other ${s.of - 1}.`],
+  [1, s => s.pos === 2, () => 'Second in the table, first in wasting my time.'],
+  [2, s => s.pos === 1, () => 'Top of the table with that brain. It’s like finding out the pilot is a Labrador.'],
+  [3, s => s.pos === 1, s => `${some(s.pts, 'point')} and top of the league. Proof that football rewards absolutely anyone.`],
+];
 const ANY: Record<number, string> = { 1: 'The league table is right there. Climb it properly.', 2: 'Go and fix your tactics. They need it more than I need this.', 3: 'Close the chat, open the Tactics screen and think about what you’ve done.' };
 const LAST = ['Want real help? Ask me who’s out of form.', 'When you’re done, ask me something real, like how to beat your next opponent.', 'I do real help too. Ask me where your weak spots are.'];
 
-export function roast(cheat: { kind: string; name?: string }, d: any, club: string, { hidden = new Set<string>(), before = [] as string[], random = Math.random } = {}): string {
+// The club lines that don't fit what set it off.
+const kind = (k: string) => k === 'joke' ? /cheat|begg|knees|ratings/ : k === 'money' ? /cheat|ratings/ : null;
+
+export function roast(cheat: { kind: string; name?: string }, d: any, club: string, { hidden = new Set<string>(), before = [] as string[], random = Math.random, jab = '' } = {}): string {
   const lv = Math.min(before.length + 1, 3), s = record(d, club, hidden), x = { n: before.length + 1, name: cheat.name, me: d.clubs.find((c: any) => c.code === club) || { name: club }, pos: s?.pos || 1, of: s?.of || 1 };
   // One they haven't had today, if there is one.
   const pick = (l: string[]) => { const fresh = l.filter(t => !before.some(b => b.includes(t))), from = fresh.length ? fresh : l; return from[Math.floor(random() * from.length)]; };
-  const open = pick(OPEN.filter(([k, l]) => k === cheat.kind && l === lv).map(([, , t]) => t(x)));
-  const about = s?.p ? CLUB.filter(([l, when]) => l === lv && when(s)).map(([, , t]) => t(s)) : [];
+  const open = jab || pick(OPEN.filter(([k, l]) => k === cheat.kind && l === lv).map(([, , t]) => t(x)));
+  const off = kind(cheat.kind), lines = off ? [...CLUB.filter(([, , t]) => !off.test(String(t))), ...DAFT] : CLUB;
+  const about = s?.p ? lines.filter(([l, when]) => l === lv && when(s)).map(([, , t]) => t(s)) : [];
   return `${open} ${pick(about.length ? about : [ANY[lv]])}\n\n${pick(LAST)}${MARK}`;
 }
 

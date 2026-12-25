@@ -10,7 +10,7 @@ Headlines: matches kick off at the published time, and short line-ups play short
 - If you open a match page early, the pre-match show starts by itself.
 - Pick 7 to 10 players and your club plays with those players. Empty spots are only filled when you pick fewer than 7. Someone always goes in goal, and a suspended player's spot is still filled (B-67).
 - Stakes picks close 3 minutes before kick-off.
-- Ask the league bot for real money and it roasts you. It also catches more ways of asking for free wins.
+- The league bot can tell when a question is a joke or just stupid, and roasts you for what you typed. Real questions still get real answers.
 ### Fixed
 - Goal, own goal and missed penalty icons no longer cover each other on the line-up or the momentum graph (B-70).
 
