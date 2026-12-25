@@ -48,6 +48,9 @@ makes invites and password resets work.
 | `matches` (storage bucket) | Full match files `<fixture id>.json.gz` (0.14): private; readable by anyone only once the match has kicked off, by the office any time | See left | League office |
 | `email_log` | Every reminder email sent (account, kind, key), so none is sent twice | League office | Nobody directly; only `send-reminders` |
 
+**When a match opens (S-61, `0151_pregame.sql`):** `match_on_air()` opens a match's result and file 150 seconds before kick-off, for the pre-match show (keep in step with `PREGAME` in
+`js/dashboard-data.js`). Stakes must close before that, so `stakes_settings.lock_minutes` can't go below 3. `stakes_match_over()` is still an hour after kick-off.
+
 `clubs.setup_at` is empty until the club's manager has sent "Set up your club" (setup.html). Every manager, the
 office's own club included, is taken there at sign-in while it's empty, and never again once it's sent, until the
 office presses "Set up again" (Editor → Clubs), which empties it and starts the process again.

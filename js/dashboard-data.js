@@ -100,28 +100,33 @@ export function kickoff(fx) {
 
 const liveMs = s => (s.live_minutes || 10) * 60000;
 
-// upcoming | live | ft | awaiting (kicked off, no result yet) | tba | postponed
+// S-61: the pre-match show runs before the published time, so the football kicks off on it. When a match goes on air: its kick-off less the show.
+// The database opens a match's result and file PREGAME seconds before kick-off (0151_pregame.sql) and closes its bets before that: KEEP IN STEP.
+export const PREGAME = 150;
+export const onAir = (fx, s) => { const k = kickoff(fx); return k && new Date(+k - PREGAME * liveMs(s) / 3600); };
+
+// upcoming | live (from the pre-match show on) | ft | awaiting (kicked off, no result yet) | tba | postponed
 export function status(fx, s, now = new Date()) {
   if (fx.postponed) return 'postponed';
   const k = kickoff(fx);
   if (!k) return 'tba';
-  if (now < k) return 'upcoming';
+  if (now < k && !(fx.result?.duration_t && now >= onAir(fx, s))) return 'upcoming';
   if (!fx.result) return 'awaiting';
-  if (now - k < (fx.result.duration_t ? warp(fx, s).B * 1000 : liveMs(s))) return 'live';   // live until its full-time show ends (B-37)
+  if (now - (fx.result.duration_t ? onAir(fx, s) : k) < (fx.result.duration_t ? warp(fx, s).B * 1000 : liveMs(s))) return 'live';   // live until its full-time show ends (B-37)
   return 'ft';
 }
 
-// A live match fills a one-hour slot (S-34): 45 minutes of football and 15 of matchday show. The football runs at one steady rate whatever the
-// result, so the speed gives nothing away. The show holds the match clock still: the pre-match show, half-time and a restart after each goal, with what
-// is left of the 15 minutes going to the full-time show. Seconds are for a 60-minute slot, and scale with it. KEEP live_minutes IN STEP with stakes_match_over.
+// A live match fills a one-hour slot from kick-off (S-34): 45 minutes of football and 15 of matchday show, with the pre-match show just before it (S-61). The football runs at one steady rate whatever the
+// result, so the speed gives nothing away. The show holds the match clock still: the pre-match show, half-time, a restart after each goal and
+// the full-time show. Seconds are for a 60-minute slot, and scale with it. KEEP live_minutes IN STEP with stakes_match_over.
 // end: the full-time show (B-37): the full stats, the player of the match, both teams' next games and goodbye, once each; then it's full time.
 // endMin is still kept back when sharing the spare time between the goal restarts, so a match with many goals stays inside the hour.
-const SHOW = { football: 2700, pre: 150, half: 120, restart: 40, restartAfter: 22, endMin: 120, end: 66 };
+const SHOW = { football: 2700, pre: PREGAME, half: 120, restart: 40, restartAfter: 22, endMin: 120, end: 66 };
 function warp(fx, s) {
   const goals = fx.result.goals || [], key = (s.live_minutes || 10) + ':' + fx.result.duration_t + ':' + goals.length;
   if (fx._warp?.key === key) return fx._warp;
   const periods = fx.result.periods || [], t0 = periods.length ? periods[0].start_t : 0, t1 = fx.result.duration_t, B = (s.live_minutes || 10) * 60, k = B / 3600;
-  const r = (t1 - t0) / (SHOW.football * k) || 1, spare = (3600 - SHOW.football - SHOW.pre - SHOW.half - SHOW.endMin) * k;
+  const r = (t1 - t0) / (SHOW.football * k) || 1, spare = (3600 - SHOW.football - SHOW.half - SHOW.endMin) * k;
   const restart = goals.length ? Math.min(SHOW.restart * k, spare / goals.length) : 0;
   const endOfPeriod = t => periods.find(p => p.end_t >= t)?.end_t ?? t1;
   const holds = [{ t: t0, d: SHOW.pre * k, kind: 'pre' }];
@@ -135,21 +140,21 @@ function warp(fx, s) {
   for (const h of holds) { run(h.t); segs.push({ s0: h.t, s1: h.t, w0: w, w1: w + h.d, r: 0, hold: h }); w += h.d; }
   run(t1);
   segs.push({ s0: t1, s1: t1, w0: w, w1: w + SHOW.end * k, r: 0, hold: { kind: 'end' } });
-  return fx._warp = { key, B: w + SHOW.end * k, r, segs };   // B: how long this match is live (under the hour; Stakes still waits the full hour, which is after it)
+  return fx._warp = { key, B: w + SHOW.end * k, r, segs };   // B: how long this match is on air, the pre-match show included. It ends inside the hour after kick-off, which is what Stakes waits for
 }
-const liveSeg = (W, fx, now) => {
-  const w = Math.min(W.B, Math.max(0, (now - kickoff(fx)) / 1000));
+const liveSeg = (W, fx, s, now) => {
+  const w = Math.min(W.B, Math.max(0, (now - onAir(fx, s)) / 1000));
   return { w, g: W.segs.find(g => w <= g.w1) || W.segs[W.segs.length - 1] };
 };
 // Seconds into the live window -> match-file time.
 export function liveSimTime(fx, s, now = new Date()) {
-  const { w, g } = liveSeg(warp(fx, s), fx, now);
+  const { w, g } = liveSeg(warp(fx, s), fx, s, now);
   return g.s0 + (w - g.w0) * g.r;
 }
 // What the show is doing right now, or null while the football is on: { kind: 'pre' | 'half' | 'goal' | 'end', local (seconds in), dur, goal }.
 export function liveShow(fx, s, now = new Date()) {
   if (status(fx, s, now) !== 'live') return null;
-  const { w, g } = liveSeg(warp(fx, s), fx, now);
+  const { w, g } = liveSeg(warp(fx, s), fx, s, now);
   return g.hold ? { ...g.hold, local: w - g.w0, dur: g.w1 - g.w0 } : null;
 }
 // How fast the picture runs to stay with the football (someone who has rewound watches the football without the show).
@@ -212,6 +217,9 @@ export function shownGoals(fx, s, now = new Date()) {
   const t = st === 'live' ? liveSimTime(fx, s, now) : Infinity;
   return (fx.result.goals || []).filter(g => g.t <= t);
 }
+
+// What a live match's tag says: LIVE 67′, or just LIVE until it kicks off.
+export const liveTag = (fx, s, now = new Date()) => (liveShow(fx, s, now)?.kind === 'pre' ? 'LIVE' : `LIVE ${liveMinute(fx, s, now) ?? ''}′`);
 
 // Match minute while live, e.g. 67.
 export function liveMinute(fx, s, now = new Date()) {

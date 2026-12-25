@@ -44,12 +44,12 @@ function facts(fx, ctx) {
 }
 
 // The XI as played: who stood in which slot, and the formation those slots make.
-function xiOf(fx, ctx, code, F = {}) {
+function xiOf(fx, ctx, code, F = {}, picked = null) {
   const src = (ctx.live && ctx.file
     ? ctx.file.players.filter(p => p.team === code).map(p => ({ id: p.id, slot: p.slot, name: p.name }))
     : Object.entries(fx.result?.players || {}).filter(([, p]) => p.team === code).map(([id, p]) => ({ id, slot: p.slot, name: p.name }))).filter(p => F[p.id]?.on == null);   // the XI that started
   const slots = new Set(src.map(p => p.slot));
-  const formation = formationFromSlots(slots) || DEFAULT_FORMATION;
+  const formation = formationFromSlots(slots, picked) || DEFAULT_FORMATION;
   return { formation, list: src.filter(p => FORMATIONS[formation][p.slot]) };
 }
 
@@ -58,7 +58,7 @@ const numberOf = (p, id) => (p?.number != null && p.number !== '' ? p.number : S
 const tone = r => (r >= 7 ? 'hi' : r >= 5 ? 'lo' : 'bad');   // green from 7.0, orange from 5.0, red below 5.0 (as FotMob)
 
 function side(fx, L, ctx, F, star, which) {
-  const code = fx[which], xi = xiOf(fx, ctx, code, F), sheet = L?.[which]?.sheet, team = ctx.team(code), colour = ctx.club(code)?.colour || team.colour;
+  const code = fx[which], sheet = L?.[which]?.sheet, xi = xiOf(fx, ctx, code, F, sheet?.formation), team = ctx.team(code), colour = ctx.club(code)?.colour || team.colour;
   const byId = new Map((ctx.season.players || []).map(p => [String(p.id), p]));
   const slots = FORMATIONS[xi.formation], it = sheet ? sheetItem(sheet, fx.result ? fx.result.items?.[code] || [] : null) : null;   // S-53: only an item that played
   const html = xi.list.map(({ id, slot, name }) => {
@@ -74,10 +74,9 @@ function side(fx, L, ctx, F, star, which) {
     }
     if (ctx.view === 'rating') {   // this match: its goals, assists, missed penalties and cards go with its ratings
       if (f.a) marks += `<span class="ml-m is-a">${assistMark(f.a)}</span>`;
-      if (f.g) marks += `<span class="ml-m is-g">${goalMark(f.g)}</span>`;
-      if (f.og) marks += `<span class="ml-m is-g${f.g ? ' is-up' : ''}">${redBallMark('Own goal', f.og)}</span>`;
-      if (f.pm) marks += `<span class="ml-m is-g${f.g || f.og ? ' is-up' : ''}">${penMissMark(f.pm)}</span>`;
-      if (f.ps) marks += `<span class="ml-m is-g">${penSaveMark(f.ps)}</span>`;   // B-58: a keeper scores no goals, so his glove takes the goal's place
+      // B-70: goals, own goals, penalties missed and (a keeper's, B-58) penalties saved share one corner, side by side, so none covers another or the rating.
+      const balls = [f.g && goalMark(f.g), f.ps && penSaveMark(f.ps), f.og && redBallMark('Own goal', f.og), f.pm && penMissMark(f.pm)].filter(Boolean);
+      if (balls.length) marks += `<span class="ml-m is-g">${balls.join('')}</span>`;
       if (f.rc || f.yc) marks += `<span class="ml-off">${f.rc && f.off ? `<em>${esc(f.off)}′</em>` : ''}${cardMark(f.rc ? 'red' : 'yellow')}</span>`;
       else if (f.so != null) marks += `<span class="ml-off"><em>${esc(f.so)}′</em>${subMark(false)}</span>`;
     } else if (ctx.view === 'ratings' && p?.offense != null) marks += ratingBadges(p);   // S-36

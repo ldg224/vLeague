@@ -487,7 +487,7 @@ async function start({ me, club, season, main }) {
         const n = (key, own) => goals.filter(e => String(e[key]) === p.id && Boolean(e.own_goal) === own).length;
         const at = spots[p.slot] || { x: 50, y: 50 }, g = n('scorer', false), og = n('scorer', true), a = n('assist', false), to = going.get(p.id), told = p.told && TOLD.find(x => x[0] === p.told);
         return `<li class="ml-p" style="--x:${at.x.toFixed(1)};--y:${at.y.toFixed(1)}"><button type="button" data-k="p${p.id}" data-player="${p.id}"><span class="ml-av">${face(p.id, p.gk)}<b class="ml-r" hidden></b>${
-          to ? `<span class="lv-mk">${subMark(false)}</span>` : p.y ? `<span class="lv-mk">${cardMark('yellow')}</span>` : ''}${a ? `<span class="ml-m is-a">${assistMark(a)}</span>` : ''}${g ? `<span class="ml-m is-g">${goalMark(g)}</span>` : og ? `<span class="ml-m is-g">${redBallMark('Own goal', og)}</span>` : ''}</span>
+          to ? `<span class="lv-mk">${subMark(false)}</span>` : p.y ? `<span class="lv-mk">${cardMark('yellow')}</span>` : ''}${a ? `<span class="ml-m is-a">${assistMark(a)}</span>` : ''}${g || og ? `<span class="ml-m is-g">${g ? goalMark(g) : ''}${og ? redBallMark('Own goal', og) : ''}</span>` : ''}</span>
           <span class="ml-n">${nameTag('', player.get(p.id)?.number, name(p.id))}</span><span class="lv-en" role="img"><i></i></span>${to ? `<small>Off for ${esc(surname(to))}</small>` : told ? `<small>${told[1]}</small>` : ''}</button></li>`;
       };
       return `<div class="lv-pit">${PITCH_V}<ul class="ml-xi">${s.players.filter(p => p.on).sort((x, y) => rank(x) - rank(y)).map(one).join('')}</ul></div>

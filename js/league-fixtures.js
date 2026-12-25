@@ -17,7 +17,7 @@
 // (no red cards, no result letters, no winner); opening the match reveals it.
 import { tag } from './preseason.js';
 import { showOrder, groupFriendlies, FRIENDLIES } from './roster.js';
-import { status, kickoff, shownScore, liveMinute, liveState, byKickoff, matchUrl, activeWeek, sideText, varPending, VAR_CHIP } from './dashboard-data.js';
+import { status, kickoff, shownScore, liveTag, liveState, byKickoff, matchUrl, activeWeek, sideText, varPending, VAR_CHIP } from './dashboard-data.js';
 import { addDays, mondayOf } from './roster.js';
 import { accentFor, isHex } from './club-colour.js';
 import { cupTag, activeCup, EMBLEM } from './summer-cup.js';
@@ -108,7 +108,7 @@ const ghost = (code, side, ctx) => {
 export function rowHtml(fx, season, ctx, opts = {}) {
   const { now } = ctx, st = status(fx, season, now), k = kickoff(fx), hid = ctx.hidden?.has(fx.id) && (st === 'live' || st === 'ft');
   const live = st === 'live' && !hid ? liveState(fx, season, now) : null;
-  const tag = st === 'live' ? `<span class="fx-tag is-live">${hid ? 'LIVE' : `LIVE ${liveMinute(fx, season, now) ?? ''}′`}</span>`
+  const tag = st === 'live' ? `<span class="fx-tag is-live">${hid ? 'LIVE' : liveTag(fx, season, now)}</span>`
     : st === 'ft' ? `<span class="fx-tag"${fx.result?.pens && !hid ? ` title="${fx.result.pens.home}-${fx.result.pens.away} on penalties"` : ''}>${hid ? 'FT' : fx.result?.pens ? 'Pens' : fx.result?.extra_time ? 'AET' : 'FT'}</span>`
       : st === 'postponed' ? '<span class="fx-tag is-off" title="Postponed">PPD</span>'
         : st === 'awaiting' ? '<span class="fx-tag">Soon</span>' : '<span class="fx-tag"></span>';

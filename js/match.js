@@ -11,7 +11,7 @@ import { chrome, esc, clubs, crestUrl } from './member.js';
 import { currentUser, myProfile } from './auth.js';
 import { paintClub, startSilk, styleCards } from './shell.js';
 import { mountSubFrame } from './frame.js';
-import { loadSeason, kickoff, status, shownScore, shownGoals, liveMinute, liveShow, liveState, liveSimTime, finished, matchUrl, varPending, VAR_CHIP } from './dashboard-data.js';
+import { loadSeason, kickoff, status, shownScore, shownGoals, liveMinute, liveShow, liveState, liveSimTime, onAir, finished, matchUrl, varPending, VAR_CHIP } from './dashboard-data.js';
 import { countedFixtures, totals } from './season-stats.js';
 import { demoMatchSeason } from './demo-match.js';
 import { crest, teamOf, nameOf, fullNameOf, useClubs, time } from './places.js';
@@ -177,7 +177,7 @@ function start() {
       // S-52: a knockout decided after extra time or on penalties says so under the score once it is over.
       const done = fx.result.pens ? `${fx.result.pens.home}-${fx.result.pens.away} on penalties` : fx.result.extra_time ? 'After extra time' : 'Full time';
       return `${reds('home') || reds('away') ? `<span class="mh-redrow">${mark(reds('home'))}${mark(reds('away'))}</span>` : ''}<strong class="mh-score${live ? ' is-live' : ''}"><b>${sc.home}</b><i>–</i><b>${sc.away}</b></strong>${live && varPending(fx, season, now) ? `<span class="mh-var">${VAR_CHIP} Checking a goal</span>` : ''}
-        <span class="mh-sub${live ? ' is-live' : ''}">${live ? ({ pre: 'Pre-match', half: 'Half-time', end: 'Full time' }[liveShow(fx, season, now)?.kind] || `LIVE ${liveMinute(fx, season, now) ?? ''}′`) : done}</span>`;
+        <span class="mh-sub${live ? ' is-live' : ''}">${live ? ({ pre: `Kick-off in <span data-until="${+kickoff(fx)}">${countdown(kickoff(fx) - now)}</span>`, half: 'Half-time', end: 'Full time' }[liveShow(fx, season, now)?.kind] || `LIVE ${liveMinute(fx, season, now) ?? ''}′`) : done}</span>`;
     }
     if (st === 'postponed') return '<strong class="mh-ko">Postponed</strong>';
     const k = kickoff(fx);
@@ -383,10 +383,19 @@ function start() {
     draw();
   });
   // The countdown ticks in place; the page redraws (quietly) only when the match changes state (kick-off, live, full time) or a live score moves.
-  const key = () => { const s = state(); return JSON.stringify([s.st, s.hid, s.played && !s.hid ? shownScore(fx, season, s.now) : null, s.st === 'live' ? liveMinute(fx, season, s.now) : null, s.st === 'live' ? varPending(fx, season, s.now) : null]); };
-  let last = key();
+  const key = () => { const s = state(); return JSON.stringify([s.st, s.hid, s.played && !s.hid ? shownScore(fx, season, s.now) : null, s.st === 'live' ? [liveShow(fx, season, s.now)?.kind, liveMinute(fx, season, s.now)] : null, s.st === 'live' ? varPending(fx, season, s.now) : null]); };
+  let last = key(), asked = 0;
+  // S-61: a page opened before the match goes on air has no result yet. From then on it looks again every 15 seconds, so the pre-match show starts by itself.
+  const lookForResult = async () => {
+    const on = onAir(fx, season), now = Date.now();
+    if (tbc || preview || demo != null || fx.result || fx.postponed || !on || now < +on || now > +on + 3 * 3600e3 || now - asked < 15000) return;
+    asked = now;
+    const fresh = await loadSeason().catch(() => null), f = fresh?.fixtures.find(x => String(x.id) === String(fx.id));
+    if (f?.result) { season = fresh; fx = f; }
+  };
   setInterval(() => {
     if (document.hidden) return;
+    lookForResult();
     tickCountdown();
     const k = key();
     if (k !== last) { last = k; quietly(draw); }

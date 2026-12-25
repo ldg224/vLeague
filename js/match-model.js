@@ -14,6 +14,7 @@
 // While a match is live, `live` ({ score, frac, reds }, from liveState) turns this into an in-play chance: see "In play" below.
 // Everything is recomputed from the season as it stood before the match, so it moves as results, line-ups and form change.
 import { ladder, finished, kickoff } from './dashboard-data.js';
+import { leftEmpty } from './pitch.js';
 
 const SHRINK = 3;          // games' worth of league-average goals mixed into every club's scoring and conceding rates
 const RATING_POWER = 1.0;  // how strongly rating differences move expected goals (not yet tuned against real matches; see docs/PLAN.md)
@@ -36,6 +37,10 @@ export function startingXI(code, players, sheet) {
   const ids = Object.values(sheet?.lineup || {}).filter(Boolean);
   const picked = ids.map(id => byId.get(id)).filter(Boolean);
   if (picked.length >= 11) return { xi: picked.slice(0, 11), fromSheet: true };
+  if (leftEmpty(sheet?.formation, sheet?.lineup).length) {   // B-67: seven or more picked, so the club plays short (with a keeper found if none was picked)
+    const best = mine.filter(p => p.position === 'GK').sort((a, b) => b.offense + b.defense - (a.offense + a.defense))[0];
+    return { xi: sheet.lineup.GK || !best || picked.includes(best) ? picked : [best, ...picked], fromSheet: true };
+  }
   const xi = [];
   for (const [pos, n] of Object.entries(SHAPE)) xi.push(...mine.filter(p => p.position === pos).sort((a, b) => b.offense + b.defense - (a.offense + a.defense)).slice(0, n));
   return { xi, fromSheet: false };
@@ -44,8 +49,9 @@ export function startingXI(code, players, sheet) {
 // Attack and defence ratings (1 to 10) for a club.
 export function squadRatings(code, players, sheet) {
   const { xi, fromSheet } = startingXI(code, players, sheet);
-  if (xi.length < 8) return { att: null, def: null, fromSheet: false, size: 0 };   // a half-drafted squad says nothing yet
-  return { att: wavg(xi, p => p.offense, ATT_W), def: wavg(xi, p => p.defense, DEF_W), fromSheet, size: xi.length };
+  if (xi.length < (fromSheet ? 7 : 8)) return { att: null, def: null, fromSheet: false, size: 0 };   // a half-drafted squad says nothing yet
+  const short = fromSheet ? 1 - 0.05 * Math.max(0, 11 - xi.length) : 1;   // every player missing takes 5% off both
+  return { att: wavg(xi, p => p.offense, ATT_W) * short, def: wavg(xi, p => p.defense, DEF_W) * short, fromSheet, size: xi.length };
 }
 
 // The league so far, before `fx`: goals per team per game, home bonus, each club's rates and form.

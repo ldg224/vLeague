@@ -3,6 +3,18 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.80.0 (25 Dec 2026)
+Headlines: matches kick off at the published time, and short line-ups play short
+### Changed
+- The football now starts at the published kick-off time. The warm-ups, line-ups, walk-out and anthem run in the 2 and a half minutes before it, with a countdown to kick-off in the corner (S-61).
+- If you open a match page early, the pre-match show starts by itself.
+- Pick 7 to 10 players and your club plays with those players. Empty spots are only filled when you pick fewer than 7. Someone always goes in goal, and a suspended player's spot is still filled (B-67).
+- Stakes picks close 3 minutes before kick-off.
+### Fixed
+- Goal, own goal and missed penalty icons no longer cover each other on the line-up or the momentum graph (B-70).
+
+Migration `0151_pregame.sql`. Edge Function `ask` updated.
+
 ## 1.79.3 (25 Dec 2026)
 Headlines: try to cheat the league bot and it will roast you
 ### Added

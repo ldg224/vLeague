@@ -17,6 +17,7 @@ import { onColour } from './club-colour.js';
 import { portrait } from './portrait.js';
 import { plink } from './player-link.js';
 
+const MARK_GAP = 7;   // % of the chart's width one mark takes up on a phone
 const W = 640, H = 170, MID = 85;   // the chart's own coordinates
 
 const periodsOf = file => file.periods || [];
@@ -51,11 +52,15 @@ function momentum(fx, file, ctx) {
     const pts = net.slice(0, last + 1).map((v, i) => `${x(i * step).toFixed(1)},${(MID - sign * Math.max(0, sign * v) / peak * up).toFixed(1)}`);
     return `M${x(0).toFixed(1)},${MID} L${pts.join(' L')} L${x(last * step).toFixed(1)},${MID} Z`;
   };
-  const marks = [];
+  const marks = [], lanes = { true: [], false: [] };   // B-70: each side's rows of marks, from the edge towards the middle, and where the last mark in each row stands
   for (const e of file.events) {
     if (e.t > ctx.horizon || (e.type !== 'goal' && !(e.type === 'card' && e.card !== 'yellow')) || (e.counts_at ?? e.t) > ctx.horizon) continue;   // goals and red cards only, as FotMob
     const top = e.team === fx.home;   // B-51: a goal's team is the side it counts for, own goals included (the engine records an own goal under the team that benefits)
-    const at = `left:${(x(e.t) / W * 100).toFixed(2)}%;top:${(top ? (e.type === 'goal' ? 13 : 38) : H - (e.type === 'goal' ? 13 : 38)).toFixed(0)}px`;   // the same chips as the lineup and the events (js/match-marks.js)
+    const pos = x(e.t) / W * 100, rows = lanes[top];
+    let row = e.type === 'goal' ? 0 : 1;
+    while (rows[row] != null && pos - rows[row] < MARK_GAP && row < 2) row++;   // too close to the mark before it: down a row instead of on top of it
+    rows[row] = pos;
+    const deep = 13 + row * 24, at = `left:${pos.toFixed(2)}%;top:${top ? deep : H - deep}px`;   // the same chips as the lineup and the events (js/match-marks.js)
     marks.push(`<span class="mo-mk" style="${at}">${e.type === 'goal' ? (e.own_goal ? redBallMark('Own goal') : goalMark()) : cardMark('red')}</span>`);
   }
   const ht = periodsOf(file)[0]?.end_t, htX = ht ? x(ht) : W / 2;

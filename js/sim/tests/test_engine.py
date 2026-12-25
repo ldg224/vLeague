@@ -43,6 +43,32 @@ class Cards(unittest.TestCase):
         self.assertLess(m._booking_chance(o, False, False), first * 0.5)
 
 
+class ShortSide(unittest.TestCase):
+    """B-67: the slots a manager left empty are played without; the keeper's never is, and never fewer than seven play."""
+
+    def build(self, empty):
+        league = synthetic_league()
+        for i, pos in enumerate(('DEF', 'MID', 'FWD', 'FWD')):
+            league['players'][f'9{i}'] = {'id': f'9{i}', 'name': f'Bench {i}', 'team': 'AAA', 'position': pos, 'offense': 5, 'defense': 5}
+        league['tactics']['AAA'] = {'formation': '4-3-3', 'empty': empty}
+        return league, teams.build_team(league, 'AAA')
+
+    def test_empty_slots_stay_empty(self):
+        _, t = self.build(['ST', 'LW'])
+        self.assertEqual(len(t.players), 9)
+        self.assertFalse({'ST', 'LW'} & {p.slot for p in t.players})
+
+    def test_the_goal_is_never_empty_and_seven_is_the_fewest(self):
+        self.assertIn('GK', {p.slot for p in self.build(['GK', 'ST'])[1].players})
+        self.assertEqual(len(self.build(['ST', 'LW', 'RW', 'LB', 'RB'])[1].players), 11)
+
+    def test_a_short_side_plays_a_valid_match(self):
+        league, _ = self.build(['ST'])
+        data = simulate(league, 'AAA', 'BBB', seed=3)
+        self.assertTrue(validate(data)['ok'], validate(data)['problems'][:3])
+        self.assertEqual(sum(p['team'] == 'AAA' for p in data['players']), 10)
+
+
 class KeeperSentOff(unittest.TestCase):
     """When the keeper is sent off, a keeper on the bench comes on for the lowest-rated outfield player (25 Nov 2026)."""
 

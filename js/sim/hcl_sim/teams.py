@@ -58,9 +58,12 @@ def build_team(league, code):
 
     # Optional manager choices: XI by slot, set-piece takers and captain (player ids).
     chosen = tac.pop('lineup', None) or {}
+    empty = tac.pop('empty', None) or ()
+    if len(set(tactics.FORMATIONS[formation]) - set(empty)) < 7:
+        empty = ()   # never fewer than seven
     takers = {kind: str(tac.pop(key)) for kind, key in (('penalty', 'penalties'), ('free_kick', 'freekicks'), ('corner', 'corners')) if tac.get(key)}
     captain = str(tac.pop('captain', '') or '')
-    lineup = tactics.assign_lineup(players, formation, chosen if isinstance(chosen, dict) else None)
+    lineup = tactics.assign_lineup(players, formation, chosen if isinstance(chosen, dict) else None, empty)
     starters = []
     for p, slot in lineup:
         p.slot = slot

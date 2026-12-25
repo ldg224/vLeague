@@ -8,7 +8,7 @@ import { safeColour, onColour } from './ui.js';
 import { possPair } from '../possession.js';
 
 const TAU = Math.PI * 2;
-const PRE = [['warmup', 20], ['home', 22], ['away', 22], ['walkout', 25], ['anthem', 36], ['handshake', 15], ['ready', 10]];   // seconds of the 150 before kick-off
+const PRE = [['warmup', 20], ['home', 22], ['away', 22], ['walkout', 25], ['anthem', 36], ['handshake', 15], ['ready', 10]];   // seconds of the 150 (PREGAME) before kick-off
 
 function fade(r, local, dur, len = 0.45) {
   const a = Math.max(1 - clamp(local / len, 0, 1), seg01(local, dur - len, dur));
@@ -66,7 +66,7 @@ function warmup(r, local, dur, t0) {
   const cam = makeCam(52.5 + 26 * Math.sin(local * 0.09), 34, 56, 28, 40);
   pitchScene(r, cam, sides, pos, local, { ball });
   r.bug(t0);
-  tag(r, 'WARM-UPS', `${r.home.code} V ${r.away.code}  ·  KICK-OFF SOON`, seg01(local, 0.4, 1));
+  tag(r, 'WARM-UPS', `${r.home.code} V ${r.away.code}`, seg01(local, 0.4, 1));
 }
 
 // A player's face and shoulders, in his kit's colour.
@@ -202,6 +202,14 @@ function ready(r, local, dur, t0) {
   tag(r, 'KICK-OFF', r.look().big.toUpperCase(), seg01(local, 0.4, 1));
   const a = 1 - clamp(local / 0.4, 0, 1);
   if (a > 0) { r.c.fillStyle = `rgba(0,0,0,${a})`; r.c.fillRect(0, 0, W, H); }
+}
+
+// S-61: the time left to kick-off, in the bottom right corner through the whole pre-match show.
+function kickClock(r, show) {
+  const w = 330, h = 54, x = W - 112 - w, y = H - 74;   // left of the league crest
+  r.pill(x, y, w, h, 'rgba(6,26,56,0.88)', 10);
+  r.text('KICK-OFF IN', x + 24, y + 37, { size: 24, weight: 800, colour: 'rgba(255,255,255,.75)', spacing: 2 });
+  r.text(mmss(show.dur - show.local), x + w - 24, y + 38, { size: 30, weight: 900, align: 'right' });
 }
 
 function preMatch(r, show, t0) {
@@ -353,7 +361,7 @@ function bye(r, u, d) {
 }
 
 export function drawShow(r, show, t) {
-  if (show.kind === 'pre') preMatch(r, show, r.t0);
+  if (show.kind === 'pre') { preMatch(r, show, r.t0); kickClock(r, show); }
   else if (show.kind === 'half') halfTime(r, show);
   else if (show.kind === 'goal') restart(r, show, t);
   else fullTime(r, show);

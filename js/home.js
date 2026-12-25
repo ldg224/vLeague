@@ -10,7 +10,7 @@ import { clubs, esc, crestUrl } from './member.js';
 import { db } from './auth.js';
 import { whatsNew } from './whats-new.js';
 import {
-  kickoff, status, shownScore, liveMinute, ladder, finished, byKickoff, matchUrl, logoUrl, sameDay,
+  kickoff, status, shownScore, liveTag, ladder, finished, byKickoff, matchUrl, logoUrl, sameDay,
 } from './dashboard-data.js';
 
 const ctx = await enterPlace('home');
@@ -69,7 +69,7 @@ function matchCard(s, code, now) {
   const side = c => `<div class="hm-side${c === code ? ' us' : ''}">${crest(c, 'hm-crest')}<b>${esc(nameOf(c))}</b></div>`;
   let mid, foot = '';
   if (st === 'live') {
-    mid = `<span class="hm-live">LIVE ${liveMinute(fx, s, now) ?? ''}′</span>${spoilerHidden(fx, s, now)
+    mid = `<span class="hm-live">${liveTag(fx, s, now)}</span>${spoilerHidden(fx, s, now)
       ? `<button class="hm-show" type="button" data-reveal="${esc(fx.id)}">Show score</button>`
       : `<strong class="hm-score">${sc.home}<i>–</i>${sc.away}</strong>`}`;
     foot = `<a class="btn" href="${esc(matchUrl(fx))}" data-opens="${esc(fx.id)}">Watch live</a>`;

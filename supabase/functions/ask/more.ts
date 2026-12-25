@@ -32,7 +32,8 @@ HOW THE TACTICS WORK (Office and match engine; each has five steps, named on the
 - Late in a match a losing side automatically pushes up and speeds up, and a side protecting a lead drops off.
 - Ready-made styles: Balanced, Possession, High press, Counter, Park the bus. HINT you may give: in this engine, brave set-ups tend to do better than cautious ones, and sitting deep is rarely the cure for conceding. How set-ups perform is something the office keeps to itself.
 HOW THE LEAGUE WORKS
-- Team sheets are picked and submitted on the Club page, and lock before kick-off (usually an hour). No sheet submitted means a random XI.
+- Team sheets are picked and submitted on the Club page, and lock before kick-off (usually an hour). No sheet submitted means a random XI. A sheet with 7 to 10 players picked plays with just those (a goalkeeper is always found); with fewer than 7 the empty spots are filled automatically.
+- Matches kick off at the published time. The pre-match show (warm-ups, line-ups, anthem) runs in the two and a half minutes before it. Stakes picks close 3 minutes before kick-off.
 - A red card or two yellows bans a player from his next match, and the ban follows him if he moves. Friendlies give no bans and none are served in them.
 - One item per match. Items and Boosted Captains can't be used in friendlies. A Boosted Captain gives the captain +1 offense and defense and teammates -0.5.
 - Signings, releases and trades are made in the Office. The Market there is free agents only; a player at another club needs a trade. Trades go through only while the transfer window is open. Released players can't be signed back. Four releases a season are free, then each costs 10% of the player's wage on the bill.

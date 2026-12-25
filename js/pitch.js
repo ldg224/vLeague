@@ -6,7 +6,7 @@
 //   autoLineup(formation, squad)  -> the best XI for a formation { slot: id }
 //   reshape(lineup, from, to, squad) -> the XI in a new formation: same-named slots keep their player, the rest refilled
 //   customFormation(name)  -> the slots of a custom formation like '4-1-4-1' (S-30), or null; FORMATIONS[name] gives these too, for any valid name
-//   isFormation(name), customNames(), formationFromSlots(slotNames)
+//   isFormation(name), customNames(), formationFromSlots(slotNames, picked), leftEmpty(formation, lineup)
 //   spotsOf(formation, shape), nameShape(points), cleanShape(formation, shape)  -> a manager's own shape (S-49): spots dragged anywhere
 import { esc } from './member.js';
 import { portrait } from './portrait.js';
@@ -104,10 +104,21 @@ export function customNames() {
   return out.filter(n => customFormation(n) && !(n in BASE));
 }
 // The formation whose slots are exactly these (a played match only records who stood where).
-export function formationFromSlots(slotNames) {
+// B-67: a side that played short fills only some of a formation's slots: `picked`, the formation it chose, if they fit it, else the first that has them all.
+export function formationFromSlots(slotNames, picked = null) {
   const have = new Set(slotNames);
   const same = f => { const k = Object.keys(FORMATIONS[f]); return k.length === have.size && k.every(x => have.has(x)); };
-  return Object.keys(BASE).find(same) || customNames().find(same) || null;
+  const full = Object.keys(BASE).find(same) || customNames().find(same);
+  if (full || have.size < ENOUGH || have.size >= 11) return full || null;
+  const fits = f => Boolean(FORMATIONS[f]) && [...have].every(x => FORMATIONS[f][x]);
+  return [picked, ...Object.keys(BASE), ...customNames()].find(f => f && fits(f)) || null;
+}
+// B-67: how many players a manager has to pick for the XI to stand as it is. Fewer than this and the empty spots are filled automatically.
+export const ENOUGH = 7;
+// The slots a line-up plays without: those left empty once at least ENOUGH are picked. Somebody always goes in goal, so never the keeper's.
+export function leftEmpty(formation, lineup) {
+  const slots = Object.keys(FORMATIONS[formation] || {}), empty = slots.filter(s => lineup?.[s] == null || lineup[s] === '');
+  return slots.length - empty.length >= ENOUGH ? empty.filter(s => s !== 'GK') : [];
 }
 export const DEFAULT_FORMATION = '4-3-3';
 

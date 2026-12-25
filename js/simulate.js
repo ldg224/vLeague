@@ -9,7 +9,7 @@
 // Each club plays its week's locked team sheet (formation, tactics, XI, set-piece takers); a club with no locked sheet
 // gets the engine's own picks. Players suspended by a red card are left out. Finals use their round's locked sheets too (S-33).
 
-import { isFormation } from './pitch.js';
+import { isFormation, leftEmpty } from './pitch.js';
 import { penaltySaver } from './match-marks.js';
 
 const POSITIONS = ['GK', 'DEF', 'MID', 'FWD'];
@@ -109,6 +109,8 @@ function sheetTactics(sheet, available) {
   }
   if (t.formation && sheet.lineup && typeof sheet.lineup === 'object') {
     t.lineup = Object.fromEntries(Object.entries(sheet.lineup).filter(([, id]) => ok(id)).map(([slot, id]) => [slot, String(id)]));
+    const short = leftEmpty(t.formation, sheet.lineup);   // B-67: with 7 or more picked, a spot the manager left empty stays empty (a suspended or departed player's is still filled)
+    if (short.length) t.empty = short;
   }
   if (t.formation && sheet.shape && typeof sheet.shape === 'object') t.shape = sheet.shape;   // S-49: the manager's own shape (the engine checks it, tactics.shape_slots)
   for (const k of ['captain', 'penalties', 'freekicks', 'corners']) if (ok(sheet[k])) t[k] = String(sheet[k]);
@@ -184,7 +186,7 @@ export async function startTestMatch(c, clubs, { look = 'random', looks = [], ho
 
   // Two random squads of 16: made-up names and ratings, with a different overall strength each so the match isn't a coin flip.
   onStatus('Making up the squads…');
-  const { generate } = await import('./names.js');
+  const { generate } = await import('./names.js'), { PREGAME } = await import('./dashboard-data.js');
   const mean = () => 4.8 + Math.random() * 1.5;
   const sqA = generate(16, [], { mean: mean(), spread: 1.3 }), sqB = generate(16, sqA.map(p => p.name), { mean: mean(), spread: 1.3 });
   const players = {}, tag = (list, base) => list.forEach((p, i) => { const id = String(base + i + 1); players[id] = { id, name: p.name, team: base === 9000 ? home.code : away.code, position: p.position, offense: p.offense, defense: p.defense }; });
@@ -208,9 +210,9 @@ export async function startTestMatch(c, clubs, { look = 'random', looks = [], ho
     const worn = {}; if (kits.home) worn[home.code] = kits.home; if (kits.away) worn[away.code] = kits.away;
     if (Object.keys(worn).length) data.test_kits = worn;
     const summary = await saveResult(c, { id }, data);
-    // Kick off now (a few seconds ago, so the clocks of a computer and the server can't make it start "later"), or with `skipToHighlights`
+    // On air now, the pre-match show first (S-61; a few seconds ago, so the clocks of a computer and the server can't make it start "later"), or with `skipToHighlights`
     // some hours ago, so the match is already finished and the highlights can be watched at once.
-    throwOn(await c.from('fixtures').update({ starts_at: new Date(Date.now() - (skipToHighlights ? 3 * 3600 * 1000 : 3000)).toISOString() }).eq('id', id), 'The kick-off time couldn’t be set');
+    throwOn(await c.from('fixtures').update({ starts_at: new Date(Date.now() - (skipToHighlights ? 3 * 3600 * 1000 : 3000 - PREGAME * 1000)).toISOString() }).eq('id', id), 'The kick-off time couldn’t be set');
     await c.from('deadlines').delete().eq('week', TEST_WEEK);   // the database made a line-up deadline for the week; there is nothing to lock
     return { id, home, away, look: pickLook, score: [summary.home, summary.away] };
   } catch (e) {

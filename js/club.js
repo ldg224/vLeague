@@ -13,7 +13,7 @@ import { rating } from './places.js';
 import { suspensions } from './simulate.js';
 import { prefsNow, spoilerHidden } from './prefs.js';
 import { kitSprite, kitChest, cleanDesign, kitName, kitUnlocked, FIELD_SLOTS } from './kit.js';
-import { FORMATIONS, TACTICS, STEPS, PRESETS, POS_ORDER, normaliseSheet, benchOf, copySheet } from './pitch.js';
+import { FORMATIONS, TACTICS, STEPS, PRESETS, POS_ORDER, normaliseSheet, benchOf, copySheet, leftEmpty, ENOUGH } from './pitch.js';
 import { mountXI } from './xi-builder.js';
 import { itemsCardHtml, adventShows, previewState, myItems, itemSvg, ITEMS } from './advent.js';
 
@@ -415,11 +415,18 @@ async function teamSheet(box, { club, squad, userId, season }) {
       }).join('')}</fieldset>
       ${boostSwitch()}
       ${itemLine()}
-      ${xi < slots ? `<p class="ts-sub-warn">Your XI has ${xi} of ${slots} players. Empty spots are filled automatically.</p>` : ''}
+      ${xi < slots ? `<p class="ts-sub-warn">${shortLine(xi, slots)}</p>` : ''}
       ${barred.length ? `<p class="ts-sub-warn" role="status">${esc(banLine(pickWeek, barred))} Change your Starting XI, or pick another round.</p>` : ''}
       <div class="ts-sub-actions"><button type="button" class="ts-submit-btn" data-sub-go aria-label="Submit for ${esc(wk(pickWeek))}" ${subBusy || barred.length ? 'disabled' : ''}>${subBusy ? 'Submitting…' : 'Submit'}</button><button type="button" class="link-btn" data-sub-cancel>Cancel</button></div>
       ${subMsg ? `<p class="ts-sub-msg" role="alert">${esc(subMsg)}</p>` : ''}`;
   }
+
+  // B-67: what happens to the spots left empty.
+  const shortLine = (xi, slots) => {
+    const play = slots - leftEmpty(sheet.formation, sheet.lineup).length;
+    return play === slots ? `Your XI has ${xi} of ${slots} players. Empty spots are filled automatically.`
+      : `Your XI has ${xi} of ${slots} players, so you’ll play with ${play}.${sheet.lineup?.GK ? '' : ' A goalkeeper is picked for you.'} Only an XI with fewer than ${ENOUGH} is filled automatically.`;
+  };
 
   async function submitFor(week) {
     if (bannedXI(week, sheet.lineup).length) { subMsg = ''; drawSubmit(); return; }   // the panel says who and why

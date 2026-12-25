@@ -189,12 +189,13 @@ def _slot_score(p, slot):
     return a['passing'] + a['vision'] + a['stamina'] * 0.5
 
 
-def assign_lineup(players, formation, chosen=None):
+def assign_lineup(players, formation, chosen=None, empty=()):
     """Assign each player a formation slot. Returns list of (player, slot).
 
     `chosen` ({slot: player id}, optional) is the manager's pick: those players go in those
     slots, and any slot left empty (unknown slot, missing or repeated player) is filled
-    automatically from the rest of the squad."""
+    automatically from the rest of the squad, except the slots in `empty` (B-67): the team plays
+    without them. The goalkeeper's is always filled."""
     slots = FORMATIONS.get(formation) or FORMATIONS['4-3-3']
     remaining = list(players)
     assigned = []
@@ -204,7 +205,7 @@ def assign_lineup(players, formation, chosen=None):
         if slot in slots and p in remaining and all(s != slot for _, s in assigned):
             remaining.remove(p)
             assigned.append((p, slot))
-    slots = {s: v for s, v in slots.items() if all(s != a for _, a in assigned)}
+    slots = {s: v for s, v in slots.items() if all(s != a for _, a in assigned) and (s == 'GK' or s not in empty)}
     # Fill slots in order of specificity: GK, then centre-backs, full-backs, CDM, strikers, rest.
     first = ('GK', 'CB', 'LCB', 'RCB', 'CDM', 'LDM', 'RDM', 'ST', 'LST', 'RST')
     order = sorted(slots, key=lambda s: first.index(base_slot(s)) if base_slot(s) in first else 20)

@@ -10,7 +10,7 @@ import { plink } from './player-link.js';
 import { chrome, esc, clubs } from './member.js';
 import { currentUser, myProfile, db } from './auth.js';
 import { paintClub } from './shell.js';
-import { loadSeason, kickoff, status, shownScore, liveSimTime, liveMinute, liveState } from './dashboard-data.js';
+import { loadSeason, kickoff, status, shownScore, liveSimTime, liveMinute, liveShow, liveState } from './dashboard-data.js';
 import { loadMatchFile, forgetMatchFile, isStale, staleBanner } from './match-file.js';
 import { crest, teamOf, nameOf, fullNameOf, useClubs, day } from './places.js';
 import { prefs, fmtTime, spoilerHidden, revealScore } from './prefs.js';
@@ -140,7 +140,7 @@ async function run() {
   const lk = (id, html) => (fx.test ? html : plink(id, html));   // a test match has made-up players, with no stats to open
   function head() {
     const now = new Date(), k = kickoff(fx), s = st(), sc = shownScore(fx, season, now), h = home(), a = away(), sd = stadium();
-    const state = s === 'live' ? `<span class="live"><span class="dot"></span>${liveMinute(fx, season, now)}'</span>` : { ft: 'Full time', upcoming: 'Upcoming', awaiting: 'Kicking off', postponed: 'Postponed', tba: 'Date to be confirmed' }[s];
+    const state = s === 'live' ? `<span class="live"><span class="dot"></span>${liveShow(fx, season, now)?.kind === 'pre' ? 'Pre-match' : `${liveMinute(fx, season, now)}'`}</span>` : { ft: 'Full time', upcoming: 'Upcoming', awaiting: 'Kicking off', postponed: 'Postponed', tba: 'Date to be confirmed' }[s];
     const score = sc ? `<strong class="${s === 'live' ? 'is-live' : ''}">${sc.home}<i>–</i>${sc.away}</strong>` : `<strong class="ko">${k ? esc(fmtTime(k)) : 'TBA'}</strong>`;
     const goals = side => (data ? eventsTo(horizon()).filter(e => e.type === 'goal' && (e.counts_at ?? e.t) <= horizon() && e.team === side   /* B-51: own goals included, their team is the side they count for */) : (fx.result?.goals || []).filter(g => g.team === side &&(s === 'ft' || g.t <= horizon())))
       .map(g => `<li>${lk(g.scorer, esc(data ? data.byId[g.scorer]?.name || '' : g.scorer_name || ''))}${g.own_goal ? ' (og)' : ''} <small>${esc(g.minute)}'</small></li>`).join('');
