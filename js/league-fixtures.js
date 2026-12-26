@@ -15,6 +15,7 @@
 // has its club colour as a slim edge, the score sits in a plate with the winner in full strength, a match still to play carries a slim
 // win-chance bar, and a wide screen also gets the ground. A row is a link to the match page. Test matches never show. A hidden score shows a dash and nothing is given away
 // (no red cards, no result letters, no winner); opening the match reveals it.
+import { groundOf } from './ground.js';
 import { tag } from './preseason.js';
 import { showOrder, groupFriendlies, FRIENDLIES } from './roster.js';
 import { status, kickoff, shownScore, liveTag, liveState, byKickoff, matchUrl, activeWeek, sideText, varPending, VAR_CHIP } from './dashboard-data.js';
@@ -135,7 +136,7 @@ export function rowHtml(fx, season, ctx, opts = {}) {
   const home = fx.home ? ctx.club(fx.home)?.name || fx.home : sideText(fx, 'home'), away = fx.away ? ctx.club(fx.away)?.name || fx.away : sideText(fx, 'away');
   const label = `${fx.name ? `${fx.name}: ` : ''}${home} against ${away}`;
   const mine = ctx.mine && (fx.home === ctx.mine || fx.away === ctx.mine);
-  const ground = ctx.venue?.(fx.home);
+  const ground = groundOf(fx, code => ctx.venue?.(code));
   return `<li class="fx-row is-${st}${fx.preseason ? ' ps-row' : ''}${fx.cup ? ' is-cup' : ''}${mine ? ' has-mine' : ''}${opts.forTeam ? ' with-res' : ''}" style="${hues(ctx, fx)}"><a href="${esc(matchUrl(fx))}" aria-label="${esc(label)}">${ghost(fx.home, 'home', ctx)}${ghost(fx.away, 'away', ctx)}${tag}${team(fx, 'home', ctx, live, hid, edge[0], st)}<span class="fx-mid">${mid}</span>${team(fx, 'away', ctx, live, hid, edge[1], st)}<span class="fx-venue">${ground ? esc(ground) : ''}</span>${res}</a></li>`;
 }
 

@@ -11,6 +11,7 @@ import { chanceOf } from './win-chance.js';
 import { status, liveState, liveMinute } from './dashboard-data.js';
 import { esc } from './member.js';
 import { icon } from './icons.js';
+import { groundOf, isNeutral } from './ground.js';
 
 const BASIS = { 'line-ups': 'From the locked line-ups', squads: 'From the squads', results: 'From the season’s results' };
 
@@ -56,9 +57,9 @@ export function chanceCard(season, fx, ctx) {
 }
 
 export function venueCard(fx, ctx) {
-  const ground = ctx.club(fx.home)?.stadium;
+  const ground = groundOf(fx, code => ctx.club(code)?.stadium);
   if (!ground) return '';
   const owner = ctx.club(fx.home)?.name || ctx.team(fx.home).name;
   return `<section class="lg-card mv" aria-labelledby="mv-h"><div class="mw-head"><h2 id="mv-h">Venue</h2></div>
-    <div class="mv-row">${icon('map-pin')}<div><b>${esc(ground)}</b><span>Home ground of ${esc(owner)}</span></div></div></section>`;
+    <div class="mv-row">${icon('map-pin')}<div><b>${esc(ground)}</b><span>${isNeutral(fx) ? 'Neutral ground' : `Home ground of ${esc(owner)}`}</span></div></div></section>`;
 }

@@ -15,6 +15,7 @@ import { loadMatchFile, forgetMatchFile, isStale, staleBanner } from './match-fi
 import { crest, teamOf, nameOf, fullNameOf, useClubs, day } from './places.js';
 import { prefs, fmtTime, spoilerHidden, revealScore } from './prefs.js';
 import { clubSummary, percents } from './match-model.js';
+import { groundOf } from './ground.js';
 import { possPair } from './possession.js';
 import { loadChanceSheets, chanceOf } from './win-chance.js';
 import { lookInfo, scoreboard } from './scoreboard.js';
@@ -57,7 +58,7 @@ async function run() {
   let data = null, fileError = '', sheets = [], chanceSheets = [], loadingFile = false;
   let player = null;   // the match viewer
   const home = () => teamOf(season, fx.home), away = () => teamOf(season, fx.away);
-  const stadium = () => clubsRows.find(c => c.code === fx.home)?.stadium || '';
+  const stadium = () => groundOf(fx, code => clubsRows.find(c => c.code === code)?.stadium);
 
   // Seeing a match opens its score for spoiler-free accounts.
   if (['live', 'ft'].includes(status(fx, season)) && spoilerHidden(fx, season)) await revealScore([fx.id]).catch(() => {});

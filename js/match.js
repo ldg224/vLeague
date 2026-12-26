@@ -24,6 +24,7 @@ import { boostSides, playBoostIntro } from './boost-intro.js';
 import { formCard } from './match-form.js';
 import { insights, insightsCard } from './match-insights.js';
 import { chanceCard, venueCard } from './match-side.js';
+import { groundOf } from './ground.js';
 import { loadChanceSheets } from './win-chance.js';
 import { h2hCard } from './match-h2h.js';
 import { loadMatchFile, prepareMatchFile, isStale, staleBanner, latestVersion, forgetMatchFile } from './match-file.js';
@@ -205,7 +206,7 @@ function start() {
   };
 
   const header = s => {
-    const k = kickoff(fx), ground = club(fx.home)?.stadium || '', list = tabsFor(s.st), cur = tabNow(s.st);
+    const k = kickoff(fx), ground = groundOf(fx, code => club(code)?.stadium), list = tabsFor(s.st), cur = tabNow(s.st);
     const side = (code, t, cls) => {
       if (t.tbc) return `<span class="mh-team ${cls} is-tbc"><span class="mh-nm"><b class="mh-name"><span class="mh-full">${esc(t.name)}</span><span class="mh-short">${esc(t.name)}</span></b></span><span class="mh-badge"><span class="crest is-tbc" style="--s:88px" aria-hidden="true"></span></span></span>`;
       const mgr = club(code)?.manager_name || '';

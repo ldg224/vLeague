@@ -3,6 +3,13 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.81.1 (26 Dec 2026)
+Headlines: Summer Cup knockouts are at a neutral stadium
+### Changed
+- The Summer Cup semi-finals and Final are played at a neutral ground, vLeague Stadium, instead of the home club's. The fixtures list, the match page and its Venue card all show it (S-55).
+
+No database change.
+
 ## 1.81.0 (25 Dec 2026)
 Headlines: the Advent calendar and live match trial have finished
 ### Removed
