@@ -11,7 +11,7 @@ import { HOW, namedText, reviewText, standoutText } from './more.ts';
 import { cheating, joked, roast, unroasted } from './roasts.ts';
 import { GUIDE, namedDetail, ownText, siteText } from './site.ts';
 import { NEVER, NO, SAFETY } from './safety.ts';
-import { KIT_RULES, kitsOn, makeKit, planned, planText, TOOL } from './kitart.ts';
+import { KIT_RULES, kitsOn, learn, lookText, mainColours, makeKit, planned, planText, TOOL } from './kitart.ts';
 
 const ORIGINS = ['https://ldg224.github.io', 'http://localhost:8767'];
 const KEEP = 2 * 60_000;   // short, so a signing made a moment ago is in the next answer
@@ -62,11 +62,28 @@ STYLE
 
 const env = (k: string) => Deno.env.get(k) || '';
 let kept: { at: number; data: unknown } | null = null;
+// deno-lint-ignore no-explicit-any
+let wardrobe: { at: number; clubs: any[] } | null = null;   // every club's colours and kits (kit_facts), kept in memory the same way
 
 const rpc = async (name: string, auth: string, key: string) => {
   const r = await fetch(`${env('SUPABASE_URL')}/rest/v1/rpc/${name}`, { method: 'POST', headers: { apikey: key, Authorization: auth, 'Content-Type': 'application/json' }, body: '{}' });
   if (!r.ok) throw new Error(`${name} ${r.status}`);
   return await r.json();
+};
+
+// A club with its colours and kits, for its designs, or null if it didn't load. fresh: look at any new kit picture first, which takes a few seconds the first time.
+// deno-lint-ignore no-explicit-any
+const clubKits = async (code: string, fresh: boolean): Promise<any> => {
+  const key = env('SUPABASE_SERVICE_ROLE_KEY');
+  try {
+    if (!wardrobe || Date.now() - wardrobe.at > KEEP) wardrobe = { at: Date.now(), clubs: await rpc('kit_facts', `Bearer ${key}`, key) };
+    const club = wardrobe.clubs.find(c => c.code === code);
+    if (fresh) await learn(club, async rows => {
+      const r = await fetch(`${env('SUPABASE_URL')}/rest/v1/kit_looks?on_conflict=club,slot`, { method: 'POST', headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify(rows), signal: AbortSignal.timeout(4000) });
+      if (!r.ok) console.error('kit_looks', r.status);
+    });
+    return club || null;
+  } catch { console.error('kit_facts: not loaded'); return null; }
 };
 
 Deno.serve(async req => {
@@ -89,7 +106,7 @@ Deno.serve(async req => {
       if (!r.ok) console.error('ask_log', r.status);
     } catch { console.error('ask_log: not saved'); }
   };
-  if (body?.kit) return await makeKit(body.kit, { reply, save: keep,
+  if (body?.kit) return await makeKit(body.kit, { reply, save: keep, look: async club => lookText(await clubKits(club, true)),
     start: () => rpc('kit_art_start', req.headers.get('Authorization') || '', env('SUPABASE_ANON_KEY')),
     undo: async id => { try { await fetch(`${env('SUPABASE_URL')}/rest/v1/kit_art_uses?id=eq.${Number(id)}`, { method: 'DELETE', headers: { apikey: service, Authorization: `Bearer ${service}` }, signal: AbortSignal.timeout(4000) }); } catch { console.error('kit_art_uses: not undone'); } } });
   const question = String(body?.question || '').trim().slice(0, 500);
@@ -134,8 +151,10 @@ Deno.serve(async req => {
   const who = start.club ? `The asker manages ${own?.name || start.club} (${start.club}${own?.short ? `, also called ${own.short}` : ''}). These are all one club, THEIR club: call it "you" and "your", and never compare it with itself or speak of it as another club. ${sheetText(data, start)}\n${clubText(data, start, question)}\n${opponentText(data, start, hidden)}\n${reviewText(data, start, hidden)}\n${transferText(data, start, hidden)}` : 'The asker is the league office and has no club.';
   const kits = body.kits === true && Boolean(start.club) && kitsOn();
   const chat = [...history.map(m => m.parts[0].text).slice(-3), question].join(' ');
+  const mine = kits ? await clubKits(start.club, /\b(kits?|shirts?|jerseys?|strips?|design\w*)\b/i.test(chat)) : null, look = lookText(mine);
+  const said = [...history.filter(m => m.role === 'user').map(m => m.parts[0].text), question].join(' ');
   const ask = JSON.stringify({
-    system_instruction: { parts: [{ text: `${RULES}${kits ? `\n${KIT_RULES}` : ''}\n\nFACTS\n${HOW}\n${GUIDE}\n\n${digest(data, hidden)}\n\n${standoutText(data, hidden)}\n\n${siteText(data, hidden)}\n\nTHE ASKER\n${who}\n${ownText(data, start, hidden)}\n\n${namedText(data, chat, hidden)}\n${namedDetail(data, start, chat, hidden)}` }] },
+    system_instruction: { parts: [{ text: `${RULES}${kits ? `\n${KIT_RULES}` : ''}\n\nFACTS\n${HOW}\n${GUIDE}\n\n${digest(data, hidden)}\n\n${standoutText(data, hidden)}\n\n${siteText(data, hidden)}\n\nTHE ASKER\n${who}\n${ownText(data, start, hidden)}${look ? `\n\nTHEIR CLUB'S LOOK (for kit designs)\n${look}` : ''}\n\n${namedText(data, chat, hidden)}\n${namedDetail(data, start, chat, hidden)}` }] },
     contents: [...history, { role: 'user', parts: [{ text: question }] }],
     ...(kits ? { tools: [{ functionDeclarations: [TOOL] }] } : {}),
     safetySettings: SAFETY,
@@ -159,7 +178,7 @@ Deno.serve(async req => {
         await save({ error: 'Blocked by Google’s safety filter', model, blocked: true });
         return reply({ error: NO, left: start.left }, 422);
       }
-      const kit = kits ? planned(out.candidates?.[0]?.content?.parts) : null;
+      const kit = kits ? planned(out.candidates?.[0]?.content?.parts, mainColours(mine), said) : null;
       if (kit) { const answer = planText(kit); await save({ answer, model }); return reply({ answer, kit, left: start.left }); }
       const text = (out.candidates?.[0]?.content?.parts || []).filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text || '').join('').trim().replace(/^[-*•]\s+/, '');   // the first line is the answer, not a list item
       const jab = joked(text);   // the AI judged it a joke or stupid: its jab, then the club's own record

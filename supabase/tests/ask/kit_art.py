@@ -1,10 +1,10 @@
-"""Checks the kit designer's limits (migration 0152). The migration runs inside the test and everything is rolled back.
+"""Checks the kit designer's limits and the club looks it reads (migrations 0152 and 0153). The migration runs inside the test and everything is rolled back.
 Needs the Management API token in ~/.supabase/token.txt (never commit it).      python supabase/tests/ask/kit_art.py
 """
 import json, sys, urllib.request
 from pathlib import Path
 TOKEN = (Path.home() / '.supabase' / 'token.txt').read_text().strip()
-MIG = (Path(__file__).parents[2] / 'migrations' / '0152_kit_art.sql').read_text(encoding='utf-8')
+MIG = '\n'.join((Path(__file__).parents[2] / 'migrations' / f).read_text(encoding='utf-8') for f in ('0152_kit_art.sql', '0153_kit_looks.sql'))
 A, B, FAN = (f'00000000-0000-4000-8000-00000000c15{i}' for i in (1, 2, 3))
 who = lambda u: f"""set local role authenticated; select set_config('request.jwt.claims', '{{"sub":"{u}","role":"authenticated"}}', true);"""
 SQL = f"""begin;
@@ -43,6 +43,11 @@ insert into public.ask_log (user_id, question, blocked) select '{B}', 'bad', tru
 insert into out values ('paused', public.kit_art_start());
 reset role;
 insert into out select 'anon', to_jsonb(has_function_privilege('anon', 'public.kit_art_start()', 'execute'));
+insert into out select 'looks_private', to_jsonb(not has_table_privilege('authenticated', 'public.kit_looks', 'select') and not has_table_privilege('anon', 'public.kit_looks', 'select') and not has_function_privilege('authenticated', 'public.kit_facts()', 'execute') and not has_function_privilege('anon', 'public.kit_facts()', 'execute'));
+insert into public.kit_looks (club, slot, art_path, look) select club, slot, art_path, 'Test look' from public.club_kits where club = 'TUR' and slot = 'home' on conflict (club, slot) do update set look = excluded.look, art_path = excluded.art_path;
+insert into out values ('look', public.kit_facts());
+update public.kit_looks set art_path = 'tur/old.jpg' where club = 'TUR' and slot = 'home';
+insert into out values ('look_old', public.kit_facts());
 create temp table keep as select * from out;
 select jsonb_object_agg(k, v) as r from keep;
 rollback;"""
@@ -53,6 +58,7 @@ try:
 except urllib.error.HTTPError as e:
     sys.exit(e.read().decode()[:800])
 f = r['first']
+home = lambda clubs: next(k for c in clubs if c['code'] == 'TUR' for k in c['kits'] if k['slot'] == 'home')
 checks = {
     'a manager gets their own club, its kits and 14 left': f['club'] == 'TUR' and f['left'] == 14 and f['team']['name'] and {k['slot'] for k in f['kits']} >= {'home', 'away'},
     '15 a day each, then stopped': r['spend'] == 14 and '15 kit designs' in r['over']['error'] and r['over']['left'] == 0,
@@ -64,6 +70,10 @@ checks = {
     'three blocked questions pause it': 'paused' in r['paused']['error'],
     'managers cannot read or clear the count': r['hidden'] is True and r['locked'] is True,
     'signed-out visitors cannot call it': r['anon'] is False,
+    'only the function reads the club looks': r['looks_private'] is True,
+    'every club, with its colours': len(r['look']) == 11 and all(c['colour'] for c in r['look']),
+    'a look is used only for the picture it describes': home(r['look'])['look'] == 'Test look' and home(r['look_old'])['look'] is None,
+    'a rejected picture is never used': all(k['art'] or k['pattern'] != 'custom' for c in r['look'] for k in c['kits']),
 }
 for k, ok in checks.items(): print('ok  ' if ok else 'FAIL', k)
 sys.exit(0 if all(checks.values()) else 1)
