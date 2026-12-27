@@ -3,6 +3,17 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.82.1 (27 Dec 2026)
+Headlines: kit designs now look like your club
+### Fixed
+- The league bot's kit designs follow your club. It knows your colours and what your kits look like, so "similar to mine" means just that, and colours that aren't yours stay out unless you ask for them (S-64).
+- Tell it a design isn't your club and it starts again from your kits instead of tweaking the wrong one.
+- The main part of a design goes across the front of the shirt, not just the sides and back.
+### Changed
+- You only need to say which kit you want. If you don't give a colour or theme, it uses your club's.
+
+Database change: migration 0153 (already applied). The league bot's function is updated too.
+
 ## 1.82.0 (27 Dec 2026)
 Headlines: the league bot can design you a kit
 ### Added
