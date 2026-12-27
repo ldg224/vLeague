@@ -9,6 +9,7 @@ import { db } from './auth.js';
 import { SUPABASE_URL } from './config.js';
 import { contrast, isHex } from './club-colour.js';
 import { startTour, tourSeen } from './tour.js';
+import { takeOver } from './ask-kit.js';
 import { SLOTS, SPECIALS, kitUnlocked, specialsFor, PATTERNS, TEX_W, TEX_H, cleanDesign, startDesign, drawKit, drawKitFront, drawTemplate, kitSprite, kitName } from './kit.js';
 
 const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
@@ -580,8 +581,13 @@ async function run(init) {
   }
 
   await load();
+  // A design handed over from the league bot's chat (S-64): on the kit it was made for, not saved until the manager saves it.
+  const made = await takeOver().catch(() => null);
+  if (made) { slot = kitUnlocked(made.slot, items) ? made.slot : 'special'; if (SPECIALS.slice(1).includes(slot)) added.add(slot); }   // never on the home kit by accident
   await page();
+  if (made) { await chooseArt(made.file); toast(kitUnlocked(made.slot, items) ? 'The bot’s design is on. Save to put it live.' : 'You don’t have that extra special kit, so the bot’s design is on this one instead.'); }
   main.setAttribute('aria-busy', 'false');
+  if (made) return;
   if (!tourSeen('kits') && !office) setTimeout(tour, 900);
   else if (!tourSeen('kits')) main.querySelector('.kt-help')?.classList.add('glow');
 }

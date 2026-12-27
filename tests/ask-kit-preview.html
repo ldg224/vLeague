@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- The league bot's kit designs (S-64) with a pretend bot: nothing is sent or painted. Serve the repo and open tests/ask-kit-preview.html
+     ?theme=dark   ?show=start|plan|busy|made|error   ?art=<picture to use>   Without ?show, chat as normal: anything typed gets a plan. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kit design preview</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
+<link rel="stylesheet" href="../css/site.css"><link rel="stylesheet" href="../css/league-page.css"><link rel="stylesheet" href="../css/ask.css"></head>
+<body class="lg"><script type="module">
+const q = new URLSearchParams(location.search), show = q.get('show'), wait = ms => new Promise(r => setTimeout(r, ms));
+document.documentElement.dataset.theme = q.get('theme') || 'light';
+const { openAsk } = await import('../js/ask.js');
+const art = async () => {
+  const i = new Image(); if (q.get('art')) { i.src = q.get('art'); await i.decode(); }
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 688; const g = c.getContext('2d');
+  if (q.get('art')) g.drawImage(i, 0, 0, 1024, 688); else for (let n = 0; n < 16; n++) { g.fillStyle = `hsl(${n * 22} 70% 45%)`; g.fillRect(n * 64, 0, 64, 688); }
+  return c.toDataURL('image/jpeg', 0.92);
+};
+const sent = []; window.sent = sent;
+let n = 15;
+const send = async b => {
+  sent.push(b);
+  if (b.kit) { await wait(show === 'busy' ? 60000 : 100); return show === 'error' ? { error: 'It kept drawing a whole shirt, not a flat design. Try describing the pattern.', kitsLeft: n } : { image: await art(), prompt: 'words', seed: 7, kitsLeft: --n }; }
+  await wait(50);
+  const change = sent.filter(x => !x.kit).length > 1;
+  return { answer: '**Away kit:** Black with sharp gold lightning down the front, fading to dark angular lines on the back.', kit: { slot: 'away', brief: 'Black with sharp gold lightning', change }, left: 29 };
+};
+sessionStorage.clear();
+const { ask, make } = openAsk({ user: 'preview', club: { code: 'TUR', name: 'Turtle FC' }, send });
+if (show && show !== 'start') { await ask('make me an away kit, black with gold lightning'); if (show !== 'plan') { const m = make(1); if (show !== 'busy') await m; } }
+document.title = 'ready';
+</script></body></html>

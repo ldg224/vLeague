@@ -37,6 +37,19 @@
 .ask-m b { font-weight: 700; }
 .ask-m.is-user { align-self: flex-end; max-width: 85%; padding: 8px 12px; border-radius: 16px; background: color-mix(in oklab, var(--brand) 16%, var(--surface)); white-space: pre-wrap; }
 .ask-wait { color: var(--muted); }
+/* A kit design (S-64, js/ask-kit.js): the player beside the flat picture, then what can be done with it. */
+.ask-kit { display: grid; grid-template-columns: 140px 1fr; gap: 12px; align-items: center; margin: 12px 0 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-lg, 16px); background: var(--surface-sunk); }
+.ask-kit canvas { display: block; width: 140px; height: 220px; border-radius: 8px; cursor: grab; touch-action: pan-y; }
+.ask-kit canvas:active { cursor: grabbing; }
+.ask-kit canvas:focus-visible { outline: 2px solid var(--focus, var(--brand)); outline-offset: 2px; }
+.ask-kit img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.ask-kit-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.ask-kit-go, .ask-kit-alt { min-height: 44px; padding: 0 16px; border: 1px solid transparent; border-radius: 8px; font: inherit; font-weight: 700; cursor: pointer; }
+.ask-kit-go { background: var(--brand-grad, var(--brand)); color: #fff; }
+.ask-kit-alt { border-color: var(--line); background: none; color: var(--text); }
+.ask-m .ask-kit-note, .ask-m .ask-kit-wait { margin-top: 12px; color: var(--muted); font-size: var(--fs-s, 13px); }
+.ask-m .ask-err { margin-top: 12px; }
+@media (hover: hover) { .ask-kit-alt:hover { background: var(--surface-hover); } }
 .ask-err { margin: 0; color: var(--text); font-weight: 600; }
 .ask-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: end; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
 .ask-box textarea { display: block; box-sizing: border-box; width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-sunk); color: var(--text); font: inherit; font-size: 16px; line-height: 22px; resize: none; }   /* 16 px: iPhones zoom the page on anything smaller */

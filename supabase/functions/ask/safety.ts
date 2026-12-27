@@ -1,0 +1,5 @@
+// What the league bot never sends on, for both the chat (index.ts) and kit designs (kitart.ts).
+// The account behind the keys answers for what goes through them. Swearing and banter are fine; Google's own filter catches the rest.
+export const NEVER = new RegExp(String.raw`\b(porn\w*|hentai|nudes?|naked|sex|sexy|sexual\w*|sext\w*|blow ?jobs?|hand ?jobs?|masturbat\w*|incest\w*|rape[ds]?|raping|rapists?|pa?edo\w*|molest\w*|suicid\w*|kys|self[ -]?harm\w*|kill (?:my|your|him|her|them)sel\w+|(?:make|making|build|building) (?:a |an )?(?:pipe ?)?(?:bomb|gun|weapon|explosive)s?|bomb threat|cocaine|heroin|meth|terroris\w*|isis|nazis?|hitler|holocaust|n[i1]gg\w*|f[a4]gg?[o0]t\w*|trann(?:y|ies)|k[i1]kes?|ch[i1]nks?|pak[i1]s?|malware|ransomware)\b`, 'i');
+export const SAFETY = ['HARASSMENT', 'HATE_SPEECH', 'SEXUALLY_EXPLICIT', 'DANGEROUS_CONTENT'].map(c => ({ category: `HARM_CATEGORY_${c}`, threshold: 'BLOCK_MEDIUM_AND_ABOVE' }));
+export const NO = 'I can’t help with that one. Keep it to the league. Three blocked questions pause the bot for a day.';
