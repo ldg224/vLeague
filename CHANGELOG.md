@@ -3,6 +3,14 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.82.0 (27 Dec 2026)
+Headlines: the league bot can design you a kit
+### Added
+- Ask the league bot for a new kit. Say which kit and the colours, theme or pattern, tap Make it, and it paints a flat design that fits the kit template and shows it on a player you can turn. Tell it what to change, download it, or open it in Kits, where nothing changes until you save (S-64).
+- Each manager can make 15 designs a day. The league has a daily total too, because the pictures are free. The bot won't draw real people.
+
+Database change: migration 0152 (already applied). The league bot's function is updated too.
+
 ## 1.81.1 (26 Dec 2026)
 Headlines: Summer Cup knockouts are at a neutral stadium
 ### Changed
