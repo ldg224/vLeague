@@ -15,7 +15,7 @@ Virtual football league app. Managers sign in and run their club (nothing is sho
 
 ## Where to read first
 - `README.md`: pages and files overview.
-- `C:\Claude\Plans\vLeague\PLAN.md` (private, in the workspace repo, deliberately not in this public repo): roadmap, issues and the user's recorded decisions. Check it before changing behaviour. Work items use IDs, not version numbers: B-nn (bug), S-nn (suggestion), T-nn (testing); finished items from before 9 October 2026 keep their old EU/VU/FU IDs. The Trello board "vLeague Work" is the most up-to-date source. IDs are permanent; cite them in commits and the CHANGELOG, and move finished items to Done.
+- `C:\Claude\Plans\vLeague\PLAN.md` (private, in the workspace repo, deliberately not in this public repo): roadmap, issues and the user's recorded decisions. Check it before changing behaviour. Work items use IDs, not version numbers: B-nn (bug), S-nn (suggestion), T-nn (testing); finished items from before 9 October 2026 keep their old EU/VU/FU IDs. The Trello board "vLeague Work" is the most up-to-date source. IDs are unique only among open cards (the user renumbers and reuses them); cite them in commits and the CHANGELOG, and move finished items to Done, keeping their old ID with the version they shipped in.
 - `docs/RELEASING.md`: versioning and release steps (below).
 - `docs/BACKEND.md`, `docs/DRAFT.md`, `js/sim/docs/`: backend, draft, and simulator details.
 - `CHANGELOG.md`: what changed in each version.
@@ -28,10 +28,10 @@ Virtual football league app. Managers sign in and run their club (nothing is sho
 - Everything needs sign-in (WR-02, 11 Oct 2026): signed-out visitors only see the sign-in page. The guest dashboard was removed. No guest accounts.
 - No chat, and nothing sent to the league's WhatsApp group.
 - Managers get Home, My club, Inbox, League; the office also gets the Editor.
-- Brand: vLeague crest, Material Blue ramp with white accent, Oswald + Figtree.
+- Brand: vLeague crest, Material Blue ramp with white accent, Archivo (Oswald + Figtree only on pages not yet moved over).
 
 ## Releasing (summary of `docs/RELEASING.md`)
-Every change that goes live is a numbered version (MAJOR.MINOR.PATCH; patch = fix or tweak, minor = something new; still 0.x).
+Every change that goes live is a numbered version (MAJOR.MINOR.PATCH; patch = fix or tweak, minor = something new).
 1. `git pull --rebase` first (the user sometimes edits on github.com).
 2. Set `VERSION` in `js/version.js`.
 3. Add a section at the top of `CHANGELOG.md` (number, date, Added / Changed / Fixed / Removed, plain words; say whether there is a database change).
@@ -53,6 +53,6 @@ One version per push to the live site. Roll back by reverting forward (new patch
 
 ## Notes
 - This folder is its own git repo nested inside `C:\Claude` (the claude-workspace repo). Run git here with `git -C C:\Claude\Projects\vLeague ...`, and commit vLeague changes to the vLeague repo, not the workspace repo.
-- Commits end with `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.
+- Commits end with `Co-Authored-By: Claude <model> <noreply@anthropic.com>`, naming the model that did the work.
 - Git may need `$env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User')` in a shell started before it was installed.
 
