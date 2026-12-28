@@ -3,6 +3,16 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.84.0 (28 Dec 2026)
+Headlines: match ratings rebuilt | players judged by their position and minutes
+### Changed
+- Player ratings are worked out in a new way. Everyone starts at 6.5 and moves up or down with what they do, on a smooth scale from 3.0 to 10.0.
+- Players are judged against what is normal for their position and the minutes they played, so defenders, goalkeepers and substitutes are rated on their own jobs.
+- Live ratings during a match and the ratings saved at full time use the same sums.
+- Matches already played keep the ratings they had, so season averages mix the old and new ratings for now.
+
+No database change.
+
 ## 1.83.1 (28 Dec 2026)
 Headlines: project notes brought up to date
 ### Changed
