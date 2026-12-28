@@ -124,10 +124,6 @@ canvas.lg-prop { filter: none; }
 .mh-sub.is-live { background: color-mix(in oklab, var(--res-l) 22%, transparent); color: var(--text-strong); font-weight: 700; }
 .mh-hide { margin: 0; color: var(--muted); font: 400 var(--fs-s) var(--font); }
 .mh-hide button { padding: 0; border: 0; background: none; color: var(--brand); font: 600 var(--fs-s) var(--font); cursor: pointer; }
-.mh-redrow { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; width: 100%; min-height: 15px; }
-.mh-redrow > :first-child { justify-self: end; } .mh-redrow > :last-child { justify-self: start; }
-.mh-reds { display: inline-flex; gap: 3px; }
-.mh-reds i { width: 11px; height: 15px; border-radius: 2px; background: var(--res-l); }
 /* TEMP (WR-31 until WR-41): the way to the old viewer */
 .lg-sub .mh a.mh-watch { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text-strong); font: 600 var(--fs-m) var(--font); text-decoration: none; }
 .mh-watch .ic { width: 16px; height: 16px; color: var(--brand); }
@@ -139,7 +135,8 @@ canvas.lg-prop { filter: none; }
 .mh-scorers .is-home { text-align: right; padding-right: 76px; }
 .mh-scorers .is-away { padding-left: 76px; }
 .mh-scorers small { color: var(--muted); font: 600 var(--fs-s) var(--font); font-variant-numeric: tabular-nums; }
-.mh-rc { display: inline-block; width: 9px; height: 12px; margin-right: 6px; border-radius: 2px; background: var(--res-l); vertical-align: -1px; }
+.mh-split { grid-column: 1 / -1; margin: 12px 0; border-top: 1px solid var(--line); }
+.mh-rc { display: block; width: 11px; height: 15px; border-radius: 2px; background: var(--res-l); transform: rotate(8deg); }
 .mh-ball { display: grid; place-items: start center; }
 .mh-ball .ic { width: 18px; height: 18px; color: var(--faint); }
 
@@ -172,6 +169,7 @@ canvas.lg-prop { filter: none; }
   .mh-ko, .mh-score { font-size: 36px; }
   .mh-score { gap: 8px; }
   .mh-scorers { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; padding: 0 12px 16px; }
+  .mh-split { margin: 4px 0; }
   .mh-scorers .is-home, .mh-scorers .is-away { padding-inline: 0; }
   .mh-tabs { padding: 0 6px; }
 }

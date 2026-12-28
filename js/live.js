@@ -374,8 +374,6 @@ async function start({ me, club, season, main }) {
 
     function headHtml() {
       const seen = shown(), cur = tabNow(), codes = [info.home, info.away], goals = seen.filter(e => e.type === 'goal'), live = state.status === 'play' && !state.paused && !ended;
-      const reds = codes.map(c => seen.filter(e => e.type === 'card' && e.card !== 'yellow' && e.team === c).length);
-      const mark = n => (n ? `<span class="mh-reds" role="img" aria-label="${n === 1 ? 'Sent off' : `${n} sent off`}">${'<i></i>'.repeat(Math.min(n, 3))}</span>` : '<span></span>');
       const by = i => (state.own === i ? me.profile?.display_name || clubRow(codes[i])?.manager_name || 'You' : state.managers?.[i] || 'Run by the computer');
       const full = t => `<span class="mh-full">${esc(t.name)}</span>`;
       const clubHtml = (code, i, cls) => `<div class="mh-team ${cls}"><span class="mh-nm"><b class="mh-name">${full(team(code))}<span class="mh-short">${esc(clubRow(code)?.short_name || team(code).name)}</span></b><small class="mh-mgr">${esc(by(i))}</small></span><span class="mh-badge">${crest(code, 88)}</span></div>`;
@@ -386,14 +384,15 @@ async function start({ me, club, season, main }) {
         return [...by].map(([id, mins]) => `<li>${linked(id)} <small>${esc(mins.join(', '))}</small></li>`).join('');
       };
       const sentOff = seen.filter(e => e.type === 'card' && e.card !== 'yellow');
-      const off = code => sentOff.filter(e => e.team === code).map(e => `<li class="is-red"><i class="mh-rc" role="img" aria-label="Red card"></i>${linked(e.player)} <small>${esc(e.minute)}′</small></li>`).join('');   // S-62, as on the match page (js/match.js)
+      const off = code => sentOff.filter(e => e.team === code).map(e => `<li>${linked(e.player)} <small>${esc(e.minute)}′</small></li>`).join('');   // S-62, as on the match page (js/match.js)
+      const row = (home, mid, away) => `<ul class="is-home">${home}</ul><span class="mh-ball">${mid}</span><ul class="is-away">${away}</ul>`;
       const ground = clubRow(info.home)?.stadium;
       return `<section class="lg-card mh-head" data-silk="live-head" aria-label="Match"><div class="mh-band">
           <p class="mh-round">Friendly</p><p class="mh-info"><span>${icon('clock')}${Math.round(90 / state.speed)} minute match</span>${ground ? `<span>${icon('map-pin')}${esc(ground)}</span>` : ''}</p>
           <div class="mh-teams">${ghost(info.home, 'is-home')}${ghost(info.away, 'is-away')}${clubHtml(info.home, 0, 'is-home')}
-            <div class="mh-mid">${reds[0] || reds[1] ? `<span class="mh-redrow">${reds.map(mark).join('')}</span>` : ''}<strong class="mh-score lv-goals">${codes.map(c => `<b>${goals.filter(e => e.team === c).length}</b>`).join('<i>–</i>')}</strong>
+            <div class="mh-mid"><strong class="mh-score lv-goals">${codes.map(c => `<b>${goals.filter(e => e.team === c).length}</b>`).join('<i>–</i>')}</strong>
               <span class="mh-sub lv-clock${live ? ' is-live' : ''}"></span></div>${clubHtml(info.away, 1, 'is-away')}</div>
-          ${goals.length || sentOff.length ? `<div class="mh-scorers"><ul class="is-home">${lines(info.home)}${off(info.home)}</ul><span class="mh-ball">${goals.length ? goalMark() : ''}</span><ul class="is-away">${lines(info.away)}${off(info.away)}</ul></div>` : ''}</div>
+          ${goals.length || sentOff.length ? `<div class="mh-scorers">${goals.length ? row(lines(info.home), goalMark(), lines(info.away)) : ''}${goals.length && sentOff.length ? '<span class="mh-split"></span>' : ''}${sentOff.length ? row(off(info.home), '<i class="mh-rc" role="img" aria-label="Red cards"></i>', off(info.away)) : ''}</div>` : ''}</div>
         <nav class="mh-tabs" aria-label="Match">${tabs().map(([k, l]) => `<a href="#${k}"${k === cur ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav></section>`;
     }
     function paintHead() {

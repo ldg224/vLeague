@@ -3,6 +3,14 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.82.2 (28 Dec 2026)
+Headlines: red cards get their own line on the match page
+### Changed
+- On the match page, players sent off are listed in their own row under the goalscorers, split by a line with a red card in the middle, each on their team's side. Live friendlies show the same.
+- The small red card marks above the score are gone.
+
+No database change.
+
 ## 1.82.1 (27 Dec 2026)
 Headlines: kit designs now look like your club
 ### Fixed

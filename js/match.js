@@ -139,7 +139,6 @@ function start() {
   };
   const tabsFor = st => (tbc ? [['preview', 'Preview']] : st === 'live' || st === 'ft' ? TABS.played : TABS.upcoming);
   const tabNow = st => { const t = location.hash.slice(1), list = tabsFor(st); return list.some(x => x[0] === t) ? t : list[0][0]; };
-  const redsOf = code => (fx.result?.cards || []).filter(c => c.team === code && (c.card === 'red' || c.card === 'second_yellow')).length;
 
   // ---- an event's look on the header, the same design as the scoreboard on the video. Only the events change this page: a normal week (Classic) and a preseason match stay as they are.
   const look = !fx.preseason && isEventLook(fx.look) ? resolveLook(fx.look, season?.looks?.[fx.look]) : null;
@@ -173,11 +172,9 @@ function start() {
     }
     if (played) {
       const sc = shownScore(fx, season, now), live = st === 'live' ? liveState(fx, season, now) : null;
-      const reds = side => (live ? live.reds[side] : redsOf(side === 'home' ? fx.home : fx.away));
-      const mark = n => (n ? `<span class="mh-reds" aria-label="${n === 1 ? 'Sent off' : `${n} sent off`}">${'<i></i>'.repeat(Math.min(n, 3))}</span>` : '<span></span>');
       // S-52: a knockout decided after extra time or on penalties says so under the score once it is over.
       const done = fx.result.pens ? `${fx.result.pens.home}-${fx.result.pens.away} on penalties` : fx.result.extra_time ? 'After extra time' : 'Full time';
-      return `${reds('home') || reds('away') ? `<span class="mh-redrow">${mark(reds('home'))}${mark(reds('away'))}</span>` : ''}<strong class="mh-score${live ? ' is-live' : ''}"><b>${sc.home}</b><i>–</i><b>${sc.away}</b></strong>${live && varPending(fx, season, now) ? `<span class="mh-var">${VAR_CHIP} Checking a goal</span>` : ''}
+      return `<strong class="mh-score${live ? ' is-live' : ''}"><b>${sc.home}</b><i>–</i><b>${sc.away}</b></strong>${live && varPending(fx, season, now) ? `<span class="mh-var">${VAR_CHIP} Checking a goal</span>` : ''}
         <span class="mh-sub${live ? ' is-live' : ''}">${live ? ({ pre: `Kick-off in <span data-until="${+kickoff(fx)}">${countdown(kickoff(fx) - now)}</span>`, half: 'Half-time', end: 'Full time' }[liveShow(fx, season, now)?.kind] || `LIVE ${liveMinute(fx, season, now) ?? ''}′`) : done}</span>`;
     }
     if (st === 'postponed') return '<strong class="mh-ko">Postponed</strong>';
@@ -186,14 +183,13 @@ function start() {
     return `<strong class="mh-ko">${esc(time(k))}</strong><span class="mh-sub mh-count" data-until="${+k}">${st === 'awaiting' ? 'Kicking off' : ''}</span>`;
   };
 
-  // ---- scorers under each club, with a ball in the middle, then the players sent off
-  const RED_CARD = '<i class="mh-rc" role="img" aria-label="Red card"></i>';
+  // ---- scorers under each club, with a ball in the middle, then a row of their own for the players sent off
   const scorers = ({ now, played, hid }) => {
     if (!played || hid) return '';
     const goals = shownGoals(fx, season, now), at = status(fx, season, now) === 'live' ? liveSimTime(fx, season, now) : Infinity;
     const reds = (fx.result.cards || []).filter(c => (c.card === 'red' || c.card === 'second_yellow') && c.t <= at).sort((x, y) => x.t - y.t);   // S-62: listed under the goals once shown, as in the live match (js/live.js)
     if (!goals.length && !reds.length) return '';
-    const off = code => reds.filter(c => c.team === code).map(c => `<li class="is-red">${RED_CARD}${plink(c.player, esc(c.name || 'Sent off'))} <small>${esc(c.minute)}′</small></li>`).join('');
+    const off = code => reds.filter(c => c.team === code).map(c => `<li>${plink(c.player, esc(c.name || 'Sent off'))} <small>${esc(c.minute)}′</small></li>`).join('');
     const side = code => goals.filter(g => g.team === code)   // B-51: an own goal's team is the side it counts for
       .sort((a, b) => a.t - b.t);
     // One line per scorer with every minute after the name (Grimaldo 53′ (p), 71′), as FotMob does.
@@ -202,7 +198,8 @@ function start() {
       for (const g of list) { const k = g.scorer_name || 'Goal'; (by.get(k) || by.set(k, []).get(k)).push(`${g.minute}′${g.own_goal ? ' (og)' : g.pen ? ' (p)' : ''}`); }
       return [...by].map(([name, mins]) => `<li>${plink(ids.get(name), esc(name))} <small>${esc(mins.join(', '))}</small></li>`).join('');
     };
-    return `<div class="mh-scorers"><ul class="is-home">${lines(side(fx.home))}${off(fx.home)}</ul><span class="mh-ball">${goals.length ? goalMark() : ''}</span><ul class="is-away">${lines(side(fx.away))}${off(fx.away)}</ul></div>`;
+    const row = (home, mid, away) => `<ul class="is-home">${home}</ul><span class="mh-ball">${mid}</span><ul class="is-away">${away}</ul>`;
+    return `<div class="mh-scorers">${goals.length ? row(lines(side(fx.home)), goalMark(), lines(side(fx.away))) : ''}${goals.length && reds.length ? '<span class="mh-split"></span>' : ''}${reds.length ? row(off(fx.home), '<i class="mh-rc" role="img" aria-label="Red cards"></i>', off(fx.away)) : ''}</div>`;
   };
 
   const header = s => {
