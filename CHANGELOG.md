@@ -3,6 +3,13 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.83.1 (28 Dec 2026)
+Headlines: project notes brought up to date
+### Changed
+- The project notes for contributors now match how work is done: card IDs can be reused, the brand font is Archivo, and commits credit whichever model did the work. Nothing changes on the site.
+
+No database change.
+
 ## 1.83.0 (28 Dec 2026)
 Headlines: your league bot chats are kept | a sidebar lists them by title
 ### Added
