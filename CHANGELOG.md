@@ -3,6 +3,15 @@
 Every published version of the vLeague app. Newest first. How versions work and how to roll back:
 `docs/RELEASING.md`.
 
+## 1.83.0 (28 Dec 2026)
+Headlines: your league bot chats are kept | a sidebar lists them by title
+### Added
+- League bot chats are saved to your account, so they are still there after you close the chat, reload or sign in on another device.
+- A sidebar in the chat lists your past chats with a title and date. Open one to carry on, rename it, delete it, or start a new one. On narrower screens it opens from a button in the chat's top bar.
+- Only you can see your chats in that list. Your newest 50 are kept. The office's log of questions and answers is unchanged.
+
+Database change: `0154_ask_chats.sql` (new table `ask_chats`, already applied).
+
 ## 1.82.2 (28 Dec 2026)
 Headlines: red cards get their own line on the match page
 ### Changed

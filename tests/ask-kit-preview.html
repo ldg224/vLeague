@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- The league bot's kit designs (S-64) with a pretend bot: nothing is sent or painted. Serve the repo and open tests/ask-kit-preview.html
-     ?theme=dark   ?show=start|plan|busy|made|error   ?art=<picture to use>   Without ?show, chat as normal: anything typed gets a plan. -->
+     ?theme=dark   ?show=start|plan|busy|made|error|side   ?art=<picture to use>   Without ?show, chat as normal: anything typed gets a plan. -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Kit design preview</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap">
 <link rel="stylesheet" href="../css/site.css"><link rel="stylesheet" href="../css/league-page.css"><link rel="stylesheet" href="../css/ask.css"></head>
@@ -23,8 +23,18 @@ const send = async b => {
   const change = sent.filter(x => !x.kit).length > 1;
   return { answer: '**Away kit:** Black with sharp gold lightning down the front, fading to dark angular lines on the back.', kit: { slot: 'away', brief: 'Black with sharp gold lightning', change }, left: 29 };
 };
+const kept = new Map([['a', 'Who is top of the table?', 0], ['b', 'How does the draft order work when two clubs finish level?', 1], ['c', 'Home kit with thin hoops', 6]].map(([id, title, ago]) =>
+  [id, { id, title, updated_at: new Date(Date.now() - ago * 864e5).toISOString(), messages: [{ role: 'user', text: title }, { role: 'bot', text: 'A saved answer.' }] }]));
+const store = {
+  list: async () => [...kept.values()].map(({ messages, ...row }) => row),
+  load: async id => kept.get(id)?.messages ?? null,
+  save: async c => { kept.set(c.id, { ...c, updated_at: new Date().toISOString() }); },
+  rename: async (id, title) => { kept.get(id).title = title; },
+  remove: async id => { kept.delete(id); },
+};
 sessionStorage.clear();
-const { ask, make } = openAsk({ user: 'preview', club: { code: 'TUR', name: 'Turtle FC' }, send });
-if (show && show !== 'start') { await ask('make me an away kit, black with gold lightning'); if (show !== 'plan') { const m = make(1); if (show !== 'busy') await m; } }
+const { ask, make } = openAsk({ user: 'preview', club: { code: 'TUR', name: 'Turtle FC' }, send, store });
+if (show && !['start', 'side'].includes(show)) { await ask('make me an away kit, black with gold lightning'); if (show !== 'plan') { const m = make(1); if (show !== 'busy') await m; } }
+if (show === 'side') document.querySelector('.ask-menu').click();
 document.title = 'ready';
 </script></body></html>

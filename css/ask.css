@@ -1,4 +1,5 @@
-/* S-60: the league bot's chat (js/ask.js). A panel at the right on wide screens, the whole screen on a phone. */
+/* S-60: the league bot's chat (js/ask.js). A panel at the right on wide screens, the whole screen on a phone.
+   Kept chats sit in a sidebar from 900px; narrower, a drawer opened by the Chats button. */
 /* The round icon in the bottom right corner, above the phone's tab bar. The Office notice (css/office-alert.css) uses that corner too, so it sits above the icon. */
 .ask-open { position: fixed; z-index: 44; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: var(--brand-grad, var(--brand)); color: #fff; box-shadow: 0 6px 20px rgba(0, 0, 0, .35); cursor: pointer; }
 .ask-open .ic { width: 24px; height: 24px; }
@@ -10,17 +11,42 @@
   .ask-open { right: 12px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
   .lg:has(.ask-open) .oa { bottom: calc(140px + env(safe-area-inset-bottom, 0px)); }
 }
-.ask { position: fixed; inset: 0 0 0 auto; width: 420px; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-left: 1px solid var(--line); background: var(--surface); color: var(--text); box-shadow: 0 0 48px rgba(0, 0, 0, .35); font-size: var(--fs-m, 14px); }
-.ask[open] { display: flex; flex-direction: column; }
+.ask { position: fixed; inset: 0 0 0 auto; width: min(661px, 100%); max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-left: 1px solid var(--line); background: var(--surface); color: var(--text); box-shadow: 0 0 48px rgba(0, 0, 0, .35); font-size: var(--fs-m, 14px); }
+.ask[open] { display: flex; overflow: hidden; }
+.ask-main { display: flex; flex: 1; flex-direction: column; min-width: 0; min-height: 0; }
 .ask::backdrop { background: rgba(0, 0, 0, .45); }
 .ask-head { display: flex; align-items: center; gap: 8px; padding: 12px 8px 12px 16px; border-bottom: 1px solid var(--line); }
-.ask-head div { flex: 1; min-width: 0; }
+.ask-head > div { flex: 1; min-width: 0; }
 .ask-head h2 { margin: 0; font-size: var(--fs-l, 16px); font-weight: 900; font-stretch: 125%; line-height: 1.2; text-transform: uppercase; }
 .ask-left { margin: 2px 0 0; color: var(--muted); font-size: var(--fs-s, 13px); font-variant-numeric: tabular-nums; }
-.ask-x, .ask-new { height: 44px; border: 0; border-radius: 8px; background: none; color: var(--text-soft); font: inherit; font-weight: 600; cursor: pointer; }
+.ask-x, .ask-new, .ask-menu { height: 44px; border: 0; border-radius: 8px; background: none; color: var(--text-soft); font: inherit; font-weight: 600; cursor: pointer; }
 .ask-x { width: 44px; display: grid; place-items: center; }
 .ask-x .ic { width: 20px; height: 20px; }
-.ask-new { padding: 0 12px; color: var(--brand); }
+.ask-new, .ask-menu { display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+.ask-new { flex: none; margin: 12px 8px 4px; color: var(--brand); font-weight: 700; }
+.ask-new .ic, .ask-menu .ic { width: 20px; height: 20px; }
+.ask-menu { display: none; margin-left: -8px; }
+/* The kept chats: rows split by hairlines, the open one tinted, with its Rename and Delete under it. */
+.ask-side { display: flex; flex: none; flex-direction: column; width: 240px; min-height: 0; border-right: 1px solid var(--line); background: var(--surface); }
+.ask-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: env(safe-area-inset-bottom, 0px); }
+.ask-list ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.ask-chat { border-bottom: 1px solid var(--line); }
+.ask-chat.is-cur { background: color-mix(in oklab, var(--brand) 12%, var(--surface)); }
+.ask-open-chat { display: block; width: 100%; min-height: 56px; padding: 8px 16px; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.ask-open-chat span { display: block; overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.ask-open-chat small { display: block; margin-top: 2px; color: var(--muted); font-size: var(--fs-s, 13px); }
+.ask-acts { display: flex; gap: 4px; padding: 0 8px 4px; }
+.ask-acts button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--text-soft); font: inherit; font-weight: 600; cursor: pointer; }
+.ask-acts button[type="submit"], .ask-acts .ask-yes { color: var(--brand); font-weight: 700; }
+.ask-acts .ic { width: 16px; height: 16px; }
+.ask-rename { padding-top: 8px; }
+.ask-rename label { display: block; padding: 0 16px; }
+.ask-rename input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-sunk); color: var(--text); font: inherit; font-size: 16px; }   /* 16 px: no zoom on iPhones */
+.ask-rename .ask-acts { padding-top: 4px; }
+.ask-sure { margin: 0; padding: 4px 16px 0; color: var(--text-soft); font-size: var(--fs-s, 13px); }
+.ask-none { margin: 0; padding: 12px 16px; color: var(--muted); font-size: var(--fs-s, 13px); }
+.ask-veil { display: none; }
+.ask-retry { align-self: flex-start; min-height: 44px; margin-top: -8px; padding: 0 16px; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
 .ask-log { position: relative; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px; display: flex; flex-direction: column; gap: 16px; line-height: 1.5; }
 .ask-log:focus { outline: none; }
 .ask-log > * { flex: none; }
@@ -57,7 +83,14 @@
 .ask-send { height: 44px; padding: 0 20px; border: 0; border-radius: 8px; background: var(--brand-grad, var(--brand)); color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
 .ask-send:disabled { opacity: .5; cursor: default; }
 .ask-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.ask :is(button, textarea):focus-visible { outline: 2px solid var(--focus, var(--brand)); outline-offset: 2px; }
-.ask-starters button:focus-visible { outline-offset: -2px; }
-@media (hover: hover) { .ask-starters button:hover, .ask-x:hover, .ask-new:hover { background: var(--surface-hover); } }
+.ask :is(button, textarea, input):focus-visible { outline: 2px solid var(--focus, var(--brand)); outline-offset: 2px; }
+.ask-starters button:focus-visible, .ask .ask-open-chat:focus-visible { outline-offset: -2px; }
+@media (hover: hover) { .ask-starters button:hover, .ask-x:hover, .ask-new:hover, .ask-menu:hover, .ask-acts button:hover, .ask-open-chat:hover, .ask-retry:hover { background: var(--surface-hover); } }
+@media (max-width: 899px) {
+  .ask { width: 420px; }
+  .ask-menu { display: flex; }
+  .ask-side { display: none; position: absolute; z-index: 2; inset: 0 auto 0 0; width: min(280px, 85%); box-shadow: 0 0 48px rgba(0, 0, 0, .35); }
+  .ask.is-side .ask-side { display: flex; }
+  .ask.is-side .ask-veil { display: block; position: absolute; z-index: 1; inset: 0; background: rgba(0, 0, 0, .45); }
+}
 @media (max-width: 767px) { .ask { inset: 0; width: 100%; border-left: 0; } }

@@ -116,10 +116,14 @@ the office can read (Editor > League bot); the chat tells managers so. A word ch
 they reach Google, Google's safety filter covers the rest, and three blocked in a day pause that person. Secret: `GEMINI_API_KEY`
 (optional: `GEMINI_MODEL`). Deploy: `python supabase/functions/deploy.py ask`. Tests: `supabase/tests/ask/`.
 
+**Kept chats** (1.83, `js/ask-chats.js`, `0154_ask_chats.sql`): each person's league bot chats are saved in `ask_chats` (title and
+messages) and listed in the chat's sidebar, to reopen, rename or delete. Only their owner can read them; the newest 50 per person are
+kept. This is separate from `ask_log`, so deleting a chat leaves the office's log as it is.
+
 **Kit designs in the league bot** (S-64, `supabase/functions/ask/kitart.ts`, `js/ask-kit.js`): the page sends `kits: true`, so Gemini may call `design_kit` with a
 plan; Make it posts `{ kit }`, `kit_art_start()` (`0152_kit_art.sql`) counts it (15 a day each, 85 in all), Gemini writes the art prompt (`PAINTER`), Cloudflare
 Workers AI paints it (FLUX.2 klein 4B, free plan: 10,000 units a day, about 95 pictures, and it stops rather than charges), and Gemini checks it isn't a drawn shirt or a
-person. A design that fails isn't counted. Nothing is stored: Open in Kits hands the picture to `kits.html`, where the manager saves it as an uploaded design. Every
+person. A design that fails isn't counted. No picture is stored on the server: Open in Kits hands the picture to `kits.html`, where the manager saves it as an uploaded design. Every
 design is in `ask_log`. Secrets: `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` (a token for Workers AI only); without them the bot works as before and never
 offers a design. Look at it without signing in: `tests/ask-kit-preview.html`. Tests: `kit_art.py` (limits, rolled back) and `kitart.mjs` in `supabase/tests/ask/`.
 
