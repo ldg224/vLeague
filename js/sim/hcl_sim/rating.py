@@ -1,11 +1,17 @@
-"""Match ratings, FotMob style (B-48, 27 Nov 2026).
+"""Match ratings (B-60, 28 Dec 2026; B-48 before it).
 
-FotMob's formula is not public, so this follows how its ratings behave: everyone starts at 6.0; goals and assists count most; the
-chances a player makes and takes (xG, xA, key passes, shots on target), his dribbles, tackles, interceptions, blocks and clearances, and
-a keeper's saves and the goals he prevents (xG on target faced minus goals let in) add to it; errors that give the other side a shot
-or a goal, being dribbled past, cards, own goals, missed penalties and, for keepers and defenders, goals conceded take away. A clean
-sheet helps keepers and defenders. Volume is measured against what a typical player in that position does over the same time
-(NORM), so an average game is about 6.6-6.8, a good one 7.5-8.3, a brace about 8.5 and a hat-trick 9 or more. Ratings run 3.0-10.0.
+No provider publishes its formula, so this copies what they do say. Sofascore: everyone starts at 6.5, the scale is 3 to 10, and goals,
+assists, big chances, penalties, last-ditch defending, cards and errors move it most. Flashscore: actions are measured by role and
+against what players in that role usually do; finishing and shot stopping are judged on how good the shots were. Wyscout: the progressive
+pass rule. The order of the weights also follows the Premier League's public Bonus Points table (goal over assist over everything else,
+penalties less) and Ball, Huynh and Varley (2025), who found shots on target, key passes and take-ons
+matter most in published ratings and defending less, but steadily. The numbers themselves are ours, set on 120 simulated matches,
+and so is counting a goal from deeper for a little more (the Bonus Points table does the opposite).
+
+    rating = shape(6.5 + goals, assists and every action x its weight - what a typical player in that role adds in the same minutes)
+
+An ordinary game is 6.5-7.0, a good one 7.5-8, a goal and an assist or a brace about 8, a hat-trick about 9; 10 is a freak game. Poor
+games run down through the 5s and only a disaster is under 4.5. Ratings run 3.0-10.0.
 
 It works from the match file itself (players, teams, periods, events), so js/live-rating.js runs the same steps on the events up
 to any moment of the match and gets the same numbers at full time. KEEP THE TWO IN STEP.
@@ -15,12 +21,22 @@ import math
 
 from .tactics import slot_want
 
-BASE = 6.0
+BASE = 6.5
 LOW, HIGH = 3.0, 10.0
-# What a typical player in that position adds over a full match (measured on 30 real-squad matches, 27 Nov 2026), so the average
-# lands at about 6.7 whatever the position.
-NORM = {'GK': -0.76, 'DEF': -0.48, 'MID': 0.00, 'FWD': 1.05}
-GOAL = {'GK': 1.5, 'DEF': 1.5, 'MID': 1.35, 'FWD': 1.25}   # a goal from deeper is rarer, so it counts a little more (as FotMob)
+# What a typical player in that role adds over a full match (120 real-squad matches, 28 Dec 2026), so the average lands at about 6.8
+# whatever the role. Forwards measured 1.29; theirs is kept lower so a quiet game up front isn't punished for the goals others score.
+NORM = {'GK': 0.27, 'DEF': 0.32, 'MID': 0.91, 'FWD': 1.20}
+GOAL = {'GK': 1.3, 'DEF': 1.3, 'MID': 1.2, 'FWD': 1.1}   # a goal from deeper is rarer, so it counts a little more
+PEN_GOAL = 0.7          # a penalty scored, whoever takes it
+UP, DOWN = 6.0, 3.2     # how slowly the curve flattens above and below BASE (shape)
+WEIGHTS = {
+    'assists': 0.7, 'own': -0.9, 'yellow': -0.25, 'red': -1.3,
+    'xg': 0.25, 'sot': 0.1, 'off_target': -0.04, 'big_missed': -0.25, 'pen_missed': -0.7, 'pen_won': 0.3,
+    'xa': 0.4, 'key': 0.08, 'big_created': 0.15, 'done': 0.005, 'prog': 0.04, 'box': 0.06, 'dribbles': 0.1, 'fouled': 0.04,
+    'tackles': 0.1, 'inter': 0.06, 'blocks': 0.08, 'clear': 0.03, 'aerials': 0.05, 'recov': 0.02,
+    'beaten': -0.08, 'miscontrols': -0.05, 'fouls': -0.05, 'offsides': -0.04, 'pen_conceded': -0.5, 'err_shot': -0.25, 'err_goal': -0.6,
+}
+BAD_PASS = -0.018
 # S-25: taken off for playing out of position (keep js/pitch.js positionPenalty in step).
 OUT_OF_POSITION = {
     'GK': {'DEF': 4.0, 'MID': 4.0, 'FWD': 4.0},
@@ -28,24 +44,52 @@ OUT_OF_POSITION = {
     'MID': {'GK': 3.5, 'DEF': 0.5, 'FWD': 0.5},
     'FWD': {'GK': 4.0, 'DEF': 3.0, 'MID': 0.5},
 }
-ERROR_WINDOW = 10.0
-VOLUME = 0.7   # how much the volume actions (everything but goals, assists, cards and own goals) count: FotMob's spread is narrow   # seconds: a loss in his own half that the other side turns into a shot within this time is an error
+ERROR_WINDOW = 10.0     # seconds: a loss in his own half that the other side turns into a shot within this time is an error
+BIG_CHANCE = 0.3        # a chance of 30% or more, penalties aside
+PEN_ON_TARGET = 0.83    # how often a penalty that is on target goes in
 
 
 def shape(r):
-    """Diminishing returns above 6.8 (a good game is 7.5-8.3, a brace about 8.5); past 8.4 it stretches again so a hat-trick reaches
-    9+ and a freak game 10 (B-20). Below 6.8 the raw score is kept."""
-    if r <= 6.8:
-        return r
-    v = 6.8 + 2.2 * (1 - math.exp(-(r - 6.8) / 1.5))
-    return v if v <= 8.4 else min(HIGH, 8.4 + (v - 8.4) * 3.5)
+    """One smooth curve through BASE: each extra good (or bad) thing moves the rating a little less than the one before. No steps or
+    flat spots, so ratings don't bunch up at either end."""
+    z = r - BASE
+    return BASE + (UP * (1 - math.exp(-z / UP)) if z > 0 else -DOWN * (1 - math.exp(z / DOWN)))
 
 
 def _blank():
     return {'goals': 0, 'own': 0, 'assists': 0, 'key': 0, 'xa': 0.0, 'xg': 0.0, 'sot': 0, 'passes': 0, 'done': 0, 'tackles': 0,
             'inter': 0, 'clear': 0, 'blocks': 0, 'dribbles': 0, 'beaten': 0, 'aerials': 0, 'miscontrols': 0, 'fouls': 0, 'offsides': 0,
             'yellow': 0, 'red': 0, 'saves': 0, 'conceded': 0, 'xgot_faced': 0.0, 'pen_missed': 0, 'pen_won': 0, 'pen_conceded': 0,
-            'err_shot': 0, 'err_goal': 0}
+            'err_shot': 0, 'err_goal': 0, 'pen_goals': 0, 'off_target': 0, 'big_missed': 0, 'big_created': 0, 'prog': 0, 'box': 0,
+            'recov': 0, 'fouled': 0, 'own_conceded': 0}
+
+
+def on_target_goal(xg, pen=False):
+    """The chance that a shot on target goes in, from its xG (xG is per shot, and most shots miss the target, so on its own it credits a
+    keeper with far too little). A logistic fit to 1,600 shots on target from 120 matches."""
+    return PEN_ON_TARGET if pen else 1 / (1 + math.exp(-(1.621 + 1.180 * math.log(max(xg or 0.0, 0.01)))))
+
+
+def _pass_gain(e, right):
+    """(progressive, into the box) for a completed pass. Progressive is Wyscout's rule: 30 m nearer goal inside your own half, 15 m
+    across halfway, 10 m inside theirs."""
+    if None in (e.get('x'), e.get('end_x'), e.get('end_y')) or e.get('restart') == 'goal_kick':
+        return False, False
+    a, b = (e['x'], e['end_x']) if right else (105 - e['x'], 105 - e['end_x'])
+    need = 30 if b < 52.5 else 15 if a < 52.5 else 10
+    return b - a >= need, a < 88.5 <= b and abs(e['end_y'] - 34) < 20.15
+
+
+def _times(data):
+    """({player: when he left}, {player: when he came on}) for sendings-off and substitutions."""
+    left, came = {}, {}
+    for e in data['events']:
+        if e['type'] == 'card' and e.get('card') != 'yellow':
+            left[e['player']] = e['t']
+        if e['type'] == 'substitution':
+            left[e['off']] = e['t']
+            came[e['player']] = e['t']
+    return left, came
 
 
 def tallies(data, t=None):
@@ -55,13 +99,7 @@ def tallies(data, t=None):
     S = {p['id']: _blank() for p in data['players']}
     team = {p['id']: p['team'] for p in data['players']}
     gk = {p['id']: p['slot'] == 'GK' for p in data['players']}
-    left, came = {}, {}
-    for e in data['events']:
-        if e['type'] == 'card' and e.get('card') != 'yellow':
-            left[e['player']] = e['t']
-        if e['type'] == 'substitution':
-            left[e['off']] = e['t']
-            came[e['player']] = e['t']
+    left, came = _times(data)
 
     def on_pitch(pid, at):
         return came.get(pid, 0.0) <= at <= left.get(pid, float('inf'))
@@ -83,11 +121,21 @@ def tallies(data, t=None):
             s['passes'] += 1
             if e.get('outcome') == 'complete':
                 s['done'] += 1
+                prog, box = _pass_gain(e, attacks_right(e.get('team'), e['t']))
+                s['prog'] += prog
+                s['box'] += box
             elif e.get('outcome') == 'intercepted':
                 losses.append(e)
         elif typ == 'shot':
             pen = e.get('subtype') == 'penalty'
+            big = not pen and (e.get('xg') or 0.0) >= BIG_CHANCE
             if s:
+                if e.get('outcome') == 'off_target':
+                    s['off_target'] += 1
+                if big and e.get('outcome') not in ('goal', None):
+                    s['big_missed'] += 1
+                if pen and e.get('outcome') == 'goal':
+                    s['pen_goals'] += 1
                 if e.get('outcome') in ('goal', 'saved'):
                     s['sot'] += 1
                 if not pen:
@@ -98,10 +146,11 @@ def tallies(data, t=None):
             if a:
                 a['key'] += 1
                 a['xa'] += e.get('xg') or 0.0
+                a['big_created'] += big
             if e.get('outcome') in ('goal', 'saved'):
                 for q in S:
                     if gk[q] and team[q] != e.get('team') and on_pitch(q, e['t']):
-                        S[q]['xgot_faced'] += e.get('xg') or 0.0
+                        S[q]['xgot_faced'] += on_target_goal(e.get('xg'), pen)
             # An error: the shot came within ERROR_WINDOW s of a ball the other side lost in its own half, with the ball not lost again.
             for L in reversed(losses):
                 if e['t'] - L['t'] > ERROR_WINDOW:
@@ -123,10 +172,13 @@ def tallies(data, t=None):
             for q in S:
                 if team[q] != e['team'] and on_pitch(q, e['t']):
                     S[q]['conceded'] += 1
+                    S[q]['own_conceded'] += bool(e.get('own_goal'))
             if e.get('shot') in err_by_shot:
                 S[err_by_shot[e['shot']]]['err_goal'] += 1
         elif typ == 'control' and s and e.get('how') == 'interception':
             s['inter'] += 1
+        elif typ == 'control' and s and e.get('how') == 'recovery':
+            s['recov'] += 1
         elif typ == 'tackle' and s and e.get('won'):
             s['tackles'] += 1
         elif typ == 'take_on' and s:
@@ -141,6 +193,8 @@ def tallies(data, t=None):
             s['aerials'] += 1
         elif typ == 'foul' and s:
             s['fouls'] += 1
+            if S.get(e.get('on')):
+                S[e['on']]['fouled'] += 1
             if e.get('penalty'):
                 s['pen_conceded'] += 1
                 if S.get(e.get('on')):
@@ -163,22 +217,16 @@ def tallies(data, t=None):
 
 
 def raw(s, pos, is_gk, is_def, frac, mine, theirs, clean):
-    """The rating before shape(), clamping and the out-of-position penalty. clean: 0..1, how much of a clean sheet he has kept."""
-    r = BASE + GOAL.get(pos, 1.0) * s['goals'] + 0.75 * s['assists']
-    v = 0.5 * s['xg'] + 0.6 * s['xa'] + 0.12 * s['key'] + 0.08 * s['sot']
-    v += 0.008 * s['done'] - 0.025 * (s['passes'] - s['done'])
-    v += 0.12 * s['dribbles'] + 0.12 * s['tackles'] + 0.08 * s['inter'] + 0.06 * s['blocks'] + 0.03 * s['clear'] + 0.04 * s['aerials']
-    v -= 0.10 * s['beaten'] + 0.04 * s['miscontrols'] + 0.05 * s['fouls'] + 0.03 * s['offsides']
-    v += 0.3 * s['pen_won'] - 0.6 * s['pen_conceded'] - 0.5 * s['pen_missed']
-    v -= 0.35 * s['err_shot'] + 0.65 * s['err_goal']   # an error leading to a goal: 1.0 in all
+    """The rating before the curve. pos: the role he played; frac: how much of a full match he played; clean: the same if he has kept a
+    clean sheet, else 0."""
+    r = BASE + GOAL.get(pos, 1.1) * (s['goals'] - s['pen_goals']) + PEN_GOAL * s['pen_goals']
+    r += sum(w * s[k] for k, w in WEIGHTS.items()) + BAD_PASS * (s['passes'] - s['done'])
     if is_gk:
-        v += 0.25 * s['saves'] + 0.5 * (s['xgot_faced'] - s['conceded']) - 0.15 * s['conceded'] + 0.4 * clean
+        r += 0.12 * s['saves'] + 0.6 * (s['xgot_faced'] - (s['conceded'] - s['own_conceded'])) - 0.1 * s['conceded'] + 0.35 * clean
     elif is_def:
-        v += -0.12 * s['conceded'] + 0.3 * clean
-    r += VOLUME * v - NORM.get(pos, NORM['MID']) * frac
-    r -= 0.3 * s['yellow'] + 1.2 * s['red'] + 0.8 * s['own']
-    r += 0.15 if mine > theirs else -0.15 if mine < theirs else 0.0
-    return r
+        r += -0.1 * s['conceded'] + 0.3 * clean
+    r -= NORM.get(pos, NORM['MID']) * frac
+    return r + (0.1 if mine > theirs else -0.1 if mine < theirs else 0.0)
 
 
 def match_end(data):
@@ -191,7 +239,8 @@ def ratings(data, t=None, end=None, penalty=True):
     S, score = tallies(data, t)
     end = end or match_end(data)
     at = end if t is None else min(t, end)
-    frac = min(1.0, at / (end + 1e-9)) * (4 / 3 if len(data['periods']) > 2 else 1.0)   # 120 minutes after extra time (S-52)
+    left, came = _times(data)
+    full = 4 / 3 if len(data['periods']) > 2 else 1.0   # 120 minutes after extra time (S-52)
     home = data['teams']['home']
     out = {}
     for p in data['players']:
@@ -201,8 +250,10 @@ def ratings(data, t=None, end=None, penalty=True):
         is_gk = p['slot'] == 'GK'
         is_def = want == 'DEF'
         s = S[p['id']]
+        on = min(at, left.get(p['id'], math.inf)) - came.get(p['id'], 0.0)   # his own minutes: sent off or a substitute
+        frac = min(1.0, max(0.0, on) / (end + 1e-9)) * full
         clean = frac if s['conceded'] == 0 and (is_gk or is_def) else 0.0
-        r = raw(s, p['position'], is_gk, is_def, frac, score[side], score[1 - side], clean)
+        r = raw(s, want or p['position'], is_gk, is_def, frac, score[side], score[1 - side], clean)
         pen = 0.0 if not penalty else OUT_OF_POSITION.get(want, {}).get(p['position'], 0.0) if want and want != p['position'] else 0.0
         out[p['id']] = round(min(HIGH, max(LOW, shape(r) - pen)), 1)
     return out

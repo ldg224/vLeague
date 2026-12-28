@@ -146,4 +146,4 @@ offsides, distance_km.
 `stats.players[id]`: minutes, goals, own_goals, assists, shots, shots_on_target, xg,
 passes, passes_completed, key_passes, crosses, touches, take_ons, tackles, tackles_won,
 interceptions, clearances, blocks, aerials_won, fouls, fouled, yellow, red, offsides,
-miscontrols, saves, goals_conceded, distance_km, rating (FotMob-style 3.0-9.9; diminishing returns above 7).
+miscontrols, saves, goals_conceded, distance_km, rating (3.0-10.0, starting from 6.5; each step away from 6.5 is harder to earn, up or down).
